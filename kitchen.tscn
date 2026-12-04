@@ -1,0 +1,126 @@
+[gd_scene format=3 uid="uid://3schn2dcm2j1"]
+
+[ext_resource type="Script" uid="uid://b8nnw0jemkgu7" path="res://kitchen.gd" id="1"]
+
+[sub_resource type="RectangleShape2D" id="HorizontalWall"]
+size = Vector2(720, 16)
+
+[sub_resource type="RectangleShape2D" id="VerticalWall"]
+size = Vector2(16, 340)
+
+[sub_resource type="RectangleShape2D" id="Counter"]
+size = Vector2(240, 92)
+
+[sub_resource type="RectangleShape2D" id="Reach"]
+size = Vector2(288, 140)
+
+[sub_resource type="RectangleShape2D" id="Chef"]
+size = Vector2(32, 36)
+
+[node name="Kitchen" type="Node2D" unique_id=764492683]
+script = ExtResource("1")
+
+[node name="Background" type="Polygon2D" parent="." unique_id=593512911]
+color = Color(0.09, 0.15, 0.17, 1)
+polygon = PackedVector2Array(0, 0, 800, 0, 800, 480, 0, 480)
+
+[node name="WallTrim" type="Polygon2D" parent="." unique_id=91120232]
+color = Color(0.23, 0.39, 0.4, 1)
+polygon = PackedVector2Array(40, 62, 760, 62, 760, 418, 40, 418)
+
+[node name="Floor" type="Polygon2D" parent="." unique_id=2142922746]
+color = Color(0.81, 0.88, 0.83, 1)
+polygon = PackedVector2Array(56, 78, 744, 78, 744, 402, 56, 402)
+
+[node name="Walls" type="StaticBody2D" parent="." unique_id=1712602050]
+
+[node name="North" type="CollisionShape2D" parent="Walls" unique_id=1635772260]
+position = Vector2(400, 70)
+shape = SubResource("HorizontalWall")
+
+[node name="South" type="CollisionShape2D" parent="Walls" unique_id=1283030505]
+position = Vector2(400, 410)
+shape = SubResource("HorizontalWall")
+
+[node name="West" type="CollisionShape2D" parent="Walls" unique_id=2122969291]
+position = Vector2(48, 240)
+shape = SubResource("VerticalWall")
+
+[node name="East" type="CollisionShape2D" parent="Walls" unique_id=1706680523]
+position = Vector2(752, 240)
+shape = SubResource("VerticalWall")
+
+[node name="Counter" type="StaticBody2D" parent="." unique_id=1081790534]
+position = Vector2(400, 226)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Counter" unique_id=781069130]
+shape = SubResource("Counter")
+
+[node name="Cabinet" type="Polygon2D" parent="Counter" unique_id=232215459]
+color = Color(0.4, 0.23, 0.15, 1)
+polygon = PackedVector2Array(-120, -46, 120, -46, 120, 46, -120, 46)
+
+[node name="Worktop" type="Polygon2D" parent="Counter" unique_id=716608147]
+color = Color(0.72, 0.42, 0.24, 1)
+polygon = PackedVector2Array(-120, -46, 120, -46, 120, 24, -120, 24)
+
+[node name="CuttingBoard" type="Polygon2D" parent="Counter" unique_id=1626634230]
+color = Color(0.92, 0.72, 0.43, 1)
+polygon = PackedVector2Array(36, -30, 96, -30, 96, 6, 36, 6)
+
+[node name="PrepMat" type="Polygon2D" parent="Counter" unique_id=965104956]
+color = Color(0.21, 0.39, 0.4, 1)
+polygon = PackedVector2Array(-96, -30, -31, -30, -31, 6, -96, 6)
+
+[node name="InteractionArea" type="Area2D" parent="Counter" unique_id=247325621]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Counter/InteractionArea" unique_id=1856585946]
+shape = SubResource("Reach")
+
+[node name="Chef" type="CharacterBody2D" parent="." unique_id=1271678515]
+position = Vector2(400, 344)
+collision_layer = 2
+motion_mode = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Chef" unique_id=818911477]
+shape = SubResource("Chef")
+
+[node name="Apron" type="Polygon2D" parent="Chef" unique_id=1602066086]
+color = Color(0.75, 0.22, 0.2, 1)
+polygon = PackedVector2Array(-16, -4, 16, -4, 16, 18, -16, 18)
+
+[node name="Face" type="Polygon2D" parent="Chef" unique_id=115607467]
+color = Color(0.93, 0.65, 0.43, 1)
+polygon = PackedVector2Array(-10, -12, 10, -12, 10, 1, -10, 1)
+
+[node name="HatBrim" type="Polygon2D" parent="Chef" unique_id=322142056]
+color = Color(0.98, 0.97, 0.9, 1)
+polygon = PackedVector2Array(-16, -18, 16, -18, 16, -10, -16, -10)
+
+[node name="HatCrown" type="Polygon2D" parent="Chef" unique_id=724363487]
+color = Color(0.98, 0.97, 0.9, 1)
+polygon = PackedVector2Array(-11, -27, 11, -27, 11, -15, -11, -15)
+
+[node name="Title" type="Label" parent="." unique_id=1235668837]
+offset_top = 12.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 28
+text = "Push, Pop & Plate"
+horizontal_alignment = 1
+
+[node name="Controls" type="Label" parent="." unique_id=1692147876]
+offset_top = 429.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 20
+text = "WASD  Move    |    E  Use counter"
+horizontal_alignment = 1
+
+[node name="Message" type="Label" parent="." unique_id=1519102556]
+visible = false
+offset_top = 429.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 24
+text = "Ready to cook!"
+horizontal_alignment = 1
