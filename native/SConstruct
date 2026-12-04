@@ -1,0 +1,8 @@
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["src"])
+
+library = env.SharedLibrary(
+    "../puzzle/bin/burger_puzzle" + env["suffix"] + env["SHLIBSUFFIX"],
+    ["src/register_types.cpp"],
+)
+Default(library)

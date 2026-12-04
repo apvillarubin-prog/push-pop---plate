@@ -1,3 +1,12 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+/native/godot-cpp/
+/native/.sconsign.dblite
+/native/*.exe
+/native/*.obj
+/native/src/*.obj
+/native/src/*.os
+/native/src/*.o
+/native/.venv/
+/puzzle/bin/
