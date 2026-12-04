@@ -1,11 +1,34 @@
 extends Control
 
-const INGREDIENT_COLORS := {
-	"Bottom bun": Color("#edaf6c"),
-	"Patty": Color("#aa715d"),
-	"Cheese": Color("#ffd060"),
-	"Lettuce": Color("#a9d578"),
-	"Top bun": Color("#ffc68a"),
+const INGREDIENT_SHEET := preload("res://assets/burger/burger_ingredients.png")
+const COMPLETED_BURGER := "Completed burger"
+const FRAME_CANVAS := Vector2(336, 260)
+# The artwork has uneven spacing, especially around the taller burger row.
+const FRAME_REGIONS := {
+	"Bottom bun": [
+		Rect2i(61, 58, 266, 95), Rect2i(405, 62, 282, 92),
+		Rect2i(767, 59, 273, 94), Rect2i(1128, 52, 260, 101),
+	],
+	"Patty": [
+		Rect2i(60, 218, 270, 114), Rect2i(405, 225, 283, 107),
+		Rect2i(766, 220, 274, 112), Rect2i(1122, 215, 263, 117),
+	],
+	"Cheese": [
+		Rect2i(55, 387, 276, 105), Rect2i(396, 393, 299, 98),
+		Rect2i(760, 387, 284, 106), Rect2i(1120, 384, 268, 106),
+	],
+	"Lettuce": [
+		Rect2i(44, 540, 296, 94), Rect2i(387, 545, 318, 86),
+		Rect2i(751, 540, 301, 95), Rect2i(1113, 534, 289, 102),
+	],
+	"Top bun": [
+		Rect2i(52, 668, 276, 127), Rect2i(396, 674, 298, 121),
+		Rect2i(764, 668, 283, 127), Rect2i(1119, 662, 269, 133),
+	],
+	"Completed burger": [
+		Rect2i(43, 828, 293, 242), Rect2i(390, 835, 310, 235),
+		Rect2i(755, 828, 297, 242), Rect2i(1114, 817, 280, 253),
+	],
 }
 
 @export var assembly_pose: Texture2D
@@ -14,8 +37,8 @@ const INGREDIENT_COLORS := {
 var state: Object
 var drag_source := -1
 var hovered := -1
-var grabbed_layer: Label
-var preview: Label
+var grabbed_layer: Control
+var preview: Control
 var grab_offset := Vector2.ZERO
 var drop_tween: Tween
 var containers: Array[Button] = []
@@ -25,9 +48,11 @@ var moves: Label
 var reset_button: Button
 var return_button: Button
 var action_portrait: TextureRect
+var ingredient_frames: SpriteFrames
 
 
 func _ready() -> void:
+	ingredient_frames = _make_ingredient_frames()
 	if ClassDB.class_exists("BurgerPuzzleState"):
 		state = ClassDB.instantiate("BurgerPuzzleState")
 
@@ -125,7 +150,7 @@ func _add_container(row: HBoxContainer, index: int) -> void:
 	var stack := VBoxContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.alignment = BoxContainer.ALIGNMENT_END
-	stack.add_theme_constant_override("separation", 3)
+	stack.add_theme_constant_override("separation", 1)
 	button.add_child(stack)
 	stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stack.offset_left = 7
@@ -141,17 +166,21 @@ func _grab(cursor: Vector2) -> bool:
 	var index := _container_at(cursor)
 	if index < 0 or state.get_stack(index).is_empty():
 		return false
-	var top := layers[index].get_child(0) as Label
+	var top := layers[index].get_child(0) as Control
 	if not top.get_global_rect().has_point(cursor):
 		return false
 
 	drag_source = index
 	grabbed_layer = top
 	grab_offset = top.global_position - cursor
-	preview = _ingredient_label(self, top.text)
+	var top_sprite := top.get_child(0) as AnimatedSprite2D
+	top_sprite.pause()
+	preview = _ingredient_layer(self, top_sprite.animation)
+	var preview_sprite := preview.get_child(0) as AnimatedSprite2D
+	preview_sprite.frame = top_sprite.frame
 	preview.z_index = 1
 	preview.size = top.size
-	top.self_modulate.a = 0.0
+	top.modulate.a = 0.0
 	reset_button.disabled = true
 	status.text = "Drop the ingredient into another container."
 	_move_preview(cursor)
@@ -186,7 +215,7 @@ func _drop(cursor: Vector2) -> void:
 			if state.get_stack(destination).size() == 1:
 				endpoint.y += stack.size.y - preview.size.y
 			else:
-				var previous_top := stack.get_child(0) as Label
+				var previous_top := stack.get_child(0) as Control
 				endpoint.y = previous_top.global_position.y - preview.size.y \
 					- stack.get_theme_constant("separation")
 		else:
@@ -226,6 +255,7 @@ func _reset() -> void:
 
 func _refresh(feedback := "") -> void:
 	var won: bool = state != null and state.is_won()
+	var winning_size: int = state.get_recipe().size() if won else 0
 	action_portrait.texture = serving_pose if won else assembly_pose
 	action_portrait.visible = state != null
 	for index in range(containers.size()):
@@ -239,10 +269,14 @@ func _refresh(feedback := "") -> void:
 		var ingredients := PackedStringArray()
 		if state:
 			ingredients = state.get_stack(index)
-		if ingredients.is_empty():
+		# After C++ confirms a win, the full stack is the only container with all ingredients.
+		if won and ingredients.size() == winning_size:
+			_ingredient_layer(stack, COMPLETED_BURGER, true)
+		elif ingredients.is_empty():
 			_label(stack, "Empty", 14, Color("#b7d8cb"))
-		for layer_index in range(ingredients.size() - 1, -1, -1):
-			_ingredient_label(stack, ingredients[layer_index])
+		else:
+			for layer_index in range(ingredients.size() - 1, -1, -1):
+				_ingredient_layer(stack, ingredients[layer_index], layer_index == ingredients.size() - 1)
 
 	_update_highlight()
 	moves.text = "Moves: %d" % state.get_move_count() if state else "Moves: 0"
@@ -268,13 +302,45 @@ func _update_highlight() -> void:
 		containers[index].add_theme_stylebox_override("disabled", style)
 
 
-func _ingredient_label(parent: Control, ingredient: String) -> Label:
-	var layer := _label(parent, ingredient, 15, Color("#1c2421"))
-	layer.custom_minimum_size.y = 27
-	layer.add_theme_stylebox_override(
-		"normal", _style(INGREDIENT_COLORS[ingredient], Color("#1c2421"), 6)
+func _ingredient_layer(parent: Control, ingredient: StringName, pulse := false) -> Control:
+	var completed := ingredient == COMPLETED_BURGER
+	var layer := Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.custom_minimum_size.y = 88.0 if completed else 30.0
+	parent.add_child(layer)
+
+	var sprite := AnimatedSprite2D.new()
+	sprite.sprite_frames = ingredient_frames
+	sprite.animation = ingredient
+	sprite.centered = false
+	sprite.offset = Vector2(-FRAME_CANVAS.x / 2.0, -FRAME_CANVAS.y)
+	sprite.scale = Vector2.ONE * (0.30 if completed else 0.25)
+	layer.add_child(sprite)
+	# Keep the visual bottom-center tied to the fixed layer slot.
+	layer.resized.connect(func() -> void:
+		sprite.position = Vector2(layer.size.x / 2.0, layer.size.y)
 	)
+	sprite.position = Vector2(layer.size.x / 2.0, layer.size.y)
+	if pulse:
+		sprite.play()
 	return layer
+
+
+func _make_ingredient_frames() -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	frames.remove_animation(&"default")
+	for ingredient in FRAME_REGIONS:
+		frames.add_animation(ingredient)
+		frames.set_animation_speed(ingredient, 3.0)
+		for region in FRAME_REGIONS[ingredient]:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = INGREDIENT_SHEET
+			atlas.region = region
+			atlas.filter_clip = true
+			var padding := FRAME_CANVAS - Vector2(region.size)
+			atlas.margin = Rect2(Vector2(padding.x / 2.0, padding.y), padding)
+			frames.add_frame(ingredient, atlas)
+	return frames
 
 
 func _label(parent: Control, content: String, font_size: int, color: Color) -> Label:
