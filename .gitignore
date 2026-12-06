@@ -10,3 +10,5 @@
 /native/src/*.o
 /native/.venv/
 /puzzle/bin/
+
+/prototype_neiljan/Push Pop and Plate.exe
