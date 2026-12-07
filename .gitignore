@@ -1,14 +1,19 @@
-# Godot 4+ specific ignores
+# Godot generated files
 .godot/
-/android/
-/native/godot-cpp/
-/native/.sconsign.dblite
-/native/*.exe
-/native/*.obj
-/native/src/*.obj
-/native/src/*.os
-/native/src/*.o
-/native/.venv/
-/puzzle/bin/
+.import/
 
-/prototype_neiljan/Push Pop and Plate.exe
+# Exported game builds
+dist/
+*.exe
+*.apk
+
+# Local GDExtension build inputs and intermediates
+native/godot-cpp/
+native/.sconsign.dblite
+native/src/*.o
+native/src/*.os
+native/src/*.obj
+native/src/*.obj.tmp
+game/model/bin/*.a
+game/model/bin/*.lib
+game/model/bin/*.exp

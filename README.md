@@ -1,34 +1,66 @@
 # Push, Pop & Plate
 
-Open `project.godot` in the Windows x64 Godot 4.7.2 editor and press **F6** with `kitchen.tscn` open or **F5** to run the project. Use **WASD** to approach the counter. Drag a top ingredient onto another container to move it. Press **Esc** to return to the kitchen. Walking away and back opens the same puzzle state. **Reset** restores the starting layout.
+Open `project.godot` in Godot 4.7.2 and press **F5**. Press any key or mouse button at the title, then choose **Start**. Press **F11** anywhere to toggle fullscreen and return to your previous window. The options menu also controls fullscreen and sound effects.
 
-## Build the Windows extension
+The Windows x86-64 project uses the native libraries in `game/model/bin/`. See **Building the C++ extension** to rebuild them or target another platform.
 
-For a fresh checkout, install Python and the Visual Studio **Desktop development with C++** workload with a Windows SDK. From PowerShell in the project root, run the following commands. The DLL is generated locally under `puzzle/bin`.
+## Working a shift
+
+On Android, hold the on-screen arrows to move and tap **USE** to interact. Tap the cooking controls directly. The Android preset exports a landscape APK for ARM64 and x86-64.
+
+1. Move with **WASD** or the **arrow keys**. The chef starts inside the cashier counter. Press **E** when the first customer reaches the till. You can accept up to three waiting orders.
+2. Stand with your feet inside the glowing strip at the bottom of the diner for 0.3 seconds. The oldest ticket determines which station can prepare food. In the kitchen, approach the upper-left grill, right-hand fryer, or lower-left brick oven and press **E**.
+3. Use the mouse, or **Tab** and **Enter**, to operate station controls. **Esc** closes the station and retains its progress. Patience, frying and baking continue while you walk between rooms.
+4. Carry the plate through the glowing doorway in the kitchen's north wall. Walk around the right side of the register to the customer with the matching ticket number and press **E**. Their reaction resolves the ticket. An expired ticket also releases its place in the queue.
+
+| Station | How to play |
+| --- | --- |
+| Burger | Select a platform, then a destination. Move one top layer at a time. Only a smaller layer can cover a larger one. Rebuild the ticket’s burger on Plate C. |
+| Fried Chicken | Coat and load three baskets. Each starts its own clock at loading. Lift the front basket between 4 and 8.5 seconds. An early or burnt basket affects the whole plate. |
+| Pizza | Prepare the front dough to its ticket. Click a topping again to remove it. Bake each of the three recipes in belt order. You can top the next dough while the oven is occupied. |
+
+## Project layout
+
+| Location | Purpose |
+| --- | --- |
+| `game/ui/Title.tscn`, `game/ui/hud.gd` | Photoshop title and menu, interactive menu actions, tickets, carried food, prompts and feedback. |
+| `game/world/Shift.tscn`, `Diner.tscn`, `Kitchen.tscn` | Persistent room instances, glowing passages, furniture footprints, depth sorting, customer lanes and service positions. |
+| `game/world/Chef.tscn`, `Customer.tscn` | Four-direction chef movement and reusable customers with tagged walking, idle and reaction animations. |
+| `game/model/Session.tscn`, `session.gd` | Shared shift clock, order queue, food quality, carrying and delivery. Select the Session node in the scene to tune arrival intervals, patience, batch size, burger layers and cooking times in the Inspector. |
+| `game/model/cooking_job.gd` | Dish names, recipe data and initialization for the native cooking job. |
+| `native/src/kitchen_adt.h` | C++ FIFO queue for the customer line, tickets, fryer and pizza belt. Includes withdrawal from any position. Also implements the LIFO stack used by the burger platforms. |
+| `native/src/cooking_job.h` | C++ burger move validation and completion, fryer timing and quality, and pizza recipe matching and oven progression. |
+| `game/stations/` | Separate Burger, Chicken and Pizza scenes with a shared station panel. |
+| `assets/`, `tools/extract_art.py` | Runtime artwork, animation resources and effects. The optional Python/Pillow extractor reads the Photoshop and Aseprite sources. Exported assets are included for normal play. |
+
+## Artwork and scope
+
+The four screen textures come from the flattened Photoshop designs at 1980 × 1080. Furniture silhouettes use layer alpha at the original positions. The base resolution is 1920 × 1080. A narrow strip of upper wall or background fills the extra height at 16:9. Rooms, characters, and controls scale together with nearest-neighbor texture filtering. Character atlases retain the supplied frame alignment, tag order and timing at gameplay scale.
+
+The original collection supplies rooms, characters and menu artwork. Ingredient icons, station controls and short sound cues were created for this implementation. Each pizza ticket uses a three-pizza batch to demonstrate FIFO, and each chicken ticket uses multiple baskets. The default burger has three layers, with a four-layer option. A shift persists across rooms for the current run.
+
+Godot handles the interface, scene behavior, input and animation. It calls the C++ classes at runtime through `game/model/kitchen_adt.gdextension`. Godot skips the original `Game Assets New` directory during import via a `.gdignore` marker.
+
+## Building the C++ extension
+
+Install SCons and a C++ compiler. From the project root, use the following to get the tested Godot C++ bindings and build with MinGW on Windows. Skip the clone and checkout if that dependency is already available at `native/godot-cpp`.
 
 ```powershell
-python -m venv native/.venv
-& .\native\.venv\Scripts\python.exe -m pip install scons==4.11.1
-git clone --branch 4.5 https://github.com/godotengine/godot-cpp.git native/godot-cpp
-git -C native/godot-cpp checkout 27d9dd23c83871e0619fca5dc2cddfbfd69e926a
-& .\native\.venv\Scripts\scons.exe -C native platform=windows arch=x86_64 target=template_debug build_profile=build_profile.json -j 6
+git clone https://github.com/godotengine/godot-cpp.git native/godot-cpp
+git -C native/godot-cpp checkout b0e3b1e4b78a606f48d162898afb5eeda533d2a9
+scons -C native platform=windows arch=x86_64 target=template_debug use_mingw=yes build_profile=build_profile.json
+scons -C native platform=windows arch=x86_64 target=template_release use_mingw=yes build_profile=build_profile.json
 ```
 
-With MSYS2 UCRT64 GCC, put its `ucrt64\bin` directory on `PATH` and add `use_mingw=yes` to the SCons command. For a Windows release export, build again with `target=template_release`. See the [godot-cpp compatibility and build instructions](https://github.com/godotengine/godot-cpp).
+Use `template_debug` for the editor and debug exports, and `template_release` for release exports. For Android, install the Android SDK and NDK, then build with `platform=android` and each of `arch=arm64` and `arch=x86_64`. For Web, activate Emscripten and build with `platform=web arch=wasm32 threads=no`. Use the same build profile for both platforms. The Web preset enables GDExtension support and uses the single-threaded template.
 
-## Run the tests
+## Verification
 
-From an x64 Developer PowerShell for Visual Studio in the project root, compile and run the standalone C++ test.
+With Godot on PATH, run the following from the project root.
 
 ```powershell
-cl /nologo /std:c++17 /EHsc /W4 /I native/src /Fo:native/ /Fe:native/burger_puzzle_test.exe native/tests/burger_puzzle_test.cpp
-& .\native\burger_puzzle_test.exe
+godot --headless --editor --import
+godot --headless --fixed-fps 60 res://tests/ShiftTest.tscn
 ```
 
-After building the debug DLL, run the Godot smoke test. Point `$burgerGodot` at the console executable from your Godot download.
-
-```powershell
-$burgerGodot = "C:\path\to\Godot_v4.7.2-stable_win64_console.exe"
-& $burgerGodot --headless --path . --editor --import
-& $burgerGodot --headless --path . --script res://native/tests/kitchen_smoke.gd
-```
+The integration scene exercises menu navigation, collisions, customer arrivals, station controls, all three physical deliveries, ordering constraints, quality failures, expiring tickets and customer departure. It also checks that partially topped pizza survives a round trip between rooms. To capture the rendered screens under `.godot/`, run the test without `--headless` and append `-- --screenshots --display-checks`. This also exercises F11 and the Options toggle, multiple window sizes, and pointer input after restoring the window.

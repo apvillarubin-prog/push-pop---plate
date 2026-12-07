@@ -1,8 +1,14 @@
 env = SConscript("godot-cpp/SConstruct")
-env.Append(CPPPATH=["src"])
 
-library = env.SharedLibrary(
-    "../puzzle/bin/burger_puzzle" + env["suffix"] + env["SHLIBSUFFIX"],
-    ["src/register_types.cpp"],
+library_prefix = "lib" if env["platform"] == "android" else ""
+library_name = "../game/model/bin/" + library_prefix + "kitchen_adt" + env["suffix"] + env["SHLIBSUFFIX"]
+if env["platform"] == "windows" and env["use_mingw"]:
+    env.Append(LINKFLAGS=["-static"])
+elif env["platform"] == "android":
+    env.Append(LINKFLAGS=["-static-libstdc++"])
+
+objects = env.SharedObject(
+    target="src/register_types" + env["suffix"] + env["SHOBJSUFFIX"],
+    source="src/register_types.cpp",
 )
-Default(library)
+Default(env.SharedLibrary(target=library_name, source=objects, SHLIBPREFIX=""))

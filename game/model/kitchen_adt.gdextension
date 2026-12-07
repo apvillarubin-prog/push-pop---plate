@@ -1,0 +1,13 @@
+[configuration]
+entry_symbol = "kitchen_adt_init"
+compatibility_minimum = "4.4"
+
+[libraries]
+windows.debug.x86_64 = "res://game/model/bin/kitchen_adt.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://game/model/bin/kitchen_adt.windows.template_release.x86_64.dll"
+android.debug.arm64 = "res://game/model/bin/libkitchen_adt.android.template_debug.arm64.so"
+android.release.arm64 = "res://game/model/bin/libkitchen_adt.android.template_release.arm64.so"
+android.debug.x86_64 = "res://game/model/bin/libkitchen_adt.android.template_debug.x86_64.so"
+android.release.x86_64 = "res://game/model/bin/libkitchen_adt.android.template_release.x86_64.so"
+web.debug.wasm32 = "res://game/model/bin/kitchen_adt.web.template_debug.wasm32.nothreads.wasm"
+web.release.wasm32 = "res://game/model/bin/kitchen_adt.web.template_release.wasm32.nothreads.wasm"
