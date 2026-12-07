@@ -199,21 +199,23 @@ func multiple_dishes() -> void:
 		check(get_window().mode == Window.MODE_WINDOWED and game.station != null, "Station stays open when returning to windowed mode")
 	await snap("burger")
 	var puzzle = game.station.job
+	var moves := tower_moves(puzzle.goal.size(), 0, 1, 2)
+	var first_destination := moves[0].y
 	if display_checks:
 		click_art(game.station.controls[0].get_global_rect().get_center())
-		click_art(game.station.controls[2].get_global_rect().get_center())
+		click_art(game.station.controls[first_destination].get_global_rect().get_center())
 	else:
 		game.station.controls[0].pressed.emit()
-		game.station.controls[2].pressed.emit()
+		game.station.controls[first_destination].pressed.emit()
 	await frames(18)
-	check(not puzzle.can_move(0,2),"Large ingredient cannot cover small ingredient")
+	check(not puzzle.can_move(0, first_destination),"Large ingredient cannot cover small ingredient")
 	key(KEY_ESCAPE)
 	await frames(2)
-	check(game.station == null and not puzzle.stacks[2].is_empty(),"Closing station preserves stacks")
+	check(game.station == null and not puzzle.stacks[first_destination].is_empty(),"Closing station preserves stacks")
 	await interact()
-	for move in [[0,1],[2,1],[0,2],[1,0],[1,2],[0,2]]:
-		game.station.controls[move[0]].pressed.emit()
-		game.station.controls[move[1]].pressed.emit()
+	for move in moves.slice(1):
+		game.station.controls[move.x].pressed.emit()
+		game.station.controls[move.y].pressed.emit()
 		await frames(17)
 	await frames(76)
 	check(Session.hand.get("dish")=="Burger","Solved tower goes to hand")
@@ -320,16 +322,18 @@ func interrupted_service() -> void:
 	await frames(350)
 	check(game.diner.guests.size()==1,"Unserved guest exits without releasing another customer's seat")
 
-func solve_tower(job: CookingJob, layers: int, source: int, spare: int, destination: int) -> void:
+func tower_moves(layers: int, source: int, spare: int, destination: int) -> Array[Vector2i]:
 	if layers == 0:
-		return
-	solve_tower(job,layers-1,source,destination,spare)
-	check(job.transfer(source,destination),"Legal top-layer move at configured difficulty")
-	solve_tower(job,layers-1,spare,source,destination)
+		return []
+	var moves := tower_moves(layers - 1, source, destination, spare)
+	moves.append(Vector2i(source, destination))
+	moves.append_array(tower_moves(layers - 1, spare, source, destination))
+	return moves
 
 func edge_cases() -> void:
 	var harder := Job.new(Job.BURGER,3,4,2,2,4,0)
-	solve_tower(harder,4,0,1,2)
+	for move in tower_moves(4, 0, 1, 2):
+		check(harder.transfer(move.x, move.y), "Legal top-layer move at configured difficulty")
 	check(harder.finished,"Four-layer burger is solvable")
 	var job := Job.new(Job.CHICKEN,3,4,2,2,3,0)
 	for i in 3:
@@ -396,6 +400,8 @@ func run() -> void:
 	await get_tree().scene_changed
 	game = get_tree().current_scene
 	game.diner.arrival_in = 999
+	check(game.chef.sprite.sprite_frames == preload("res://assets/characters/new_chef.tres"),
+		"Playable chef uses the new sprite")
 	if "--touch-controls" in OS.get_cmdline_user_args():
 		await frames(20)
 		var start_x: float = game.chef.position.x
@@ -412,6 +418,9 @@ func run() -> void:
 	game.diner.spawn_guest("Pizza")
 	await frames(140)
 	check(game.diner.line.size()==3,"Three independent arrivals queue")
+	var guests: Array = game.diner.line.snapshot()
+	check(guests.size() == 3 and guests[2].sprite.sprite_frames == preload("res://assets/characters/chef.tres"),
+		"Third customer uses the original chef sprite")
 	await snap("diner")
 	await walk("move_up",30)
 	check(game.chef.position.y>=454,"Cashier footprint blocks chef")

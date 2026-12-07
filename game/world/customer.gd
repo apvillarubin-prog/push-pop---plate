@@ -3,7 +3,12 @@ extends "res://game/world/person.gd"
 signal departed(guest)
 signal abandoned_line(guest)
 enum State { LINE, WAIT, REACT, EXIT }
-const LOOKS := [preload("res://assets/characters/npc1.tres"), preload("res://assets/characters/npc2.tres")]
+const LOOKS := [
+	{"frames": preload("res://assets/characters/npc1.tres"), "baseline": -56.6, "scale": 1.088},
+	{"frames": preload("res://assets/characters/npc2.tres"), "baseline": -48.0, "scale": 1.088},
+	# The original playable chef is the third customer look.
+	{"frames": preload("res://assets/characters/chef.tres"), "baseline": -64.0, "scale": 1.0, "label_offset": -40.0},
+]
 
 @export var speed := 86.0
 var line_patience := 0.0
@@ -16,15 +21,17 @@ var route: Array[Vector2] = []
 var reaction_left := 0.0
 var release_line_x := -INF
 var wait_point := Vector2.ZERO
+var label_offset := 0.0
 
 func setup(id: int, food: String) -> void:
 	number = id
 	line_patience = Session.patience_seconds
 	desired = food
-	var look := (id - 1) % LOOKS.size()
-	sprite.sprite_frames = LOOKS[look]
-	# Shoe baselines differ between the two supplied character atlases.
-	sprite.position.y = -56.6 if look == 0 else -48.0
+	var look: Dictionary = LOOKS[(id - 1) % LOOKS.size()]
+	sprite.sprite_frames = look.frames
+	sprite.position.y = look.baseline
+	sprite.scale = Vector2.ONE * look.scale
+	label_offset = look.get("label_offset", 0.0)
 	sprite.play("idle")
 
 func queue_at(point: Vector2) -> void:
@@ -84,6 +91,7 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	if state == State.EXIT:
 		return
+	draw_set_transform(Vector2(0, label_offset))
 	var font := ThemeDB.fallback_font
 	if not ticket.is_empty():
 		draw_rect(Rect2(-17,-106,34,16), Color("#312623"))
