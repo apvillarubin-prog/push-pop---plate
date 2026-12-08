@@ -2,15 +2,18 @@ extends Control
 
 const UI = preload("res://game/ui/style.gd")
 const ReferenceArt = preload("res://game/ui/reference_art.gd")
+const LaunchOverlay = preload("res://game/ui/launch_overlay.gd")
 const MENU = preload("res://assets/screens/MainMenu.png")
 const START = preload("res://assets/screens/Start.png")
 const MENU_ITEMS := ["Start", "Options", "How to play", "Credits", "Quit"]
 const WIDTHS := [164, 220, 344, 215, 144]
+static var launch_notice_dismissed := false
 var on_menu := false
 var starting := false
 var modal: Control
 var buttons: Array[Button] = []
 var screen: NinePatchRect
+var launch_overlay: LaunchOverlay
 
 func _ready() -> void:
 	Session.running = false
@@ -19,9 +22,15 @@ func _ready() -> void:
 	screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	screen.texture = START
 	add_child(screen)
+	if not launch_notice_dismissed:
+		launch_overlay = LaunchOverlay.new()
+		launch_overlay.position = Display.FRAME.position
+		launch_overlay.size = Display.FRAME.size
+		launch_overlay.dismissed.connect(_on_launch_notice_dismissed)
+		add_child(launch_overlay)
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.keycode == KEY_F11:
+	if launch_overlay or (event is InputEventKey and event.keycode == KEY_F11):
 		return
 	var pressed: bool = (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed) or (event is InputEventJoypadButton and event.pressed)
 	if not on_menu and pressed:
@@ -30,6 +39,10 @@ func _input(event: InputEvent) -> void:
 	elif modal and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_close_modal()
+
+func _on_launch_notice_dismissed() -> void:
+	launch_notice_dismissed = true
+	launch_overlay = null
 
 func _show_menu() -> void:
 	on_menu = true

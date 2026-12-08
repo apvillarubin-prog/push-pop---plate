@@ -4,7 +4,7 @@ import struct
 import zlib
 from PIL import Image
 
-SOURCE = Path("Game Assets New")
+SOURCE = Path("art_source")
 OUT = Path("assets")
 ROOM_LAYERS = {
     "DinerDesign": {6: "table_l1", 7: "table_r1", 8: "table_l2", 9: "table_r2", 10: "cashier"},

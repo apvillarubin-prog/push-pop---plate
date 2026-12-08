@@ -372,8 +372,25 @@ func run() -> void:
 	await get_tree().scene_changed
 	var title = get_tree().current_scene
 	display_checks = "--display-checks" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
-	if display_checks:
-		await display_modes(title)
+	var notice: Control = title.launch_overlay
+	check(is_instance_valid(notice), "Patch notes open on launch")
+	key(KEY_E)
+	click_art(Vector2(35, 35))
+	check(not title.on_menu and title.buttons.is_empty(), "Patch notes block title input")
+	if is_instance_valid(notice):
+		await frames(15)
+		await snap("patch-notes")
+		if display_checks:
+			await display_modes(title)
+			check(title.launch_overlay == notice, "Patch notes stay open across window changes")
+		var close: Button = notice.close_button
+		click_art(close.get_global_rect().get_center())
+		await frames(15)
+		check(title.launch_overlay == null and not title.on_menu, "Close button dismisses only the patch notes")
+	get_tree().change_scene_to_file("res://game/ui/Title.tscn")
+	await get_tree().scene_changed
+	title = get_tree().current_scene
+	check(title.launch_overlay == null, "Returning to the title does not reopen the patch notes")
 	await snap("start")
 	key(KEY_SPACE)
 	await frames(15)

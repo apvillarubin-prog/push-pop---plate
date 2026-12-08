@@ -13,9 +13,9 @@ The implementation is in [kitchen_adt.h](../native/src/kitchen_adt.h) and [cooki
 
 ## Artwork sources
 
-The Diner and Kitchen were designed as layered Adobe Photoshop files. The layers establish where objects such as diner tables, counters, and cooking equipment sit in each room. Godot uses the exported room images and separate furniture textures. [DinerDesign.psd](<../Game Assets New/DinerDesign.psd>) and [KitchenDesign.psd](<../Game Assets New/KitchenDesign.psd>)
+The Diner and Kitchen were designed as layered Adobe Photoshop files. The layers establish where objects such as diner tables, counters, and cooking equipment sit in each room. Godot uses the exported room images and separate furniture textures. [DinerDesign.psd](../art_source/DinerDesign.psd) and [KitchenDesign.psd](../art_source/KitchenDesign.psd)
 
-The playable chef and customer sprites were drawn and animated in Aseprite. The `.aseprite` files contain tagged animation frames, which the project exports to PNG atlases and Godot `SpriteFrames` resources. [Character source files](<../Game Assets New/char>) and [art export script](../tools/extract_art.py)
+The playable chef and customer sprites were drawn and animated in Aseprite. The `.aseprite` files contain tagged animation frames, which the project exports to PNG atlases and Godot `SpriteFrames` resources. [Character source files](../art_source/char) and [art export script](../tools/extract_art.py)
 
 ## Verification
 

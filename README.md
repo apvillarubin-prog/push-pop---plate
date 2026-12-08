@@ -39,7 +39,7 @@ The four screen textures come from the flattened Photoshop designs at 1980 × 10
 
 The original collection supplies rooms, characters and menu artwork. Ingredient icons, station controls and short sound cues were created for this implementation. Each pizza ticket uses a three-pizza batch to demonstrate FIFO, and each chicken ticket uses multiple baskets. The default burger has three layers, with a four-layer option. A shift persists across rooms for the current run.
 
-Godot handles the interface, scene behavior, input and animation. It calls the C++ classes at runtime through `game/model/kitchen_adt.gdextension`. Godot skips the original `Game Assets New` directory during import via a `.gdignore` marker.
+Godot handles the interface, scene behavior, input and animation. It calls the C++ classes at runtime through `game/model/kitchen_adt.gdextension`. The editable artwork is in `art_source/`, which Godot skips during import via a `.gdignore` marker.
 
 ## Building the C++ extension
 
