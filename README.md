@@ -8,7 +8,11 @@
 
 Each dish has its own minigame. Build a burger by moving layers between stacks, fry chicken by timing baskets in loading order, and bake pizzas by matching the recipes on a conveyor belt. The game uses Godot for controls, scenes, and animation, with the queue, stack, and cooking rules implemented in C++.
 
+The current UI and visual identity are an initial playable prototype. **Figma** will be the primary tool for designing and prototyping the next version of the game's interface, with Godot used to implement the designs.
+
 ## How to Play the Game
+
+Each shift has six customers, two per dish. Serve at least five correctly to meet the goal. Follow the first burger ticket from the register to delivery, then watch the ticket cards for the next order. The results screen counts correct orders, poor-quality orders, and expired orders (including customers who left the line). Choose **Retry Shift** to play again.
 
 Open [`project.godot`](project.godot) in Godot 4.7.2 and press **F5**. Close the prototype notice with **X**, press any key or click at the title screen, then choose **Start**. The project includes the Windows x86-64 native libraries needed to run it in the editor.
 
@@ -46,6 +50,15 @@ The game exposes its C++ data structures to GDScript through [Godot GDExtension]
 - **Queue (first in, first out).** `KitchenQueue` uses `std::deque<Variant>`. `enqueue()` adds an item to the back, `front()` reads the oldest item, and `dequeue()` removes it. `withdraw()` lets a customer leave the line or an expired ticket leave the queue without changing the order of the remaining entries.
 - **Stack (last in, first out).** `IngredientStack` uses `std::vector<int64_t>`, with the last element as the top. `push()` adds a layer, `top()` reads it, and `pop()` removes it.
 
+## Development Roadmap
+
+A full UI/UX and visual identity redesign is planned for the title screen, menus, shift HUD, cooking stations, and results screen. The redesign will use Figma to:
+
+- **Wireframe and lay out screens.** Plan what players need to see and do on each screen before refining its layout and interface composition.
+- **Prototype user flows.** Connect screens and interactions to test the experience from starting a shift through taking, cooking, and serving orders.
+- **Build a design system.** Define color palettes, typography, and visual guidelines, then create reusable components such as buttons, ticket cards, and station panels.
+- **Prepare designs for implementation.** Create UI assets and document layouts, component states, and interaction details for use in Godot.
+
 ## Project Documentation
 
 | Read | What's inside |
@@ -53,7 +66,7 @@ The game exposes its C++ data structures to GDScript through [Godot GDExtension]
 | [Current status](docs/current_status.md) | Implemented systems, artwork sources, and platform verification. |
 | [Project plan](docs/plan.md) | Design goals, implementation approach, and demo checklist. |
 | [Character reference](assets/CHARACTERS.md) | Character IDs, roles, appearance details, sprite sheets, and Aseprite files. |
-| [Art export guide](tools/README.md) | How editable Photoshop and Aseprite files become Godot assets. |
+| [Art export guide](tools/README.md) | How source artwork becomes Godot assets. |
 
 <details>
 <summary>Build and test the native extension</summary>

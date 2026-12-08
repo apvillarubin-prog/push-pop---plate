@@ -18,6 +18,7 @@ func build() -> void:
 	bake_button = UI.button(board,"Bake front",Rect2(385,181,183,50),bake)
 	oven = ProgressBar.new()
 	oven.show_percentage = false
+	oven.add_theme_stylebox_override("fill", UI.box(UI.AMBER, UI.AMBER, 0))
 	oven.max_value = job.bake_seconds
 	UI.place(oven,board,Rect2(385,238,183,10))
 	oven_label = UI.label(board,"",Rect2(0,265,574,34),15,UI.MUTED)

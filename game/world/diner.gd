@@ -10,7 +10,16 @@ var line := KitchenQueue.new()
 var guests: Dictionary = {}
 var slots := [-1, -1, -1]
 var arrival_in := 0.5
+const MENU := [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER]
+const TARGET := 5
+signal shift_finished
+var correct := 0
+var poor := 0
+var expired := 0
 var next_guest := 1
+
+func resolved_count() -> int:
+	return correct + poor + expired
 
 func _ready() -> void:
 	Session.customer_resolved.connect(_on_resolved)
@@ -24,13 +33,15 @@ func _process(delta: float) -> void:
 			open = true
 			break
 	$OpenDoor.visible = open
+	if next_guest > MENU.size() or (next_guest > 1 and resolved_count() == 0):
+		return
 	arrival_in -= delta
 	if arrival_in <= 0 and line.size() < 4:
 		spawn_guest()
 		arrival_in = maxf(2.0, Session.spawn_interval)
 
 func spawn_guest(food := "") -> void:
-	if line.size() >= 4:
+	if line.size() >= 4 or next_guest > MENU.size():
 		return
 	var last = line.snapshot().back() if not line.is_empty() else null
 	if last and last.position.y < 179:
@@ -39,7 +50,7 @@ func spawn_guest(food := "") -> void:
 	add_child(guest)
 	guest.position = $Entrance.position
 	guest.modulate.a = 0
-	guest.setup(next_guest, Job.DISHES.pick_random() if food.is_empty() else food)
+	guest.setup(next_guest, MENU[next_guest - 1] if food.is_empty() else food)
 	guests[next_guest] = guest
 	next_guest += 1
 	line.enqueue(guest)
@@ -84,13 +95,27 @@ func _on_resolved(id: int, happy: bool) -> void:
 	if guests.has(id):
 		guests[id].react(happy)
 		Audio.cue("success" if happy else "error")
+		if happy:
+			correct += 1
+		elif guests[id].ticket.status == "Expired":
+			expired += 1
+		else:
+			poor += 1
+		check_finished()
 
 func _on_abandoned_line(guest) -> void:
 	line.withdraw(guest)
 	_update_line()
 	Session.notice.emit("A customer left the line.")
+	expired += 1
+	check_finished()
 
 func _on_departed(guest) -> void:
 	if guest.slot >= 0:
 		slots[guest.slot] = -1
 	guests.erase(guest.number)
+
+func check_finished() -> void:
+	if resolved_count() == MENU.size():
+		Session.running = false
+		shift_finished.emit()

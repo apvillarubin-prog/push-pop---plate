@@ -428,8 +428,13 @@ func run() -> void:
 		check(game.chef.position.x > start_x + 15 and not Input.is_action_pressed("move_right"), "Touch arrow moves the chef and releases movement")
 		await walk_to(Vector2(490, 475))
 	await portal_and_furniture()
-	game.diner.spawn_guest("Burger")
+	game.diner.arrival_in = 0
 	await frames(75)
+	check(game.diner.line.size() == 1 and game.diner.line.front().desired == Job.BURGER, "First automatic order is a burger")
+	game.diner.arrival_in = 0
+	await frames(2)
+	check(game.diner.next_guest == 2, "Tutorial holds the second automatic arrival")
+	game.diner.arrival_in = 999
 	game.diner.spawn_guest("Fried Chicken")
 	await frames(75)
 	game.diner.spawn_guest("Pizza")
@@ -450,7 +455,18 @@ func run() -> void:
 	await multiple_dishes()
 	await interrupted_service()
 	await edge_cases()
+	game.diner.line.front().line_patience = 0.01
+	await frames(105)
+	check(not Session.running and game.diner.resolved_count() == 6, "All six customers accounted for at closing")
+	var retry_buttons = game.hud.find_children("*","Button",true,false).filter(func(b): return b.text == "Retry Shift")
+	check(retry_buttons.size() == 1, "Results offer one retry")
+	if not retry_buttons.is_empty():
+		retry_buttons[0].pressed.emit()
+		await get_tree().scene_changed
+		game = get_tree().current_scene
+		check(Session.running and game.diner.resolved_count() == 0 and Session.orders.is_empty(), "Retry resets the shift")
 	print("Shift integration: %d checks, %d failed" % [checks,failures])
+	set_process(false)
 	Audio.stop()
 	# Drain the real-time audio mixer during accelerated, fixed-FPS runs.
 	var until := Time.get_ticks_msec()+180

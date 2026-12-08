@@ -23,13 +23,20 @@ func build() -> void:
 		bar.show_percentage = false
 		bar.max_value = job.fry_seconds+job.gold_window
 		UI.place(bar,slot,Rect2(8,112,width-22,7))
+		bar.add_theme_stylebox_override("fill", UI.box(UI.MUTED, UI.MUTED, 0))
+		var track_width := float(width - 22)
+		var golden_start := track_width * job.fry_seconds / bar.max_value
+		var window_mark := ColorRect.new()
+		window_mark.color = UI.AMBER
+		window_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UI.place(window_mark, slot, Rect2(8 + golden_start, 121, track_width - golden_start, 4))
 		bars.append(bar)
 	coat_button = UI.button(board,"1   Coat",Rect2(0,225,176,44),_coat)
 	load_button = UI.button(board,"2   Load",Rect2(190,225,176,44),_load)
 	lift_button = UI.button(board,"3   Lift front",Rect2(380,225,190,44),_lift)
 	count_label = UI.label(board,"",Rect2(0,272,570,28),14,UI.MUTED)
 	coat_button.grab_focus()
-	feedback.text = "Each basket starts cooking as soon as you load it."
+	feedback.text = "Lift when the timer reaches the gold strip."
 
 func _coat() -> void:
 	if job.coat():

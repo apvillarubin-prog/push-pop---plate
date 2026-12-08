@@ -20,6 +20,8 @@ var pad_armed := true
 
 func _ready() -> void:
 	Session.new_shift()
+	hud.sync()
+	diner.shift_finished.connect(_finish_shift)
 	if OS.has_feature("mobile") or "--touch-controls" in OS.get_cmdline_user_args():
 		touch_controls = preload("res://game/ui/touch_controls.gd").new()
 		touch_controls.connect("interact", _interact)
@@ -30,10 +32,10 @@ func _ready() -> void:
 	kitchen.hide()
 	kitchen.get_node("Solids").collision_layer = 0
 	kitchen.get_node("Passage").body_entered.connect(_kitchen_exit_entered)
-	hud.announce("Take orders at the register   •   E to interact")
+	hud.announce("Serve 5 of 6 customers correctly")
 
 func _physics_process(delta: float) -> void:
-	if in_kitchen or transitioning or station:
+	if not Session.running or in_kitchen or transitioning or station:
 		return
 	var feet_center := diner_pad.to_local(chef.global_position)
 	if not diner_pad.shape.get_rect().has_point(feet_center):
@@ -73,7 +75,7 @@ func _transition() -> void:
 	reveal.tween_property(fade,"color:a",0.0,0.16)
 	await reveal.finished
 	transitioning = false
-	chef.controls_enabled = true
+	chef.controls_enabled = Session.running
 
 func nearby_station() -> String:
 	for dish in STATIONS:
@@ -82,9 +84,10 @@ func nearby_station() -> String:
 	return ""
 
 func _process(_delta: float) -> void:
+	hud.update_guide(diner, in_kitchen, is_instance_valid(station), touch_controls != null)
 	if touch_controls:
-		touch_controls.visible = not transitioning and not is_instance_valid(station)
-	if transitioning or station:
+		touch_controls.visible = Session.running and not transitioning and not is_instance_valid(station)
+	if not Session.running or transitioning or station:
 		hud.hint("",chef.position)
 		return
 	var hint := ""
@@ -109,7 +112,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _interact() -> void:
-	if transitioning or station:
+	if not Session.running or transitioning or station:
 		return
 	if in_kitchen:
 		var dish := nearby_station()
@@ -131,4 +134,10 @@ func _interact() -> void:
 
 func _closed() -> void:
 	station = null
-	chef.controls_enabled = true
+	chef.controls_enabled = Session.running
+
+func _finish_shift() -> void:
+	if is_instance_valid(station):
+		station.dismiss()
+	chef.controls_enabled = false
+	hud.show_results(diner, func(): get_tree().reload_current_scene())

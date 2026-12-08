@@ -82,7 +82,12 @@ func choose(index: int) -> void:
 		tween.tween_property(target,"position",Vector2((start.position.x+end.position.x)/2,minf(start.position.y,end.position.y)-31),0.11)
 		tween.tween_property(target,"position",end.position,0.13)
 		tween.tween_callback(func(): moving = false)
-		say("Top ingredient moved.")
+		if job.finished:
+			var flash := controls[2].create_tween()
+			flash.tween_property(controls[2], "modulate", UI.AMBER, 0.15)
+			flash.tween_property(controls[2], "modulate", Color.WHITE, 0.35)
+		else:
+			say("Top ingredient moved.")
 		return
 	else:
 		say("That ingredient is too large for this stack.", "error")
