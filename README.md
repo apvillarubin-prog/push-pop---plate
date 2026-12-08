@@ -1,47 +1,64 @@
 # Push, Pop & Plate
 
-Open `project.godot` in Godot 4.7.2 and press **F5**. Press any key or mouse button at the title, then choose **Start**. Press **F11** anywhere to toggle fullscreen and return to your previous window. The options menu also controls fullscreen and sound effects.
+> Stack it right, serve it fast!
 
-The Windows x86-64 project uses the native libraries in `game/model/bin/`. See **Building the C++ extension** to rebuild them or target another platform.
+## Game Description
 
-## Working a shift
+**Push, Pop & Plate** is a 2D cooking puzzle game built for CMSC 123. You play as a bell pepper chef running between the diner and the kitchen. Take orders at the register, cook the oldest ticket first, and deliver each plate before the customer's patience runs out.
 
-On Android, hold the on-screen arrows to move and tap **USE** to interact. Tap the cooking controls directly. The Android preset exports a landscape APK for ARM64 and x86-64.
+Each dish has its own minigame. Build a burger by moving layers between stacks, fry chicken by timing baskets in loading order, and bake pizzas by matching the recipes on a conveyor belt. The game uses Godot for controls, scenes, and animation, with the queue, stack, and cooking rules implemented in C++.
 
-1. Move with **WASD** or the **arrow keys**. The chef starts inside the cashier counter. Press **E** when the first customer reaches the till. You can accept up to three waiting orders.
-2. Stand with your feet inside the glowing strip at the bottom of the diner for 0.3 seconds. The oldest ticket determines which station can prepare food. In the kitchen, approach the upper-left grill, right-hand fryer, or lower-left brick oven and press **E**.
-3. Use the mouse, or **Tab** and **Enter**, to operate station controls. **Esc** closes the station and retains its progress. Patience, frying and baking continue while you walk between rooms.
-4. Carry the plate through the glowing doorway in the kitchen's north wall. Walk around the right side of the register to the customer with the matching ticket number and press **E**. Their reaction resolves the ticket. An expired ticket also releases its place in the queue.
+## How to Play the Game
 
-| Station | How to play |
+Open [`project.godot`](project.godot) in Godot 4.7.2 and press **F5**. Close the prototype notice with **X**, press any key or click at the title screen, then choose **Start**. The project includes the Windows x86-64 native libraries needed to run it in the editor.
+
+| Action | Desktop | Android |
+| --- | --- | --- |
+| Move | **WASD** or arrow keys | Hold the on-screen arrows |
+| Take an order, open a station, or serve | **E** | Tap **USE** |
+| Use station controls | Click, or select with **Tab** and activate with **Enter** | Tap the controls |
+| Close a station | **Esc** or the close button | Tap the close button |
+| Toggle fullscreen | **F11** | — |
+
+1. **Take an order.** Interact at the register when the first customer reaches the till. Up to three customers can wait for their orders at once.
+2. **Enter the kitchen.** Stand in the glowing strip at the bottom of the diner for about 0.3 seconds. Check the oldest ticket and interact with the station for that dish.
+3. **Cook the dish.** Follow the station rules below. A finished plate goes straight into the chef's hands. Closing a station keeps your progress, and customer patience, frying, and baking continue as you move between rooms.
+4. **Deliver the plate.** Leave through the glowing doorway in the kitchen's north wall. Go around the right side of the register and interact with the customer whose ticket number matches the plate.
+
+| Dish | Station | Minigame |
+| --- | --- | --- |
+| **Burger** | Upper-left grill | Select a source platform and a destination. Move one top layer at a time onto an empty platform or a larger layer. Rebuild the burger on **Plate C**. |
+| **Fried Chicken** | Right-hand fryer | **Coat** and **Load** each basket, then use **Lift front** to remove the oldest one. With the default settings, lift each basket 4 to 8.5 seconds after loading it. One undercooked or burnt basket lowers the quality of the whole plate. |
+| **Pizza** | Lower-left brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Finish all three pizzas in belt order. You can top the next dough while the current one bakes. |
+
+## Data Structure Implementation
+
+The game exposes its C++ data structures to GDScript through [Godot GDExtension](game/model/kitchen_adt.gdextension). [`kitchen_adt.h`](native/src/kitchen_adt.h) defines the queue and stack, and [`cooking_job.h`](native/src/cooking_job.h) uses them to enforce the station rules.
+
+| Where | Structure | How it works |
+| --- | --- | --- |
+| Customer line | FIFO queue | Arrivals join the back. The cashier takes the order from the customer at the front. |
+| Order tickets | FIFO queue | Accepted tickets join the back. Only the front ticket can start cooking or be served. |
+| Burger platforms | Three LIFO stacks | A legal move pops the top layer from one platform and pushes it onto another. The puzzle is solved when Plate C matches the target stack. |
+| Fryer baskets | FIFO queue | Loading adds a basket and its start time at the back. Lifting takes the front basket and grades it by elapsed cooking time. |
+| Pizza belt | FIFO queue | Each dough stores its recipe and selected toppings. Starting a bake takes the front dough off the belt and exposes the next one. |
+
+- **Queue (first in, first out).** `KitchenQueue` uses `std::deque<Variant>`. `enqueue()` adds an item to the back, `front()` reads the oldest item, and `dequeue()` removes it. `withdraw()` lets a customer leave the line or an expired ticket leave the queue without changing the order of the remaining entries.
+- **Stack (last in, first out).** `IngredientStack` uses `std::vector<int64_t>`, with the last element as the top. `push()` adds a layer, `top()` reads it, and `pop()` removes it.
+
+## Project Documentation
+
+| Read | What's inside |
 | --- | --- |
-| Burger | Select a platform, then a destination. Move one top layer at a time. Only a smaller layer can cover a larger one. Rebuild the ticket’s burger on Plate C. |
-| Fried Chicken | Coat and load three baskets. Each starts its own clock at loading. Lift the front basket between 4 and 8.5 seconds. An early or burnt basket affects the whole plate. |
-| Pizza | Prepare the front dough to its ticket. Click a topping again to remove it. Bake each of the three recipes in belt order. You can top the next dough while the oven is occupied. |
+| [Current status](docs/current_status.md) | Implemented systems, artwork sources, and platform verification. |
+| [Project plan](docs/plan.md) | Design goals, implementation approach, and demo checklist. |
+| [Character reference](assets/CHARACTERS.md) | Character IDs, roles, appearance details, sprite sheets, and Aseprite files. |
+| [Art export guide](tools/README.md) | How editable Photoshop and Aseprite files become Godot assets. |
 
-## Project layout
+<details>
+<summary>Build and test the native extension</summary>
 
-| Location | Purpose |
-| --- | --- |
-| `game/ui/Title.tscn`, `game/ui/hud.gd` | Photoshop title and menu, interactive menu actions, tickets, carried food, prompts and feedback. |
-| `game/world/Shift.tscn`, `Diner.tscn`, `Kitchen.tscn` | Persistent room instances, glowing passages, furniture footprints, depth sorting, customer lanes and service positions. |
-| `game/world/Chef.tscn`, `Customer.tscn` | Four-direction chef movement and reusable customers with tagged walking, idle and reaction animations. |
-| `game/model/Session.tscn`, `session.gd` | Shared shift clock, order queue, food quality, carrying and delivery. Select the Session node in the scene to tune arrival intervals, patience, batch size, burger layers and cooking times in the Inspector. |
-| `game/model/cooking_job.gd` | Dish names, recipe data and initialization for the native cooking job. |
-| `native/src/kitchen_adt.h` | C++ FIFO queue for the customer line, tickets, fryer and pizza belt. Includes withdrawal from any position. Also implements the LIFO stack used by the burger platforms. |
-| `native/src/cooking_job.h` | C++ burger move validation and completion, fryer timing and quality, and pizza recipe matching and oven progression. |
-| `game/stations/` | Separate Burger, Chicken and Pizza scenes with a shared station panel. |
-| `assets/`, `tools/extract_art.py` | Runtime artwork, animation resources and effects. The optional Python/Pillow extractor reads the Photoshop and Aseprite sources. Exported assets are included for normal play. |
-
-## Artwork and scope
-
-The four screen textures come from the flattened Photoshop designs at 1980 × 1080. Furniture silhouettes use layer alpha at the original positions. The base resolution is 1920 × 1080. A narrow strip of upper wall or background fills the extra height at 16:9. Rooms, characters, and controls scale together with nearest-neighbor texture filtering. Character atlases retain the supplied frame alignment, tag order and timing at gameplay scale.
-
-The original collection supplies rooms, characters and menu artwork. Ingredient icons, station controls and short sound cues were created for this implementation. Each pizza ticket uses a three-pizza batch to demonstrate FIFO, and each chicken ticket uses multiple baskets. The default burger has three layers, with a four-layer option. A shift persists across rooms for the current run.
-
-Godot handles the interface, scene behavior, input and animation. It calls the C++ classes at runtime through `game/model/kitchen_adt.gdextension`. The editable artwork is in `art_source/`, which Godot skips during import via a `.gdignore` marker.
-
-## Building the C++ extension
+### Building the C++ extension
 
 Install SCons and a C++ compiler. From the project root, use the following to get the tested Godot C++ bindings and build with MinGW on Windows. Skip the clone and checkout if that dependency is already available at `native/godot-cpp`.
 
@@ -54,7 +71,7 @@ scons -C native platform=windows arch=x86_64 target=template_release use_mingw=y
 
 Use `template_debug` for the editor and debug exports, and `template_release` for release exports. For Android, install the Android SDK and NDK, then build with `platform=android` and each of `arch=arm64` and `arch=x86_64`. For Web, activate Emscripten and build with `platform=web arch=wasm32 threads=no`. Use the same build profile for both platforms. The Web preset enables GDExtension support and uses the single-threaded template.
 
-## Verification
+### Verification
 
 With Godot on PATH, run the following from the project root.
 
@@ -64,3 +81,16 @@ godot --headless --fixed-fps 60 res://tests/ShiftTest.tscn
 ```
 
 The integration scene exercises menu navigation, collisions, customer arrivals, station controls, all three physical deliveries, ordering constraints, quality failures, expiring tickets and customer departure. It also checks that partially topped pizza survives a round trip between rooms. To capture the rendered screens under `.godot/`, run the test without `--headless` and append `-- --screenshots --display-checks`. This also exercises F11 and the Options toggle, multiple window sizes, and pointer input after restoring the window.
+
+</details>
+
+## Team Capscicum
+
+[Axel](https://github.com/apvillarubin-prog)
+
+Zhea Kathreen
+
+Lester Shane
+
+[Neiljan](https://github.com/neiljan-dev)
+
