@@ -6,8 +6,7 @@ enum State { LINE, WAIT, REACT, EXIT }
 const LOOKS := [
 	{"frames": preload("res://assets/characters/npc1.tres"), "baseline": -56.6, "scale": 1.088},
 	{"frames": preload("res://assets/characters/npc2.tres"), "baseline": -48.0, "scale": 1.088},
-	# The original playable chef is the third customer look.
-	{"frames": preload("res://assets/characters/chef.tres"), "baseline": -64.0, "scale": 1.0, "label_offset": -40.0},
+	{"frames": preload("res://assets/characters/npc3.tres"), "baseline": -64.0, "scale": 1.0, "label_offset": -40.0},
 ]
 
 @export var speed := 86.0

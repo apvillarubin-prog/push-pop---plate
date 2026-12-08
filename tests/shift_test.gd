@@ -436,8 +436,8 @@ func run() -> void:
 	await frames(140)
 	check(game.diner.line.size()==3,"Three independent arrivals queue")
 	var guests: Array = game.diner.line.snapshot()
-	check(guests.size() == 3 and guests[2].sprite.sprite_frames == preload("res://assets/characters/chef.tres"),
-		"Third customer uses the original chef sprite")
+	check(guests.size() == 3 and guests[2].sprite.sprite_frames == preload("res://assets/characters/npc3.tres"),
+		"Third customer uses the npc3 sprite")
 	await snap("diner")
 	await walk("move_up",30)
 	check(game.chef.position.y>=454,"Cashier footprint blocks chef")
