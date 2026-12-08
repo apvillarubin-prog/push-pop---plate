@@ -10,6 +10,14 @@ Each dish has its own minigame. Build a burger by moving layers between stacks, 
 
 The current UI and visual identity are an initial playable prototype. **Figma** will be the primary tool for designing and prototyping the next version of the game's interface, with Godot used to implement the designs.
 
+## Figma Design
+
+[![Push, Pop & Plate project cover from Figma](docs/images/figma-preview.png)](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
+
+Explore the work-in-progress UI/UX redesign for **Push, Pop & Plate**. Start with the project overview and browse the design system, reusable UI components, wireframes, screen and environment designs, prototype flows, and pixel-art asset catalog.
+
+[Open the Figma design](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
+
 ## How to Play the Game
 
 Each shift has six customers, two per dish. Serve at least five correctly to meet the goal. Follow the first burger ticket from the register to delivery, then watch the ticket cards for the next order. The results screen counts correct orders, poor-quality orders, and expired orders (including customers who left the line). Choose **Retry Shift** to play again.
