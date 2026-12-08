@@ -11,6 +11,11 @@ Deliver a playable restaurant game that demonstrates FIFO queues and LIFO stacks
 - Use C++ for the fryer timing and quality checks, pizza recipe matching, and oven progression.
 - Expose the C++ classes through a Godot GDExtension. Let the station screens call those classes and display the resulting state.
 
+## Art workflow
+
+- Structure the Diner and Kitchen layouts in Adobe Photoshop. Use layers to position furniture and equipment relative to each room's background, then export the composite and selected objects as PNGs for the Godot scenes.
+- Create and animate the chef and customer sprites in Aseprite. Tag each animation, such as idle, walking, and customer reactions, so the export can preserve the frame order and timing for Godot.
+
 ## Verification and submission
 
 1. Use the verified Windows x86-64 build for the class demo. Keep its native DLL beside the executable.
