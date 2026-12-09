@@ -1,34 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Theme" path="res://game/ui/diner_hud_theme.tres" id="theme_hud"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_customer.svg" id="icon_customer"]
-
-[sub_resource type="StyleBoxFlat" id="sb_bar_top"]
-bg_color = Color(1, 0.784314, 0.341176, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.164706, 0.121569, 0.113725, 1)
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="sb_bar_mid"]
-bg_color = Color(0.298039, 0.647059, 0.545098, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.164706, 0.121569, 0.113725, 1)
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="sb_bar_bot"]
-bg_color = Color(0.913725, 0.294118, 0.207843, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.164706, 0.121569, 0.113725, 1)
-anti_aliasing = false
+[ext_resource type="Texture2D" path="res://assets/food/burger.png" id="icon_burger"]
 
 [node name="OrderTicket" type="PanelContainer"]
 custom_minimum_size = Vector2(328, 136)
@@ -60,10 +34,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -20.0
-offset_top = -20.0
-offset_right = 20.0
-offset_bottom = 20.0
+offset_left = -26.0
+offset_top = -26.0
+offset_right = 26.0
+offset_bottom = 26.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
@@ -89,32 +63,15 @@ theme_type_variation = &"BodyLabel"
 text = "Burger"
 text_overrun_behavior = 3
 
-[node name="MiniStack" type="VBoxContainer" parent="VBox/SummaryRow"]
+[node name="DishIcon" type="TextureRect" parent="VBox/SummaryRow"]
+texture_filter = 1
+custom_minimum_size = Vector2(48, 56)
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 4
-
-[node name="TopBar" type="Panel" parent="VBox/SummaryRow/MiniStack"]
-custom_minimum_size = Vector2(32, 8)
-layout_mode = 2
-size_flags_horizontal = 4
-mouse_filter = 2
-theme_override_styles/panel = SubResource("sb_bar_top")
-
-[node name="MidBar" type="Panel" parent="VBox/SummaryRow/MiniStack"]
-custom_minimum_size = Vector2(40, 8)
-layout_mode = 2
-size_flags_horizontal = 4
-mouse_filter = 2
-theme_override_styles/panel = SubResource("sb_bar_mid")
-
-[node name="BotBar" type="Panel" parent="VBox/SummaryRow/MiniStack"]
-custom_minimum_size = Vector2(48, 8)
-layout_mode = 2
-size_flags_horizontal = 4
-mouse_filter = 2
-theme_override_styles/panel = SubResource("sb_bar_bot")
+texture = ExtResource("icon_burger")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="PatienceRow" type="HBoxContainer" parent="VBox"]
 layout_mode = 2

@@ -262,6 +262,8 @@ func sync() -> void:
 			status = "NEXT · READY"
 		meta.text = "#%02d  •  %s" % [ticket.id, status]
 		dish.text = ticket.dish
+		var dish_icon := card.get_node("VBox/SummaryRow/DishIcon") as TextureRect
+		dish_icon.texture = UI.dish_icon(ticket.dish)
 		var portrait := card.get_node("VBox/SummaryRow/PortraitSlot/CustomerIcon") as TextureRect
 		if not portrait.texture is AtlasTexture:
 			portrait.texture = ART.animations(ART.atlas_for(ticket.customer)).get_frame_texture(&"idle", 0)
