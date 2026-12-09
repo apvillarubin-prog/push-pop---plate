@@ -4,10 +4,19 @@ signal departed(guest)
 signal abandoned_line(guest)
 enum State { LINE, WAIT, REACT, EXIT }
 const LOOKS := [
-	{"frames": preload("res://assets/characters/npc1.tres"), "baseline": -56.6, "scale": 1.088},
-	{"frames": preload("res://assets/characters/npc2.tres"), "baseline": -48.0, "scale": 1.088},
-	{"frames": preload("res://assets/characters/npc3.tres"), "baseline": -64.0, "scale": 1.0, "label_offset": -40.0},
+	{"frames": preload("res://assets/characters/npc1.tres"), "atlas": preload("res://assets/characters/npc1.png"), "face": Rect2(34, 34, 58, 56), "baseline": -55.3, "scale": 1.063},
+	{"frames": preload("res://assets/characters/npc2.tres"), "atlas": preload("res://assets/characters/npc2.png"), "face": Rect2(32, 28, 58, 56), "baseline": -47.4, "scale": 1.077},
+	{"frames": preload("res://assets/characters/npc3.tres"), "atlas": preload("res://assets/characters/npc3.png"), "face": Rect2(34, 34, 58, 56), "baseline": -53.8, "scale": 1.077},
+	{"frames": preload("res://assets/characters/npc4.tres"), "atlas": preload("res://assets/characters/npc4.png"), "face": Rect2(44, 28, 104, 96), "baseline": -45.0, "scale": 0.600},
 ]
+
+static func portrait_for(customer_id: int) -> AtlasTexture:
+	var idx := posmod(customer_id - 1, LOOKS.size())
+	var look: Dictionary = LOOKS[idx]
+	var tex := AtlasTexture.new()
+	tex.atlas = look.atlas
+	tex.region = look.face
+	return tex
 
 @export var speed := 86.0
 var line_patience := 0.0

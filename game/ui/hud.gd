@@ -1,12 +1,13 @@
 extends Control
 
 const UI = preload("res://game/ui/style.gd")
+const Customer = preload("res://game/world/customer.gd")
 const ORDER_TICKET_SCENE = preload("res://game/ui/OrderTicket.tscn")
 const SHIFT_RESULTS_SCENE = preload("res://game/ui/ShiftResults.tscn")
 const ICON_PLATED_BURGER = preload("res://assets/sprites/ui/icon_plated_burger.svg")
 
 const MAX_VISIBLE_TICKETS := 3
-const PATIENCE_TRACK_INNER_WIDTH := 172.0
+const PATIENCE_TRACK_INNER_WIDTH := 200.0
 const COLOR_NORMAL_FILL := Color("#4caf50")
 const COLOR_NORMAL_BADGE := Color("#4ca58b")
 const COLOR_WARNING := Color("#ffb703")
@@ -14,7 +15,7 @@ const COLOR_CRITICAL := Color("#e63946")
 
 @onready var hud_root: Control = $HudRoot
 @onready var empty_queue_card: PanelContainer = $HudRoot/OrderQueueArea/EmptyQueueCard
-@onready var tickets_row: HBoxContainer = $HudRoot/OrderQueueArea/TicketsRow
+@onready var tickets_row: BoxContainer = $HudRoot/OrderQueueArea/TicketsRow
 @onready var score_value: Label = $HudRoot/StatsHUD/ScorePill/HBox/Value
 @onready var petot_value: Label = $HudRoot/StatsHUD/PetotCounter/HBox/Value
 @onready var timer_value: Label = $HudRoot/StatsHUD/LevelTimer/HBox/Value
@@ -124,10 +125,14 @@ func sync() -> void:
 	for i in visible_count:
 		var ticket: Dictionary = tickets[i]
 		var card := cards[i]
+		var portrait := card.get_node("VBox/SummaryRow/PortraitSlot/CustomerIcon") as TextureRect
 		var meta := card.get_node("VBox/SummaryRow/DishBox/TicketMeta") as Label
 		var dish := card.get_node("VBox/SummaryRow/DishBox/DishLabel") as Label
+		var dish_icon := card.get_node("VBox/SummaryRow/DishIcon") as TextureRect
+		portrait.texture = Customer.portrait_for(int(ticket.customer))
 		meta.text = "#%02d  •  %s" % [ticket.id, "NEXT" if i == 0 else ticket.status.to_upper()]
 		dish.text = ticket.dish
+		dish_icon.texture = UI.dish_icon(ticket.dish)
 
 	_sync_stats()
 	_sync_held_plate()
