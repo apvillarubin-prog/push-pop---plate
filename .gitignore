@@ -8,6 +8,7 @@ dist/
 *.apk
 
 # Local GDExtension build inputs and intermediates
+native/.venv/
 native/godot-cpp/
 native/.sconsign.dblite
 native/src/*.o
