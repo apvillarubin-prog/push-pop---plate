@@ -13,6 +13,7 @@ const OVEN_TRACK_INNER_W := 320.0
 
 
 func build() -> void:
+	ambience = Audio.station_ambience(self, "oven_loop")
 	rule_hint.text = "Match the front pizza's toppings, then send it into the oven."
 
 	# Top Conveyor Belt (FIFO)
@@ -105,18 +106,21 @@ func rebuild_belt(advance: bool) -> void:
 func toggle(ingredient: String) -> void:
 	job.toggle_topping(ingredient)
 	rebuild_belt(false)
-	say("Toppings updated.")
+	say("Toppings updated.", "topping_tap")
 
 
 func bake() -> void:
 	if job.bake_front():
 		rebuild_belt(true)
-		say("Recipe matched. Baking " + job.baking + ".", "ticket")
+		say("Recipe matched. Baking " + job.baking + ".", "oven_door")
 	else:
 		say("Check the recipe. Add missing toppings or remove extras.", "error")
 
 
 func refresh(_delta: float) -> void:
+	if ambience.playing and job.oven_left <= 0 and not job.finished:
+		Audio.cue("station_ready")
+	_set_ambience(job.oven_left > 0 and not job.finished)
 	bake_button.disabled = job.oven_left > 0 or job.belt.is_empty()
 	for button in ingredients:
 		button.disabled = job.belt.is_empty()

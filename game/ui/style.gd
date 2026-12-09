@@ -73,3 +73,19 @@ static func dish_icon(dish: String) -> Texture2D:
 static func appear(control: Control) -> void:
 	control.modulate.a = 0
 	control.create_tween().tween_property(control, "modulate:a", 1.0, 0.16)
+
+static func press_motion(button: Button) -> void:
+	button.button_down.connect(_press_edge.bind(button, true))
+	button.button_up.connect(_press_edge.bind(button, false))
+	button.visibility_changed.connect(func():
+		if not button.is_visible_in_tree():
+			button.scale = Vector2.ONE)
+
+static func _press_edge(button: Button, pressed: bool) -> void:
+	if button.has_meta("press_motion"):
+		var previous: Tween = button.get_meta("press_motion")
+		previous.kill()
+	button.pivot_offset = button.size / 2.0
+	var motion := button.create_tween()
+	motion.tween_property(button, "scale", Vector2(0.982, 0.93) if pressed else Vector2.ONE, 0.08)
+	button.set_meta("press_motion", motion)

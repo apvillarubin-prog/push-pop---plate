@@ -7,30 +7,158 @@ const SOUNDS := {
 	"error": "res://assets/audio/error.wav",
 	"fry": "res://assets/audio/fry.wav",
 }
+const MUSIC_DIR := "res://assets/audio/music/"
+const SHIFT_TRACKS := ["cozy_diner", "pizza_bistro", "chicken_rush", "fryer_frenzy",
+	"dinner_crowd", "final_shift"]
+const RUSH_FADE := 0.75
+const EFFECT_DIR := "res://assets/audio/effects/"
 
 var clips: Dictionary = {}
 var music_bus_idx := -1
+var effects_bus_idx := -1
+var music_players: Array[AudioStreamPlayer] = []
+var bell: AudioStreamPlayer
+var countdown_warning: AudioStreamPlayer
+var music_fade: Tween
+var active_player := 0
+var music_key := ""
 
 
 func _ready() -> void:
 	for key in SOUNDS:
 		clips[key] = load(SOUNDS[key])
 	_ensure_music_bus()
+	effects_bus_idx = _ensure_bus(&"Effects")
+	bus = &"Effects"
 	apply_volumes()
+	for i in 2:
+		var player := AudioStreamPlayer.new()
+		player.bus = &"Music"
+		add_child(player)
+		music_players.append(player)
+	bell = AudioStreamPlayer.new()
+	bell.bus = &"Effects"
+	bell.stream = load(MUSIC_DIR + "rush_bell.wav")
+	add_child(bell)
+	countdown_warning = AudioStreamPlayer.new()
+	countdown_warning.bus = &"Effects"
+	countdown_warning.stream = preload("res://assets/audio/effects/last_seconds.wav")
+	countdown_warning.volume_db = -6.0
+	add_child(countdown_warning)
+	Session.final_seconds_beat.connect(_play_countdown_pair)
+
+
+func _play_countdown_pair(phase: float) -> void:
+	if Session.sound_on and phase < countdown_warning.stream.get_length() and not countdown_warning.playing:
+		countdown_warning.play(phase)
+
+
+func play_title_music() -> void:
+	_play_music("title.wav")
+
+
+func play_shift_music(day: int) -> void:
+	stop_music()
+	_play_music(SHIFT_TRACKS[day] + ".wav")
+
+
+func start_rush(day: int) -> void:
+	if Session.sound_on:
+		bell.play()
+	var file := "Pixelland.mp3" if day == 5 else "Hyperfun.mp3"
+	var rush := _music_stream(file)
+	if rush == null:
+		return
+	var outgoing := music_players[active_player]
+	active_player = 1 - active_player
+	var incoming := music_players[active_player]
+	incoming.stream = rush
+	incoming.volume_linear = 0.0
+	incoming.play()
+	music_key = file
+	music_fade = create_tween().set_parallel()
+	music_fade.tween_method(_fade_music.bind(outgoing, incoming), 0.0, 1.0, RUSH_FADE)
+	music_fade.chain().tween_callback(outgoing.stop)
+
+
+func _fade_music(progress: float, outgoing: AudioStreamPlayer, incoming: AudioStreamPlayer) -> void:
+	outgoing.volume_linear = cos(progress * PI / 2.0)
+	incoming.volume_linear = sin(progress * PI / 2.0)
+
+
+func _play_music(file: String) -> void:
+	if music_key == file and music_players[active_player].playing:
+		return
+	stop_music()
+	var recording := _music_stream(file)
+	if recording:
+		music_players[0].stream = recording
+		music_players[0].play()
+		music_key = file
+
+
+func _music_stream(file: String) -> AudioStream:
+	var path := MUSIC_DIR + file
+	if not ResourceLoader.exists(path):
+		push_warning("Missing music: " + path)
+		return null
+	var recording := load(path) as AudioStream
+	if recording is AudioStreamWAV:
+		recording.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		recording.loop_begin = 0
+		recording.loop_end = roundi(recording.get_length() * recording.mix_rate)
+	elif recording is AudioStreamMP3:
+		recording.loop = true
+	return recording
+
+
+func stop_music() -> void:
+	if music_fade:
+		music_fade.kill()
+		music_fade = null
+	for player in music_players:
+		player.stop()
+		player.volume_linear = 1.0
+	if bell:
+		bell.stop()
+	if countdown_warning:
+		countdown_warning.stop()
+	active_player = 0
+	music_key = ""
 
 
 func _ensure_music_bus() -> void:
-	music_bus_idx = AudioServer.get_bus_index("Music")
-	if music_bus_idx < 0:
+	music_bus_idx = _ensure_bus(&"Music")
+
+
+func _ensure_bus(bus_name: StringName) -> int:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
 		AudioServer.add_bus()
-		music_bus_idx = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(music_bus_idx, "Music")
-		AudioServer.set_bus_send(music_bus_idx, "Master")
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, bus_name)
+		AudioServer.set_bus_send(idx, "Master")
+	return idx
 
 
 func apply_volumes() -> void:
 	set_master_volume(Session.master_volume)
 	set_music_volume(Session.music_volume)
+	set_effects_volume(Session.effects_volume)
+
+
+func set_effects_volume(pct: float) -> void:
+	Session.effects_volume = clampf(pct, 0.0, 100.0)
+	if effects_bus_idx < 0:
+		return
+	AudioServer.set_bus_mute(effects_bus_idx, not Session.sound_on or Session.effects_volume <= 0.0)
+	if Session.effects_volume > 0.0:
+		AudioServer.set_bus_volume_db(effects_bus_idx, linear_to_db(Session.effects_volume / 100.0))
+
+
+func set_effects_enabled(enabled: bool) -> void:
+	Session.sound_on = enabled
+	set_effects_volume(Session.effects_volume)
 
 
 func set_master_volume(pct: float) -> void:
@@ -57,7 +185,26 @@ func set_music_volume(pct: float) -> void:
 		AudioServer.set_bus_volume_db(music_bus_idx, linear_to_db(Session.music_volume / 100.0))
 
 
-func cue(which: String) -> void:
-	if Session.sound_on and clips.has(which):
-		stream = clips[which]
-		play()
+func cue(which: String, pitch := 1.0) -> void:
+	if not Session.sound_on:
+		return
+	if not clips.has(which):
+		var path := EFFECT_DIR + which + ".wav"
+		if not ResourceLoader.exists(path):
+			return
+		clips[which] = load(path)
+	stream = clips[which]
+	pitch_scale = pitch
+	play()
+
+
+func station_ambience(owner: Node, which: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = &"Effects"
+	var clip := load(EFFECT_DIR + which + ".wav") as AudioStreamWAV
+	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	clip.loop_end = roundi(clip.get_length() * clip.mix_rate)
+	player.stream = clip
+	player.volume_db = -17.0
+	owner.add_child(player)
+	return player

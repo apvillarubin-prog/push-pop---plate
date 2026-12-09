@@ -167,21 +167,27 @@ theme_override_fonts/font = ExtResource("font_bold")
 theme_override_font_sizes/font_size = 16
 text = "AUDIO"
 
-[node name="AudioValue" type="Label" parent="CreditsPanel"]
+[node name="AudioValue" type="RichTextLabel" parent="CreditsPanel"]
 layout_mode = 0
 offset_left = 64.0
 offset_top = 508.0
-offset_right = 416.0
-offset_bottom = 536.0
+offset_right = 832.0
+offset_bottom = 644.0
 theme_type_variation = &"BodyLabel"
-text = "Credits pending"
+bbcode_enabled = true
+scroll_active = false
+theme_override_font_sizes/normal_font_size = 22
+text = "Original diner loops and bell · Push, Pop & Plate
+[url=https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400038]Hyperfun[/url] · Kevin MacLeod · [url=https://creativecommons.org/licenses/by/4.0/]CC BY 4.0[/url]
+[url=https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500076]Pixelland[/url] · Kevin MacLeod · [url=https://creativecommons.org/licenses/by/4.0/]CC BY 4.0[/url]
+Original recordings. In-game crossfade and looping."
 
 [node name="EngineHeader" type="Label" parent="CreditsPanel"]
 layout_mode = 0
 offset_left = 456.0
-offset_top = 470.0
+offset_top = 665.0
 offset_right = 832.0
-offset_bottom = 490.0
+offset_bottom = 685.0
 theme_override_colors/font_color = Color(0.431373, 0.352941, 0.329412, 1)
 theme_override_fonts/font = ExtResource("font_bold")
 theme_override_font_sizes/font_size = 16
@@ -190,9 +196,9 @@ text = "GAME ENGINE"
 [node name="EngineValue" type="Label" parent="CreditsPanel"]
 layout_mode = 0
 offset_left = 456.0
-offset_top = 508.0
+offset_top = 696.0
 offset_right = 832.0
-offset_bottom = 536.0
+offset_bottom = 724.0
 theme_type_variation = &"BodyLabel"
 text = "Built with Godot 4"
 

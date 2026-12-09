@@ -4,7 +4,13 @@ const BURGER = preload("res://game/stations/Burger.tscn")
 const CHICKEN = preload("res://game/stations/Chicken.tscn")
 const PIZZA = preload("res://game/stations/Pizza.tscn")
 const TRAY_TRAIL = preload("res://game/stations/tray_trail.gd")
+const RUSH_OVERLAY = preload("res://game/ui/rush_overlay.gd")
+const SERVICE_DOOR = preload("res://game/world/service_door.gd")
+const WORLD_LIGHT = preload("res://game/world/world_light.gd")
+const STATION_MARKER = preload("res://game/world/station_marker.gd")
 const STATIONS := {"Burger": ["Burger",BURGER], "Fried Chicken": ["FriedChicken",CHICKEN], "Pizza": ["Pizza",PIZZA]}
+const STATION_NAMES := {"Burger": "grill", "Fried Chicken": "fryer", "Pizza": "oven"}
+const STATION_REACH := 84.0
 
 @export_range(0.05, 1.0, 0.05) var kitchen_entry_delay := 0.12
 @onready var diner_pad: CollisionShape2D = $Diner/Passage/Shape
@@ -15,12 +21,23 @@ const STATIONS := {"Burger": ["Burger",BURGER], "Fried Chicken": ["FriedChicken"
 var in_kitchen := false
 var transitioning := false
 var station: Control
+var rush_overlay: CanvasLayer
 var touch_controls: Node2D
 var pad_time := 0.0
 var pad_armed := true
+var results_shown := false
+var doors: Array[Node2D] = []
+var station_markers: Dictionary = {}
+
+const DAY_LIGHTS := [Color("#fff2dc"), Color("#ffe5d9"), Color("#f4fbff"),
+	Color("#ffe2bc"), Color("#ecdfeb"), Color("#d2dfff")]
 
 func _ready() -> void:
 	Session.new_shift()
+	Audio.play_shift_music(Session.current_day)
+	Session.final_minute_started.connect(_start_rush)
+	rush_overlay = RUSH_OVERLAY.new()
+	add_child(rush_overlay)
 	hud.sync()
 	diner.shift_finished.connect(_finish_shift)
 	diner.delivery_requested.connect(_open_delivery)
@@ -36,8 +53,31 @@ func _ready() -> void:
 	chef.position = diner.get_node("Spawn").position
 	kitchen.hide()
 	kitchen.get_node("Solids").collision_layer = 0
-	kitchen.get_node("Passage").body_entered.connect(_kitchen_exit_entered)
-	hud.announce("%s  •  Serve %d of %d correctly" % [Session.current_level().day, diner.target, diner.menu.size()])
+	for room in [diner, kitchen]:
+		room.get_node("PortalGlow").hide()
+		room.get_node("Background").modulate = DAY_LIGHTS[Session.current_day]
+		var lighting := WORLD_LIGHT.new()
+		lighting.day = Session.current_day
+		lighting.in_kitchen = room == kitchen
+		lighting.z_index = -4
+		room.add_child(lighting)
+		var door := SERVICE_DOOR.new()
+		door.position = room.get_node("Passage/Shape").position
+		door.scale.x = -1 if room == kitchen else 1
+		door.z_index = -3
+		room.add_child(door)
+		doors.append(door)
+	for dish in STATIONS:
+		var marker := STATION_MARKER.new()
+		marker.icon = DinerUI.dish_icon(dish)
+		marker.dish = dish
+		marker.position = kitchen.get_node(STATIONS[dish][0]).position + Vector2(0, -42)
+		marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		kitchen.add_child(marker)
+		station_markers[dish] = marker
+	hud.announce("%s  •  First star at %d points" % [Session.current_level().day, Session.next_star_quota()])
+	# Developer finish shortcut attachment. Remove with the HUD developer controls.
+	hud.dev_finish_requested.connect(_dev_finish_level)
 	if Session.current_day == 0 and not Session.tutorial_seen:
 		intro_fade.finished.connect(hud.open_tutorial)
 
@@ -54,33 +94,39 @@ func _shake(strength: float) -> void:
 	t.tween_property(self, "position", Vector2.ZERO, 0.06)
 
 func _physics_process(delta: float) -> void:
-	if not Session.running or in_kitchen or transitioning or station:
+	if not Session.running or transitioning or station:
 		return
-	var feet_center := diner_pad.to_local(chef.global_position)
-	if not diner_pad.shape.get_rect().grow(8.0).has_point(feet_center):
-		pad_time = 0.0
+	var pad: CollisionShape2D = kitchen.get_node("Passage/Shape") if in_kitchen else diner_pad
+	var feet_center := pad.to_local(chef.global_position)
+	var moving_into_door := Input.get_action_strength("move_down") > 0.2
+	if not moving_into_door:
 		pad_armed = true
+	if not pad.shape.get_rect().has_point(feet_center) or not moving_into_door:
+		pad_time = 0.0
 	elif pad_armed:
 		pad_time += delta
 		if pad_time + 0.000001 >= kitchen_entry_delay:
 			_start_transition()
-
-func _kitchen_exit_entered(body: Node2D) -> void:
-	if body == chef and in_kitchen and not transitioning and not station:
-		_start_transition()
 
 func _start_transition() -> void:
 	transitioning = true
 	pad_time = 0.0
 	pad_armed = false
 	chef.controls_enabled = false
+	doors[int(in_kitchen)].open()
+	Audio.cue("service_door")
 	_transition.call_deferred()
 
 func _transition() -> void:
 	var fade: ColorRect = $Interface/Fade
 	var tween := create_tween()
+	tween.tween_interval(0.12)
 	tween.tween_property(fade,"color:a",1.0,0.14)
 	await tween.finished
+	if not Session.running:
+		fade.color.a = 0.0
+		transitioning = false
+		return
 	in_kitchen = not in_kitchen
 	diner.visible = not in_kitchen
 	kitchen.visible = in_kitchen
@@ -90,6 +136,8 @@ func _transition() -> void:
 	chef.set_collision_mask_value(3, not in_kitchen)
 	chef.reparent(room,false)
 	chef.position = room.get_node("Spawn" if in_kitchen else "ReturnSpawn").position
+	chef.ignore_south_until_released = Input.is_action_pressed("move_down")
+	doors[int(in_kitchen)].open()
 	var reveal := create_tween()
 	reveal.tween_property(fade,"color:a",0.0,0.16)
 	await reveal.finished
@@ -98,35 +146,44 @@ func _transition() -> void:
 
 func nearby_station() -> String:
 	for dish in STATIONS:
-		if chef.position.distance_to(kitchen.get_node(STATIONS[dish][0]).position) <= 84:
+		if chef.position.distance_to(kitchen.get_node(STATIONS[dish][0]).position) <= STATION_REACH:
 			return dish
 	return ""
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	rush_overlay.show_station_stats = is_instance_valid(station)
 	hud.update_guide(diner, in_kitchen, is_instance_valid(station), touch_controls != null)
 	if touch_controls:
 		touch_controls.visible = Session.running and not transitioning and not is_instance_valid(station)
 	if not Session.running or transitioning or station:
-		hud.hint("",chef.position)
 		return
 	var hint := ""
 	if in_kitchen:
 		var dish := nearby_station()
-		if dish != "":
+		for key in station_markers:
+			station_markers[key].update_marker(key == dish, Session.can_cook(key), delta)
+		if not Session.hand.is_empty():
+			hint = "Return to the diner through the south service door"
+		elif not dish.is_empty() and Session.can_cook(dish):
 			hint = "E   Cook " + dish
-		elif not Session.hand.is_empty():
-			hint = "Return through the glowing south doorway"
+		elif not Session.current().is_empty():
+			var needed: String = Session.current().dish
+			hint = "Next order: %s — head to the %s." % [needed, STATION_NAMES[needed]]
+		else:
+			hint = "Take an order at the diner register first."
 	else:
 		hint = diner.prompt_at(chef.position)
-		if hint.is_empty() and not Session.hand.is_empty():
-			hint = "Serve customer #%02d" % Session.hand.order
-		elif hint.is_empty() and not Session.current().is_empty() and chef.position.y > 462:
-			hint = "Enter the glowing kitchen doorway"
-	hud.hint(hint.replace("E   ", "USE   ") if touch_controls else hint,chef.position)
+		if not hint.begins_with("E   ") and not Session.hand.is_empty():
+			hint = "Bring the %s to customer #%02d." % [Session.hand.dish.to_lower(), Session.hand.order]
+		elif hint.is_empty() and not Session.current().is_empty():
+			hint = "Enter the kitchen through the south service door"
+		elif hint.is_empty():
+			hint = "Take an order at the register."
+	hud.hint(hint.replace("E   ", "USE   ") if touch_controls else hint)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
-		if Session.running and not transitioning and not is_instance_valid(station):
+	if event.is_action_pressed("pause_shift") or event.is_action_pressed("pause"):
+		if Session.running and not transitioning and (event.is_action_pressed("pause_shift") or not is_instance_valid(station)):
 			hud.toggle_pause()
 			get_viewport().set_input_as_handled()
 		return
@@ -178,9 +235,32 @@ func _closed() -> void:
 	chef.controls_enabled = Session.running
 
 func _finish_shift() -> void:
+	if results_shown:
+		return
+	results_shown = true
+	Session.running = false
+	Audio.stop_music()
+	rush_overlay.clear()
 	if hud.is_paused():
 		hud.close_pause()
 	if is_instance_valid(station):
 		station.dismiss()
 	chef.controls_enabled = false
 	hud.show_results(diner, func(): get_tree().reload_current_scene())
+
+
+# Developer finish shortcut. Scoring and progression use the normal results flow.
+func _dev_finish_level() -> void:
+	if not (OS.is_debug_build() or OS.has_feature("editor")) or not Session.running or get_tree().paused:
+		return
+	Session.score = maxi(Session.score, int(Session.current_level().quotas[0]))
+	Session.stats_changed.emit()
+	_finish_shift()
+
+
+func _start_rush() -> void:
+	Audio.start_rush(Session.current_day)
+
+
+func _exit_tree() -> void:
+	Audio.stop_music()

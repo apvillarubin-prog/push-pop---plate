@@ -6,6 +6,8 @@ const FADE_DURATION := 0.18
 @onready var master_slider: HSlider = $SettingsPanel/AudioSection/MasterCard/MasterSlider
 @onready var master_value: Label = $SettingsPanel/AudioSection/MasterCard/MasterValue
 @onready var sfx_toggle: Button = $SettingsPanel/AudioSection/SfxCard/SfxToggle
+@onready var sfx_slider: HSlider = $SettingsPanel/AudioSection/SfxCard/SfxSlider
+@onready var sfx_value: Label = $SettingsPanel/AudioSection/SfxCard/SfxValue
 @onready var music_slider: HSlider = $SettingsPanel/AudioSection/MusicCard/MusicSlider
 @onready var music_value: Label = $SettingsPanel/AudioSection/MusicCard/MusicValue
 @onready var fullscreen_toggle: Button = $SettingsPanel/DisplaySection/FullscreenToggle
@@ -32,6 +34,9 @@ func _ready() -> void:
 
 	_sync_sfx()
 	sfx_toggle.pressed.connect(_on_toggle_sfx)
+	sfx_slider.value = Session.effects_volume
+	sfx_value.text = "%d%%" % int(Session.effects_volume)
+	sfx_slider.value_changed.connect(_on_effects_changed)
 
 	_sync_shake()
 	screen_shake_btn.pressed.connect(_on_toggle_shake)
@@ -72,9 +77,14 @@ func _sync_sfx() -> void:
 
 
 func _on_toggle_sfx() -> void:
-	Session.sound_on = not Session.sound_on
+	Audio.set_effects_enabled(not Session.sound_on)
 	_sync_sfx()
 	Audio.cue("tap")
+
+
+func _on_effects_changed(value: float) -> void:
+	sfx_value.text = "%d%%" % int(value)
+	Audio.set_effects_volume(value)
 
 
 func _sync_shake() -> void:

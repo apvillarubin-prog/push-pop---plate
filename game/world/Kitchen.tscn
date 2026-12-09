@@ -12,13 +12,13 @@ size = Vector2(96, 560)
 size = Vector2(150, 560)
 
 [sub_resource type="RectangleShape2D" id="SouthLeft"]
-size = Vector2(420, 18)
+size = Vector2(453, 18)
 
 [sub_resource type="RectangleShape2D" id="SouthRight"]
-size = Vector2(420, 18)
+size = Vector2(453, 18)
 
 [sub_resource type="RectangleShape2D" id="DoorSill"]
-size = Vector2(150, 16)
+size = Vector2(84, 16)
 
 [sub_resource type="RectangleShape2D" id="Bins"]
 size = Vector2(188, 118)
@@ -30,7 +30,7 @@ size = Vector2(220, 102)
 size = Vector2(196, 98)
 
 [sub_resource type="RectangleShape2D" id="Gate"]
-size = Vector2(128, 22)
+size = Vector2(72, 39)
 
 [node name="Kitchen" type="Node2D"]
 y_sort_enabled = true
@@ -70,15 +70,15 @@ position = Vector2(930.0, 270.0)
 shape = SubResource("East")
 
 [node name="SouthLeft" type="CollisionShape2D" parent="Solids"]
-position = Vector2(210.0, 536.0)
+position = Vector2(226.5, 536.0)
 shape = SubResource("SouthLeft")
 
 [node name="SouthRight" type="CollisionShape2D" parent="Solids"]
-position = Vector2(780.0, 536.0)
+position = Vector2(763.5, 536.0)
 shape = SubResource("SouthRight")
 
 [node name="DoorSill" type="CollisionShape2D" parent="Solids"]
-position = Vector2(495.0, 550.0)
+position = Vector2(495.0, 544.0)
 shape = SubResource("DoorSill")
 
 [node name="Bins" type="CollisionShape2D" parent="Solids"]
@@ -94,7 +94,7 @@ position = Vector2(876.0, 466.0)
 shape = SubResource("BottomRightCounter")
 
 [node name="Spawn" type="Marker2D" parent="."]
-position = Vector2(495, 472)
+position = Vector2(495, 486)
 
 [node name="Burger" type="Marker2D" parent="."]
 position = Vector2(308, 198)
@@ -110,5 +110,5 @@ collision_layer = 0
 collision_mask = 2
 
 [node name="Shape" type="CollisionShape2D" parent="Passage"]
-position = Vector2(495, 530)
+position = Vector2(495, 524)
 shape = SubResource("Gate")

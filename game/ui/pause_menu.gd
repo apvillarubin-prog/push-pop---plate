@@ -72,7 +72,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.keycode == KEY_F11:
 		return
-	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+	if event.is_action_pressed("pause_shift") or event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		Audio.cue("tap")
 		if _in_settings:
@@ -127,7 +127,7 @@ func _on_exit_pressed() -> void:
 
 
 func _on_toggle_sound() -> void:
-	Session.sound_on = not Session.sound_on
+	Audio.set_effects_enabled(not Session.sound_on)
 	sound_button.text = _sound_label()
 	Audio.cue("tap")
 
@@ -142,6 +142,7 @@ func _sound_label() -> String:
 
 
 func _wire_button_motion(button: Button) -> void:
+	DinerUI.press_motion(button)
 	button.mouse_entered.connect(_animate_hover.bind(button, true))
 	button.mouse_exited.connect(_animate_hover.bind(button, false))
 	button.button_down.connect(_animate_press.bind(button, true))

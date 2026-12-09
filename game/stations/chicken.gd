@@ -1,6 +1,9 @@
 extends "res://game/stations/station.gd"
 
+const PIXEL_FX = preload("res://game/world/pixel_fx.gd")
+
 var images: Array[TextureRect] = []
+var oil: Array[Node2D] = []
 var states: Array[Label] = []
 var bar_fills: Array[ColorRect] = []
 var track_widths: Array[float] = []
@@ -12,6 +15,7 @@ var ripple := 0.0
 
 
 func build() -> void:
+	ambience = Audio.station_ambience(self, "fryer_loop")
 	rule_hint.text = "Lift each basket between %.1fs and %.1fs for golden chicken." % [job.fry_seconds, job.fry_seconds + job.gold_window]
 
 	# Summary strip
@@ -37,6 +41,10 @@ func build() -> void:
 		var stage := _box_panel(slot, Rect2(16, 80, slot_w - 32, 148), C_BG_DARK, C_INK, 4)
 		var img := _sprite(stage, UI.food("raw"), Rect2((slot_w - 32 - 120) * 0.5, 22, 120, 104))
 		images.append(img)
+		var bubbles := PIXEL_FX.attach(stage, img.position + Vector2(60, 92), "oil", 2.3, true)
+		bubbles.hide()
+		bubbles.set_process(false)
+		oil.append(bubbles)
 
 		var st := _text(slot, "Empty", Rect2(16, 236, slot_w - 32, 36), FONT_SEMIBOLD, 22, C_INK)
 		st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -87,22 +95,26 @@ func _coat() -> void:
 
 func _load() -> void:
 	if job.load_basket(Session.clock):
-		say("Basket %d joined the back." % job.loaded, "fry")
+		say("Basket %d joined the back." % job.loaded, "basket_clink")
 
 
 func _lift() -> void:
 	var result := job.lift(Session.clock)
 	if result != "":
-		say("Basket %d lifted  •  %s" % [job.lifted, result], "success" if result == "Golden" else "error")
+		PIXEL_FX.attach(images[0].get_parent(), images[0].position + Vector2(60, 58), "steam", 2.8)
+		say("Basket %d lifted  •  %s" % [job.lifted, result], "basket_lift" if result == "Golden" else "error")
 
 
 func refresh(delta: float) -> void:
 	ripple += delta * 8.0
 	var baskets := job.baskets.snapshot()
+	_set_ambience(not baskets.is_empty() and not job.finished)
 	var max_time := job.fry_seconds + job.gold_window
 
 	for i in images.size():
 		images[i].visible = i < baskets.size()
+		oil[i].visible = i < baskets.size() and not job.finished
+		oil[i].set_process(oil[i].visible)
 		if i >= baskets.size():
 			states[i].text = "Empty"
 			states[i].add_theme_color_override("font_color", C_MUTED)

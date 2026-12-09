@@ -37,6 +37,7 @@ var rule_hint: Label
 var close_button: Button
 var done_timer := -1.0
 var active := true
+var ambience: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -231,6 +232,38 @@ func say(message: String, cue := "tap") -> void:
 	Audio.cue(cue)
 
 
+func _set_ambience(playing: bool) -> void:
+	if not ambience:
+		return
+	if playing and Session.sound_on:
+		if not ambience.playing:
+			ambience.play()
+	elif ambience.playing:
+		ambience.stop()
+
+
+func _completion_effect() -> void:
+	var effect := create_tween()
+	if job.dish == Job.BURGER:
+		effect.tween_interval(0.28)
+	else:
+		var chicken := job.dish == Job.CHICKEN
+		var plated_art := _sprite(board, UI.dish_icon(job.dish), Rect2(594, 228, 124, 124))
+		var color := C_ACCENT if chicken else C_INVERSE
+		for i in 3:
+			var particle := ColorRect.new()
+			particle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			particle.color = color
+			particle.position = Vector2(26 + i * 26, 78 if chicken else 22)
+			particle.size = Vector2(7, 10)
+			plated_art.add_child(particle)
+			var drift := particle.create_tween().set_parallel()
+			drift.tween_property(particle, "position:y", particle.position.y + (34 if chicken else -34), 0.64)
+			drift.tween_property(particle, "modulate:a", 0.0, 0.64)
+		effect.tween_interval(0.18)
+	effect.tween_callback(Audio.cue.bind("station_ready"))
+
+
 func _process(delta: float) -> void:
 	if not active or not job:
 		return
@@ -245,7 +278,8 @@ func _process(delta: float) -> void:
 	if job.finished:
 		if done_timer < 0:
 			done_timer = 1.15
-			say("Plated! Return through the doorway to serve #%02d." % ticket.id, "success")
+			feedback.text = "Plated! Use the south service door to serve #%02d." % ticket.id
+			_completion_effect()
 			var pulse := title_label.create_tween()
 			pulse.tween_property(title_label, "modulate", C_SECONDARY, 0.18)
 			pulse.tween_property(title_label, "modulate", Color.WHITE, 0.35)
@@ -269,5 +303,6 @@ func _notification(what: int) -> void:
 func dismiss() -> void:
 	if active:
 		active = false
+		_set_ambience(false)
 		closed.emit()
 		queue_free()

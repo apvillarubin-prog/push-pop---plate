@@ -177,11 +177,30 @@ text = "SOUND EFFECTS"
 layout_mode = 0
 offset_left = 18.0
 offset_top = 52.0
-offset_right = 350.0
+offset_right = 120.0
 offset_bottom = 112.0
 mouse_default_cursor_shape = 2
 theme_type_variation = &"SecondaryButton"
 text = "SFX  •  ON"
+
+[node name="SfxValue" type="Label" parent="SettingsPanel/AudioSection/SfxCard"]
+offset_left = 250.0
+offset_top = 14.0
+offset_right = 350.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 22
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SfxSlider" type="HSlider" parent="SettingsPanel/AudioSection/SfxCard"]
+offset_left = 138.0
+offset_top = 64.0
+offset_right = 350.0
+offset_bottom = 104.0
+step = 5.0
+value = 100.0
 
 [node name="MusicCard" type="Panel" parent="SettingsPanel/AudioSection"]
 layout_mode = 0

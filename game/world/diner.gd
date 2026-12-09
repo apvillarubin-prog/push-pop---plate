@@ -3,21 +3,26 @@ extends Node2D
 const Guest = preload("res://game/world/Customer.tscn")
 const Job = preload("res://game/model/cooking_job.gd")
 const LINE_HEAD := Vector2(560, 354)
-const WAIT_SPOTS := [Vector2(710, 342), Vector2(760, 342), Vector2(735, 275)]
+const BOOTH_SEATS := [
+	{"position": Vector2(649, 203), "aisle": Vector2(649, 253), "facing": 1},
+	{"position": Vector2(727, 203), "aisle": Vector2(727, 253), "facing": -1},
+	{"position": Vector2(849, 203), "aisle": Vector2(849, 253), "facing": 1},
+]
+const TABLE_LIPS := [Rect2(912, 287, 78, 9), Rect2(1199, 287, 78, 9)]
 const REGISTER_REACH := Rect2(375, 315, 315, 205)
-const LINE_STEP := Vector2(0, 44)
+const LINE_STEP := Vector2(0, 65)
 var line := KitchenQueue.new()
 var guests: Dictionary = {}
 var slots := [-1, -1, -1]
 var arrival_in := 0.5
 var menu: Array = [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER]
-var target := 5
 signal shift_finished
 signal delivery_requested(ticket: Dictionary, guest: Node)
 var correct := 0
 var poor := 0
 var expired := 0
 var next_guest := 1
+var order_bubble_guest: Node
 
 func resolved_count() -> int:
 	return correct + poor + expired
@@ -25,10 +30,36 @@ func resolved_count() -> int:
 func _ready() -> void:
 	var cfg := Session.current_level()
 	menu = cfg.menu.duplicate()
-	target = int(cfg.target)
 	Session.customer_resolved.connect(_on_resolved)
+	_add_table_lips()
+
+func _add_table_lips() -> void:
+	var background: TextureRect = $Background
+	var texture_size := background.texture.get_size()
+	var cover := maxf(background.size.x / texture_size.x, background.size.y / texture_size.y)
+	var origin := (background.size - texture_size * cover) / 2.0
+	for region in TABLE_LIPS:
+		var lip := Sprite2D.new()
+		lip.texture = background.texture
+		lip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		lip.region_enabled = true
+		lip.region_rect = region
+		lip.centered = false
+		lip.position = origin + region.position * cover
+		lip.scale = Vector2.ONE * cover
+		lip.z_as_relative = false
+		lip.z_index = 2
+		background.add_child(lip)
 
 func _process(delta: float) -> void:
+	var front = line.front() if not line.is_empty() else null
+	var ready_guest = front if Session.running and slots.has(-1) and _at_register(front) else null
+	if ready_guest != order_bubble_guest:
+		if is_instance_valid(order_bubble_guest):
+			order_bubble_guest.set_order_bubble(false)
+		order_bubble_guest = ready_guest
+		if ready_guest:
+			ready_guest.set_order_bubble(true)
 	if not Session.running:
 		return
 	var open := false
@@ -69,6 +100,9 @@ func _update_line() -> void:
 			guest.queue_at(LINE_HEAD - LINE_STEP * index)
 		index += 1
 
+func _at_register(guest: Node) -> bool:
+	return is_instance_valid(guest) and guest.state == guest.State.LINE and guest.route.is_empty()
+
 func prompt_at(point: Vector2) -> String:
 	var ticket := Session.current()
 	if not ticket.is_empty():
@@ -76,7 +110,7 @@ func prompt_at(point: Vector2) -> String:
 		if can_deliver(ticket, guest) and point.distance_to(guest.position) < 84:
 			return "E   Serve #%02d  •  %s" % [ticket.id, ticket.dish]
 	if REGISTER_REACH.has_point(point):
-		if not line.is_empty() and line.front().state == line.front().State.LINE and line.front().route.is_empty():
+		if not line.is_empty() and _at_register(line.front()):
 			if slots.find(-1) < 0:
 				return "Waiting area full"
 			return "E   Take order"
@@ -92,7 +126,7 @@ func interact_at(point: Vector2) -> void:
 		var guest = line.dequeue()
 		var slot := slots.find(-1)
 		slots[slot] = guest.number
-		guest.wait_for_food(Session.take_order(guest.number, guest.desired, guest.line_patience), slot, WAIT_SPOTS[slot])
+		guest.wait_for_food(Session.take_order(guest.number, guest.desired), slot, BOOTH_SEATS[slot])
 		Audio.cue("ticket")
 		_update_line()
 
@@ -101,7 +135,7 @@ func can_deliver(ticket: Dictionary, guest: Node) -> bool:
 		and ticket.status == "Ready" and ticket.left > 0
 		and Session.hand.get("order") == ticket.id and Session.hand.get("dish") == ticket.dish
 		and is_instance_valid(guest) and guests.get(ticket.customer) == guest
-		and guest.state == guest.State.WAIT and guest.route.is_empty())
+		and guest.state == guest.State.WAIT and guest.seated)
 
 func finish_delivery(ticket: Dictionary, guest: Node) -> void:
 	if can_deliver(ticket, guest):
@@ -110,7 +144,6 @@ func finish_delivery(ticket: Dictionary, guest: Node) -> void:
 func _on_resolved(id: int, happy: bool) -> void:
 	if guests.has(id):
 		guests[id].react(happy)
-		Audio.cue("success" if happy else "error")
 		if happy:
 			correct += 1
 		elif guests[id].ticket.status == "Expired":
@@ -132,6 +165,8 @@ func _on_departed(guest) -> void:
 	guests.erase(guest.number)
 
 func check_finished() -> void:
-	if resolved_count() == menu.size():
+	if Session.running and resolved_count() == menu.size():
 		Session.running = false
+		Audio.stop_music()
+		await get_tree().create_timer(1.75, false).timeout
 		shift_finished.emit()

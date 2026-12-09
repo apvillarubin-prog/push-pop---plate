@@ -6,64 +6,69 @@ signal customer_resolved(customer_id: int, happy: bool)
 signal notice(message: String)
 signal plated(dish: String)
 signal shift_timed_out
+signal final_minute_started
+signal final_seconds_beat(phase: float)
 
 const Job = preload("res://game/model/cooking_job.gd")
 const SAVE_PATH := "user://save_data.cfg"
+const RUSH_SECONDS := 60.0
+const CRITICAL_SECONDS := 10.0
+const WARNING_INTERVAL := 2.0
 
 const LEVELS := [
 	{
 		"day": "DAY 1",
 		"name": "Cozy Diner",
 		"menu": [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER],
-		"target": 5,
-		"duration": 180.0,
+		"quotas": [500, 900, 1400],
+		"duration": 300.0,
 		"patience": 165.0,
-		"spawn_interval": 8.0,
+		"spawn_interval": 11.0,
 	},
 	{
 		"day": "DAY 2",
 		"name": "Pizza Bistro",
 		"menu": [Job.PIZZA, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER],
-		"target": 5,
-		"duration": 175.0,
-		"patience": 150.0,
-		"spawn_interval": 7.5,
+		"quotas": [600, 1050, 1500],
+		"duration": 290.0,
+		"patience": 165.0,
+		"spawn_interval": 11.0,
 	},
 	{
 		"day": "DAY 3",
 		"name": "Chicken Rush",
 		"menu": [Job.CHICKEN, Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA],
-		"target": 5,
-		"duration": 185.0,
-		"patience": 145.0,
-		"spawn_interval": 7.0,
+		"quotas": [700, 1200, 1600],
+		"duration": 285.0,
+		"patience": 165.0,
+		"spawn_interval": 10.0,
 	},
 	{
 		"day": "DAY 4",
 		"name": "Fryer Frenzy",
 		"menu": [Job.CHICKEN, Job.PIZZA, Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.BURGER],
-		"target": 6,
-		"duration": 180.0,
-		"patience": 135.0,
-		"spawn_interval": 6.5,
+		"quotas": [800, 1350, 1800],
+		"duration": 300.0,
+		"patience": 175.0,
+		"spawn_interval": 10.0,
 	},
 	{
 		"day": "DAY 5",
 		"name": "Dinner Crowd",
 		"menu": [Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA],
-		"target": 6,
-		"duration": 195.0,
-		"patience": 125.0,
-		"spawn_interval": 6.0,
+		"quotas": [900, 1500, 2000],
+		"duration": 295.0,
+		"patience": 180.0,
+		"spawn_interval": 10.0,
 	},
 	{
 		"day": "DAY 6",
 		"name": "Final Shift",
 		"menu": [Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.CHICKEN, Job.PIZZA],
-		"target": 7,
-		"duration": 190.0,
-		"patience": 115.0,
-		"spawn_interval": 5.5,
+		"quotas": [1000, 1650, 2200],
+		"duration": 310.0,
+		"patience": 185.0,
+		"spawn_interval": 10.0,
 	},
 ]
 
@@ -85,8 +90,11 @@ var orders := KitchenQueue.new()
 var hand: Dictionary = {}
 var next_id := 1
 var clock := 0.0
-var shift_duration := 180.0
-var time_left := 180.0
+var shift_duration := 300.0
+var time_left := 300.0
+var rush_started := false
+var _warning_beat := -1
+var result_recorded := false
 var timed_out := false
 var score := 0
 var petot := 0
@@ -104,6 +112,7 @@ var tutorial_seen := false
 var sound_on := true
 var master_volume := 100.0
 var music_volume := 65.0
+var effects_volume := 100.0
 var screen_shake := true
 
 
@@ -130,6 +139,9 @@ func new_shift() -> void:
 	shift_duration = float(cfg.duration)
 	time_left = shift_duration
 	timed_out = false
+	rush_started = false
+	_warning_beat = -1
+	result_recorded = false
 	orders = KitchenQueue.new()
 	hand.clear()
 	clock = 0.0
@@ -141,6 +153,7 @@ func new_shift() -> void:
 	next_id = 1
 	running = true
 	stats_changed.emit()
+	orders_changed.emit()
 
 
 func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
@@ -165,8 +178,14 @@ func current() -> Dictionary:
 	return {} if orders.is_empty() else orders.front()
 
 
+func can_cook(food: String) -> bool:
+	var ticket := current()
+	return (running and time_left > 0.0 and hand.is_empty() and not ticket.is_empty()
+		and ticket.dish == food and ticket.left > 0 and ticket.status in ["Waiting", "Cooking"])
+
+
 func begin(food: String) -> bool:
-	if orders.is_empty() or not hand.is_empty() or current().dish != food:
+	if not can_cook(food):
 		return false
 	current().status = "Cooking"
 	orders_changed.emit()
@@ -183,6 +202,15 @@ func _process(delta: float) -> void:
 		running = false
 		shift_timed_out.emit()
 		return
+	if final_minute() and not rush_started:
+		rush_started = true
+		final_minute_started.emit()
+	if critical_time():
+		var elapsed := CRITICAL_SECONDS - time_left
+		var beat := floori(elapsed / WARNING_INTERVAL)
+		if beat > _warning_beat:
+			_warning_beat = beat
+			final_seconds_beat.emit(warning_phase())
 	for ticket in orders.snapshot():
 		ticket.left -= delta
 		if ticket.left <= 0:
@@ -192,16 +220,45 @@ func _process(delta: float) -> void:
 		return
 	ticket.job.tick(delta)
 	if ticket.job.finished:
-		ticket.status = "Ready"
-		hand = {"order": ticket.id, "dish": ticket.dish, "quality": ticket.job.quality}
-		plated.emit(ticket.dish)
-		orders_changed.emit()
-		notice.emit("%s plated   •   Deliver ticket #%02d" % [ticket.dish, ticket.id])
+		_plate_ticket(ticket, ticket.job.quality)
+
+
+func final_minute() -> bool:
+	return running and time_left > 0.0 and time_left <= RUSH_SECONDS
+
+
+func critical_time() -> bool:
+	return final_minute() and time_left <= CRITICAL_SECONDS
+
+
+func warning_phase() -> float:
+	return fposmod(CRITICAL_SECONDS - time_left, WARNING_INTERVAL) if critical_time() else 0.0
+
+
+func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
+	ticket.status = "Ready"
+	hand = {"order": ticket.id, "dish": ticket.dish, "quality": quality}
+	plated.emit(ticket.dish)
+	orders_changed.emit()
+	notice.emit("%s plated   •   Deliver ticket #%02d" % [ticket.dish, ticket.id])
+
+
+# Developer shortcut. Remove these two functions with dev_complete_dish.gd.
+func can_debug_complete_dish() -> bool:
+	return ((OS.is_debug_build() or OS.has_feature("editor")) and running
+		and time_left > 0.0 and not get_tree().paused and hand.is_empty()
+		and not orders.is_empty() and current().left > 0
+		and current().status in ["Waiting", "Cooking"])
+
+
+func debug_complete_dish() -> void:
+	if can_debug_complete_dish():
+		_plate_ticket(current(), true)
 
 
 func deliver(customer: int) -> bool:
 	var ticket := current()
-	if ticket.is_empty() or hand.is_empty() or ticket.customer != customer:
+	if not running or time_left <= 0.0 or ticket.is_empty() or hand.is_empty() or ticket.customer != customer:
 		return false
 	var happy: bool = hand.order == ticket.id and hand.dish == ticket.dish and hand.quality and ticket.left > 0
 	_resolve(ticket, happy, "Served" if happy else "Disappointed")
@@ -209,6 +266,7 @@ func deliver(customer: int) -> bool:
 
 
 func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
+	var multiplier := 2 if final_minute() else 1
 	ticket.status = status
 	ticket.complete = happy
 	if status == "Served":
@@ -217,11 +275,11 @@ func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
 		var combo := (streak - 1) * combo_step_bonus if streak >= 2 else 0
 		speed_tips += tip
 		combo_bonus += combo
-		score += score_happy + tip + combo
+		score += (score_happy + tip + combo) * multiplier
 		petot += petot_happy + (2 if tip > 0 else 0)
 	elif status == "Disappointed":
 		streak = 0
-		score += score_poor
+		score += score_poor * multiplier
 		petot += petot_poor
 	else:
 		streak = 0
@@ -237,15 +295,28 @@ func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
 	notice.emit("Ticket #%02d   •   %s" % [ticket.id, status])
 
 
-func record_shift_result(correct: int, total: int, target: int) -> int:
-	total_petot += petot
-	var passed := correct >= target and not timed_out
+func stars_for_points(points: int) -> int:
 	var stars := 0
-	if passed:
-		stars = 3 if correct >= total else 2
-		level_stars[current_day] = maxi(level_stars[current_day], stars)
-		if current_day + 2 > unlocked_day and current_day + 1 < LEVELS.size():
-			unlocked_day = current_day + 2
+	for quota in current_level().quotas:
+		if points >= quota:
+			stars += 1
+	return stars
+
+
+func next_star_quota() -> int:
+	var stars := stars_for_points(score)
+	return current_level().quotas[stars] if stars < 3 else 0
+
+
+func record_shift_result() -> int:
+	var stars := stars_for_points(score)
+	if result_recorded:
+		return stars
+	result_recorded = true
+	total_petot += petot
+	level_stars[current_day] = maxi(level_stars[current_day], stars)
+	if stars > 0 and current_day + 1 < LEVELS.size():
+		unlocked_day = maxi(unlocked_day, current_day + 2)
 	save_progress()
 	return stars
 
@@ -265,6 +336,7 @@ func save_progress() -> void:
 	cfg.set_value("settings", "sound_on", sound_on)
 	cfg.set_value("settings", "master_volume", master_volume)
 	cfg.set_value("settings", "music_volume", music_volume)
+	cfg.set_value("settings", "effects_volume", effects_volume)
 	cfg.set_value("settings", "screen_shake", screen_shake)
 	cfg.save(SAVE_PATH)
 
@@ -283,4 +355,5 @@ func load_progress() -> void:
 	sound_on = bool(cfg.get_value("settings", "sound_on", true))
 	master_volume = clampf(float(cfg.get_value("settings", "master_volume", 100.0)), 0.0, 100.0)
 	music_volume = clampf(float(cfg.get_value("settings", "music_volume", 65.0)), 0.0, 100.0)
+	effects_volume = clampf(float(cfg.get_value("settings", "effects_volume", 100.0)), 0.0, 100.0)
 	screen_shake = bool(cfg.get_value("settings", "screen_shake", true))
