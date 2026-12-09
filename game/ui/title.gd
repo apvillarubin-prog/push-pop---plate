@@ -8,6 +8,7 @@ const PRESS_DURATION := 0.05
 const FADE_DURATION := 0.18
 
 const COLOR_BG_DARK := Color("#211a1d")
+const TITLE_DINER = preload("res://game/ui/title_diner.gd")
 
 @onready var play_button: Button = $MarqueePanel/ButtonStack/PlayButton
 @onready var settings_button: Button = $MarqueePanel/ButtonStack/SettingsButton
@@ -27,6 +28,10 @@ func _ready() -> void:
 	# Main Menu renders 1:1 without changing global viewport settings.
 	position = Display.FRAME.position
 	scale = Vector2.ONE / Display.ART_SCALE
+	Audio.play_title_music()
+	var vignette := TITLE_DINER.new()
+	add_child(vignette)
+	move_child(vignette, $DimOverlay.get_index())
 
 	buttons = [play_button, settings_button, credits_button, quit_button]
 	for button in buttons:
@@ -48,6 +53,7 @@ func _fade_in() -> void:
 
 
 func _wire_button_motion(button: Button) -> void:
+	DinerUI.press_motion(button)
 	button.mouse_entered.connect(_animate_hover.bind(button, true))
 	button.mouse_exited.connect(_animate_hover.bind(button, false))
 	button.button_down.connect(_animate_press.bind(button, true))

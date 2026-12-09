@@ -179,7 +179,7 @@ func _slide(cell: Vector2i) -> void:
 	if not puzzle.slide(cell):
 		return
 	busy = true
-	Audio.cue("tap")
+	Audio.cue("tile_slide")
 	tiles = puzzle.tiles()
 	for tile in tiles:
 		if tile.cell == destination:
@@ -197,6 +197,7 @@ func _slide_frame(offset: Vector2) -> void:
 
 
 func _slide_finished() -> void:
+	Audio.cue("tile_settle")
 	moving_id = -1
 	var route := puzzle.solved_route()
 	if route.is_empty():

@@ -9,11 +9,11 @@ const STEPS := [
 	},
 	{
 		"title": "PUSH, POP & COOK",
-		"body": "Walk through the glowing kitchen doorway. Cook the oldest ticket first at the Grill, Fryer, or Brick Oven. Press [Esc] anytime to save station progress.",
+		"body": "Walk through the south service door to the kitchen. Cook the oldest ticket first at the Grill, Fryer, or Brick Oven. Press [Esc] to leave a station and keep your progress.",
 	},
 	{
 		"title": "SERVE FAST FOR TIPS!",
-		"body": "Carry the finished plate back to the matching customer and press [E] to open Tray Trail. Connect the chef to the customer to deliver. Fast deliveries earn Speed Tips and Combo Bonuses!",
+		"body": "Press [E] at the matching customer's table and solve Tray Trail to deliver. Reach the score shown next to the star to unlock the next day. Keep serving to earn more stars.",
 	},
 ]
 

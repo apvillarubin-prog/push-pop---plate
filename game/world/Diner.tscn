@@ -14,13 +14,13 @@ size = Vector2(16, 560)
 size = Vector2(16, 560)
 
 [sub_resource type="RectangleShape2D" id="SouthLeft"]
-size = Vector2(584, 16)
+size = Vector2(632, 16)
 
 [sub_resource type="RectangleShape2D" id="SouthRight"]
-size = Vector2(226, 16)
+size = Vector2(274, 16)
 
 [sub_resource type="RectangleShape2D" id="DoorSill"]
-size = Vector2(190, 12)
+size = Vector2(84, 12)
 
 [sub_resource type="RectangleShape2D" id="BoothLeft"]
 size = Vector2(154, 82)
@@ -47,7 +47,7 @@ size = Vector2(60, 90)
 size = Vector2(202, 170)
 
 [sub_resource type="RectangleShape2D" id="Gate"]
-size = Vector2(180, 28)
+size = Vector2(72, 39)
 
 [node name="Diner" type="Node2D"]
 y_sort_enabled = true
@@ -105,11 +105,11 @@ position = Vector2(982.0, 270.0)
 shape = SubResource("East")
 
 [node name="SouthLeft" type="CollisionShape2D" parent="Solids"]
-position = Vector2(292.0, 544.0)
+position = Vector2(316.0, 544.0)
 shape = SubResource("SouthLeft")
 
 [node name="SouthRight" type="CollisionShape2D" parent="Solids"]
-position = Vector2(877.0, 544.0)
+position = Vector2(853.0, 544.0)
 shape = SubResource("SouthRight")
 
 [node name="DoorSill" type="CollisionShape2D" parent="Solids"]

@@ -107,6 +107,14 @@ func _build_level_card(day_index: int, info: Dictionary, unlocked: bool, stars: 
 		star.position = Vector2(10, 10)
 		star.size = Vector2(34, 34)
 		box.add_child(star)
+		var quota := Label.new()
+		quota.text = str(info.quotas[s])
+		quota.position = Vector2(0, 55)
+		quota.size = Vector2(54, 24)
+		quota.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		quota.add_theme_font_size_override("font_size", 18)
+		quota.add_theme_color_override("font_color", Color("#2a1f1d"))
+		box.add_child(quota)
 
 	var status_lbl := Label.new()
 	status_lbl.text = "UNLOCKED" if unlocked else "LOCKED"

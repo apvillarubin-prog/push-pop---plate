@@ -2,8 +2,8 @@
 [ext_resource type="Script" path="res://game/world/chef.gd" id="script"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/new_chef.tres" id="frames"]
 [sub_resource type="CapsuleShape2D" id="feet"]
-radius = 6.0
-height = 24.0
+radius = 5.0
+height = 19.0
 [node name="Chef" type="CharacterBody2D"]
 collision_layer = 2
 collision_mask = 5
@@ -13,8 +13,8 @@ script = ExtResource("script")
 rotation = 1.5707963
 shape = SubResource("feet")
 [node name="Sprite" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -75)
-scale = Vector2(1.25, 1.25)
+position = Vector2(0, -60)
+scale = Vector2(1, 1)
 sprite_frames = ExtResource("frames")
 animation = &"idle"
 autoplay = "idle"

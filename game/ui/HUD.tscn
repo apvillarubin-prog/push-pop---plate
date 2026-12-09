@@ -30,8 +30,8 @@ theme = ExtResource("theme_hud")
 layout_mode = 0
 offset_left = 56.0
 offset_top = 48.0
-offset_right = 436.0
-offset_bottom = 540.0
+offset_right = 1088.0
+offset_bottom = 260.0
 mouse_filter = 2
 
 [node name="QueueBadge" type="PanelContainer" parent="HudRoot/OrderQueueArea"]
@@ -52,9 +52,9 @@ vertical_alignment = 1
 [node name="EmptyQueueCard" type="PanelContainer" parent="HudRoot/OrderQueueArea"]
 custom_minimum_size = Vector2(264, 56)
 layout_mode = 0
-offset_top = 56.0
+offset_top = 59.0
 offset_right = 264.0
-offset_bottom = 112.0
+offset_bottom = 115.0
 mouse_filter = 2
 theme_type_variation = &"TicketCard"
 
@@ -65,13 +65,12 @@ text = "NO ACTIVE ORDERS"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TicketsRow" type="VBoxContainer" parent="HudRoot/OrderQueueArea"]
+[node name="TicketsRow" type="Control" parent="HudRoot/OrderQueueArea"]
 layout_mode = 0
-offset_top = 56.0
-offset_right = 368.0
-offset_bottom = 520.0
+offset_top = 59.0
+offset_right = 1032.0
+offset_bottom = 195.0
 mouse_filter = 2
-theme_override_constants/separation = 14
 
 [node name="StatsHUD" type="HBoxContainer" parent="HudRoot"]
 layout_mode = 0
@@ -234,39 +233,39 @@ stretch_mode = 5
 
 [node name="HeldPlateHUD" type="Panel" parent="HudRoot"]
 layout_mode = 0
-offset_left = 836.0
-offset_top = 876.0
-offset_right = 1084.0
-offset_bottom = 1020.0
+offset_left = 1616.0
+offset_top = 126.0
+offset_right = 1864.0
+offset_bottom = 192.0
 mouse_filter = 2
 theme_type_variation = &"HeldPlatePanel"
 
 [node name="HeldPlateLabel" type="Label" parent="HudRoot/HeldPlateHUD"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 44.0
-offset_right = 132.0
-offset_bottom = 68.0
+offset_left = 15.0
+offset_top = 8.0
+offset_right = 144.0
+offset_bottom = 31.0
 theme_type_variation = &"PromptLabel"
 text = "HELD PLATE"
 vertical_alignment = 1
 
 [node name="HeldPlateStatus" type="Label" parent="HudRoot/HeldPlateHUD"]
 layout_mode = 0
-offset_left = 20.0
-offset_top = 72.0
-offset_right = 132.0
-offset_bottom = 96.0
+offset_left = 15.0
+offset_top = 33.0
+offset_right = 155.0
+offset_bottom = 57.0
 theme_type_variation = &"MutedPromptLabel"
 text = "EMPTY"
 vertical_alignment = 1
 
 [node name="PlateSlot" type="Panel" parent="HudRoot/HeldPlateHUD"]
 layout_mode = 0
-offset_left = 140.0
-offset_top = 32.0
-offset_right = 220.0
-offset_bottom = 112.0
+offset_left = 184.0
+offset_top = 7.0
+offset_right = 235.0
+offset_bottom = 58.0
 mouse_filter = 2
 theme_type_variation = &"PlateSlot"
 
@@ -301,48 +300,40 @@ text = "--"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="PromptKeycap" type="PanelContainer" parent="HudRoot"]
-visible = false
-custom_minimum_size = Vector2(0, 64)
+[node name="HintArea" type="PanelContainer" parent="HudRoot"]
+custom_minimum_size = Vector2(600, 74)
 layout_mode = 0
-offset_left = 1156.0
-offset_top = 656.0
-offset_right = 1320.0
-offset_bottom = 720.0
+offset_left = 56.0
+offset_top = 924.0
+offset_right = 656.0
+offset_bottom = 998.0
 mouse_filter = 2
 theme_type_variation = &"PromptOuter"
 
-[node name="HBox" type="HBoxContainer" parent="HudRoot/PromptKeycap"]
+[node name="VBox" type="VBoxContainer" parent="HudRoot/HintArea"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 0
 
-[node name="KeycapBox" type="PanelContainer" parent="HudRoot/PromptKeycap/HBox"]
+[node name="Heading" type="Label" parent="HudRoot/HintArea/VBox"]
 layout_mode = 2
-size_flags_vertical = 4
 mouse_filter = 2
-theme_type_variation = &"KeycapPanel"
-
-[node name="KeyLabel" type="Label" parent="HudRoot/PromptKeycap/HBox/KeycapBox"]
-layout_mode = 2
 theme_type_variation = &"PromptLabel"
-text = "[E]"
-horizontal_alignment = 1
-vertical_alignment = 1
+text = "HINT AREA"
 
-[node name="ActionLabel" type="Label" parent="HudRoot/PromptKeycap/HBox"]
+[node name="Instruction" type="Label" parent="HudRoot/HintArea/VBox"]
 layout_mode = 2
+mouse_filter = 2
 theme_type_variation = &"BodyLabel"
-text = "Serve"
-vertical_alignment = 1
+text = "Take an order at the register."
 
 [node name="NoticeBanner" type="PanelContainer" parent="HudRoot"]
 modulate = Color(1, 1, 1, 0)
 layout_mode = 0
-offset_left = 1320.0
-offset_top = 128.0
-offset_right = 1864.0
-offset_bottom = 176.0
+offset_left = 710.0
+offset_top = 48.0
+offset_right = 1194.0
+offset_bottom = 96.0
 mouse_filter = 2
 theme_type_variation = &"NoticeBanner"
 

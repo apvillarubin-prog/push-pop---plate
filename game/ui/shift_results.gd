@@ -31,12 +31,13 @@ var _has_next_level := false
 
 
 func setup(diner, retry: Callable) -> void:
+	for button in [retry_button, level_select_button, menu_button]:
+		DinerUI.press_motion(button)
 	_retry_callback = retry
 	var total: int = diner.menu.size()
-	var target: int = diner.target
-	var stars := Session.record_shift_result(diner.correct, total, target)
+	var stars := Session.record_shift_result()
 	var passed: bool = stars > 0
-	var mistakes: int = diner.poor + diner.expired
+	var next_quota := Session.next_star_quota()
 	_has_next_level = passed and (Session.current_day + 1 < Session.LEVELS.size())
 
 	var rail_sb := StyleBoxFlat.new()
@@ -60,14 +61,14 @@ func setup(diner, retry: Callable) -> void:
 		medal_sb.set_border_width_all(4)
 		medal_sb.anti_aliasing = false
 		medal_box.add_theme_stylebox_override("panel", medal_sb)
-		medal_label.text = "GOLD" if stars == 3 else "SILVER"
+		medal_label.text = ["", "BRONZE", "SILVER", "GOLD"][stars]
 		medal_label.add_theme_font_override("font", FONT_BOLD)
 		medal_label.add_theme_font_size_override("font_size", 16)
 		medal_label.add_theme_color_override("font_color", C_INK)
 
 		_add_row("ORDERS SERVED", "%d / %d" % [diner.correct, total])
-		_add_row("SPEED TIPS", "+%d" % Session.speed_tips)
-		_add_row("COMBO BONUS", "+%d" % Session.combo_bonus)
+		_add_row("FINAL SCORE", str(Session.score))
+		_add_row("NEXT STAR", str(next_quota) if next_quota > 0 else "ALL THREE EARNED")
 		_add_row("TOTAL PETOT", "%03d" % Session.petot)
 
 		if _has_next_level:
@@ -89,7 +90,7 @@ func setup(diner, retry: Callable) -> void:
 		rows_container.position.y = 292.0
 
 		_add_row("ORDERS SERVED", "%d / %d" % [diner.correct, total])
-		_add_row("MISTAKES", str(mistakes))
+		_add_row("FIRST STAR", str(next_quota))
 		_add_row("FINAL SCORE", str(Session.score))
 		_add_row("TOTAL PETOT", "%03d" % Session.petot)
 

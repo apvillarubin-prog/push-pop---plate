@@ -132,7 +132,9 @@ func choose(index: int) -> void:
 			say("That platform is empty.", "error")
 			return
 		chosen = index
-		say("Choose a destination for the " + Job.LAYERS[job.stacks[index].top()].to_lower() + ".")
+		var ingredient: int = job.stacks[index].top()
+		feedback.text = "Choose a destination for the " + Job.LAYERS[ingredient].to_lower() + "."
+		Audio.cue("layer_pop", 0.82 if ingredient == 2 else 1.06)
 	elif chosen == index:
 		chosen = -1
 		say("Selection cleared.")
@@ -153,13 +155,15 @@ func choose(index: int) -> void:
 		var tween := create_tween()
 		tween.tween_property(target, "position", Vector2((start.position.x + end.position.x) * 0.5, minf(start.position.y, end.position.y) - 56.0), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_property(target, "position", end.position, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tween.tween_callback(func(): moving = false)
+		tween.tween_callback(func():
+			moving = false
+			Audio.cue("layer_land", 0.85 if layer == 2 else 1.08))
 		if job.finished:
 			var flash := controls[2].create_tween()
 			flash.tween_property(controls[2], "modulate", C_SECONDARY, 0.15)
 			flash.tween_property(controls[2], "modulate", Color.WHITE, 0.35)
 		else:
-			say("Top ingredient moved.")
+			feedback.text = "Top ingredient moved."
 		return
 	else:
 		say("That ingredient is too large for this stack.", "error")

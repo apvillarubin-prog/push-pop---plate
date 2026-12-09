@@ -20,7 +20,7 @@ The current build includes six timed shifts, a first-shift tutorial, and a redes
 
 ## How to Play the Game
 
-Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project includes the Windows x86-64 native libraries needed to run it in the editor. After the splash and loading screens, choose **Play** → **Day 1 · Cozy Diner**. The tutorial opens on your first Day 1 shift. On desktop, use **F11** or the fullscreen control in **Settings** to switch display modes.
+Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project includes the Windows x86-64 native libraries needed to run it in the editor. Click or tap the logo to start loading, then choose **Play** → **Day 1 · Cozy Diner**. The tutorial opens on your first Day 1 shift. On desktop, use **F11** or the fullscreen control in **Settings** to switch display modes.
 
 | Action | Desktop | Android |
 | --- | --- | --- |
@@ -29,13 +29,13 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | Use station controls | Click, or select with **Tab** and activate with **Enter** | Tap the controls |
 | Slide a Tray Trail tile into the empty space | Click or drag an adjacent tile | Tap or drag an adjacent tile |
 | Close a station | **Esc** or the close button | Tap the close button |
-| Pause or resume during a shift | **Esc** outside a station, or use the HUD pause button | Tap the HUD pause button |
+| Pause or resume during a shift | **P** anywhere, **Esc** outside a station, or the HUD pause button | Tap the HUD pause button |
 | Toggle fullscreen | **F11** | — |
 
 1. **Take an order.** Interact at the register when the first customer reaches the till. Up to three customers can wait for their orders at once.
-2. **Enter the kitchen.** Walk into the glowing doorway along the bottom edge of the diner. The HUD marks the oldest ticket **NEXT**. Use the station for that dish.
+2. **Enter the kitchen.** Walk through the service door along the bottom edge of the diner. The HUD marks the oldest ticket **NEXT**. Use the station for that dish.
 3. **Cook the dish.** A finished plate goes straight into the chef's hands. Closing a station keeps your progress while the shift clock, customer patience, and active cooking timers keep running.
-4. **Deliver the plate.** Return through the kitchen's glowing south doorway. Approach the waiting customer whose ticket number matches the plate and interact to open **Tray Trail**. Slide tiles into the empty space on the 4×4 board until their arrows lead from the chef to the customer's table. The plate follows the completed route and is served when it arrives. You can close the puzzle and keep the plate while the ticket is active. The shift and patience timers keep running.
+4. **Deliver the plate.** Return through the kitchen's south service door. Approach the seated customer whose ticket number matches the plate and interact to open **Tray Trail**. Slide tiles into the empty space on the 4×4 board until their arrows form a continuous route from the chef to the customer's table. The plate follows the completed route and is served when it arrives. You can close the puzzle and keep the plate while the ticket is active. The shift and patience timers keep running.
 
 | Dish | Station | Minigame |
 | --- | --- | --- |
@@ -45,16 +45,18 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 
 ### Shift Progression
 
-| Day | Shift | Correct orders needed | Time limit |
-| --- | --- | --- | --- |
-| 1 | Cozy Diner | 5 of 6 | 3:00 |
-| 2 | Pizza Bistro | 5 of 6 | 2:55 |
-| 3 | Chicken Rush | 5 of 7 | 3:05 |
-| 4 | Fryer Frenzy | 6 of 7 | 3:00 |
-| 5 | Dinner Crowd | 6 of 8 | 3:15 |
-| 6 | Final Shift | 7 of 8 | 3:10 |
+| Day | Shift | Time limit | ★ | ★★ | ★★★ |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1 | Cozy Diner | 5:00 | 500 | 900 | 1,400 |
+| 2 | Pizza Bistro | 4:50 | 600 | 1,050 | 1,500 |
+| 3 | Chicken Rush | 4:45 | 700 | 1,200 | 1,600 |
+| 4 | Fryer Frenzy | 5:00 | 800 | 1,350 | 1,800 |
+| 5 | Dinner Crowd | 4:55 | 900 | 1,500 | 2,000 |
+| 6 | Final Shift | 5:10 | 1,000 | 1,650 | 2,200 |
 
-Finish the shift before time runs out to earn **silver (2 stars)** for meeting the target or **gold (3 stars)** for serving every order correctly. A passing result unlocks the next day. Fast deliveries earn speed tips, and consecutive correct orders earn combo bonuses. The HUD tracks your score and **Petot** as you play. Unlocked days, best star ratings, total Petot, and audio and screen shake settings are saved locally.
+Your final score determines your stars, including when the clock runs out with open tickets. One star unlocks the next day. Keep serving after reaching a quota to earn more stars. Fast deliveries earn speed tips, and consecutive correct orders earn combo bonuses. The HUD tracks your score, next star target, and **Petot**. Unlocked days, best stars, total Petot, and settings are saved locally.
+
+In the final minute, a bell rings and the soundtrack switches to rush music. Deliveries accepted at **1:00 or less** earn **2× points**, including any speed tips and combo bonuses. Petot and delivery counts are unaffected. At **0:10**, the timer turns red, the whole screen pulses lightly, and a short–long beep pair repeats every two seconds until the shift ends.
 
 ## Data Structure Implementation
 
@@ -107,10 +109,10 @@ With Godot on PATH, run the following from the project root. Use a separate test
 
 ```powershell
 godot --headless --editor --import
-godot --headless --fixed-fps 60 res://tests/ShiftTest.tscn
+godot --headless --max-fps 120 res://tests/ShiftTest.tscn
 ```
 
-The integration scene checks startup and menu navigation, the Day 1 tutorial, pausing and resuming, FIFO order handling, room transitions, all three cooking stations, scoring, and the Day 2 unlock.
+The integration scene checks startup, the Day 1 tutorial, native stacks and queues, all three cooking stations, Tray Trail cancel and reopen, exact score and star thresholds, the final warning, timeout, and retry. The active kitchen is [`game/world/Kitchen.tscn`](game/world/Kitchen.tscn), which loads through the shift. The root-level `kitchen.tscn` is an older prototype.
 
 </details>
 

@@ -15,6 +15,7 @@ func _ready() -> void:
 	scale = Vector2.ONE / Display.ART_SCALE
 
 	back_button.pressed.connect(_on_back_pressed)
+	$CreditsPanel/AudioValue.meta_clicked.connect(func(url): OS.shell_open(str(url)))
 	back_button.grab_focus()
 
 	fade_overlay.color = Color(0.129412, 0.101961, 0.113725, 1.0)

@@ -6,6 +6,7 @@ var game
 var checks := 0
 var failures := 0
 var elapsed := 0.0
+var warning_pairs := 0
 
 
 func _ready() -> void:
@@ -76,6 +77,54 @@ func solve_tray_trail(ticket_id: int) -> void:
 	await frames(82)
 
 
+func check_native_models() -> void:
+	var stack := IngredientStack.new()
+	stack.push(3)
+	stack.push(1)
+	check(stack.top() == 1 and stack.pop() == 1 and stack.pop() == 3 and stack.pop() == -1,
+		"Native burger stack is LIFO, including empty pop")
+	var queue := KitchenQueue.new()
+	queue.enqueue("burger")
+	queue.enqueue("chicken")
+	queue.enqueue("pizza")
+	queue.withdraw("chicken")
+	check(queue.dequeue() == "burger" and queue.dequeue() == "pizza",
+		"Native FIFO queue retains order after removing an expired entry")
+	var path := NativeTrayTrail.new()
+	check(path.setup(0) and path.solved_route().is_empty(), "Native route rejects the broken starting chain")
+	check(not path.slide(Vector2i(0, 0)) and not path.slide(Vector2i(3, 3)), "Chef and customer are fixed tiles")
+	check(not path.slide(Vector2i(2, 2)), "Native board rejects a diagonal slide")
+	check(path.slide(Vector2i(1, 2)) and path.solved_route().is_empty(), "Partial route cannot deliver")
+	path.slide(Vector2i(2, 2))
+	path.slide(Vector2i(2, 3))
+	var route_ids: Array[int] = []
+	for cell in path.solved_route():
+		for tile in path.tiles():
+			if tile.cell == Vector2i(cell):
+				route_ids.append(tile.id)
+				break
+	check(route_ids == [0, 1, 2, 3, 4, 5, 6, 7, 8], "Native traversal yields required node IDs in order")
+
+
+func check_star_thresholds() -> void:
+	for day in Session.LEVELS.size():
+		Session.select_day(day)
+		for i in 3:
+			var quota: int = Session.current_level().quotas[i]
+			check(Session.stars_for_points(quota - 1) == i and Session.stars_for_points(quota) == i + 1,
+				"Day %d star %d exact score boundary" % [day + 1, i + 1])
+
+
+func click_tile(tray: Control, cell: Vector2i) -> void:
+	var point: Vector2 = tray.board.get_global_transform_with_canvas() * (Vector2(cell) * 128 + Vector2(64, 64))
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = point
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		get_viewport().push_input(click, true)
+
+
 func run() -> void:
 	var tree := get_tree()
 	tree.current_scene = null
@@ -85,16 +134,27 @@ func run() -> void:
 	Session.level_stars = [0, 0, 0, 0, 0, 0]
 	Session.total_petot = 0
 	Session.tutorial_seen = false
+	check_native_models()
+	check_star_thresholds()
 	Session.select_day(0)
+	Session.final_seconds_beat.connect(func(_phase): warning_pairs += 1)
 
 	# 1. Boot flow: Splash -> Loading -> Main Menu
 	tree.change_scene_to_file("res://game/ui/SplashScreen.tscn")
 	await tree.scene_changed
 	await frames(8)
 	check(tree.current_scene.scene_file_path == "res://game/ui/SplashScreen.tscn", "SplashScreen loads")
-	tree.current_scene._advance()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	Input.parse_input_event(click)
 	await tree.scene_changed
 	check(tree.current_scene.scene_file_path == "res://game/ui/LoadingScreen.tscn", "Splash transitions to LoadingScreen")
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	Input.parse_input_event(release)
+	await frames(120)
+	check(tree.current_scene.scene_file_path == "res://game/ui/LoadingScreen.tscn", "Loading remains visible during its minimum display time")
 	await tree.scene_changed
 	var title = tree.current_scene
 	check(title != null and title.scene_file_path == "res://game/ui/Title.tscn", "LoadingScreen transitions to Title")
@@ -191,8 +251,19 @@ func run() -> void:
 	game.chef.position = guest1.wait_point + Vector2(-40, 0)
 	await frames(4)
 	await press_action("interact")
+	var first_tray: Control = game.station
+	check(first_tray != null, "Tray opens before cancel")
+	await press_action("ui_cancel")
+	check(game.station == null and Session.hand.get("order") == front_order.id, "Cancel keeps the correct plate")
+	await press_action("interact")
+	check(game.station != null and game.station != first_tray, "E reopens Tray Trail for the same ticket")
+	Session.time_left = 61.0
+	Session.set_process(false)
 	await solve_tray_trail(front_order.id)
 	check(game.diner.correct == 1 and Session.score >= 250 and Session.petot >= 5, "Serving Burger increments correct, score, and Petot")
+	check(Session.score == Session.score_happy + Session.speed_tip_bonus, "Handoff at 1:01 scores once at the normal rate")
+	Session.time_left = 120.0
+	Session.set_process(true)
 	check(Session.current().dish == "Fried Chicken", "FIFO queue advances to Fried Chicken")
 
 	# 8. Fried Chicken Station (C++ FIFO fryer)
@@ -224,8 +295,18 @@ func run() -> void:
 	game.chef.position = guest2.wait_point + Vector2(-40, 0)
 	await frames(4)
 	await press_action("interact")
+	var score_before := Session.score
+	var petot_before := Session.petot
+	Session.time_left = 60.0
+	Session._process(0.0)
+	Session.set_process(false)
 	await solve_tray_trail(front_order.id)
 	check(game.diner.correct == 2 and Session.combo_bonus >= 25, "Consecutive happy serve awards Combo Bonus")
+	check(Session.score - score_before == 2 * (Session.score_happy + Session.speed_tip_bonus + Session.combo_step_bonus)
+		and Session.petot - petot_before == Session.petot_happy + 2 and Audio.music_key == "Hyperfun.mp3",
+		"At 1:00 the full award doubles once, Petot does not, and Hyperfun starts")
+	Session.time_left = 120.0
+	Session.set_process(true)
 	check(Session.current().dish == "Pizza", "FIFO queue advances to Pizza")
 
 	# 9. Pizza Station (C++ FIFO belt + oven)
@@ -247,13 +328,58 @@ func run() -> void:
 	await frames(80)
 	check(Session.hand.get("dish") == "Pizza" and Session.hand.get("quality", false), "Baked Pizza plated")
 
-	# 10. Results & Day 2 unlock
-	game.diner.correct = 6
-	game.diner.poor = 0
-	game.diner.expired = 0
-	game.hud.show_results(game.diner, func(): pass)
+	# Cross the final warning during Tray Trail, then retry into a clean shift.
+	game.chef.position = Vector2(495, 480)
+	await hold_action("move_down", 30)
+	await frames(30)
+	front_order = Session.current()
+	var guest3 = game.diner.guests[front_order.customer]
+	game.chef.position = guest3.seat_aisle
+	await press_action("interact")
+	var final_tray: Control = game.station
+	check(final_tray != null, "Pizza opens a third Tray Trail")
+	for seconds in [18.0, 11.0]:
+		Session.time_left = seconds
+		await frames(2)
+		check(not game.rush_overlay.warning_tint.visible and warning_pairs == 0, "No warning at %s seconds" % seconds)
+	Session.time_left = 10.01
+	await frames(3)
+	check(game.rush_overlay.warning_tint.visible and warning_pairs == 1, "First pair and full tint start at ten seconds inside Tray Trail")
+	await press_action("pause_shift")
+	var frozen := Session.time_left
+	var frozen_color: Color = game.rush_overlay.warning_tint.color
+	await frames(9)
+	check(tree.paused and Session.time_left == frozen and game.rush_overlay.warning_tint.color == frozen_color,
+		"Pause freezes the countdown and the pulse in Tray Trail")
+	await press_action("pause_shift")
+	check(not tree.paused and game.station == final_tray, "Resume preserves the open puzzle")
+	Session.time_left = 8.01
+	await frames(3)
+	check(warning_pairs == 2, "One pair per two-second interval")
+	if final_tray:
+		var prior_empty: Vector2i = final_tray.puzzle.empty_cell()
+		click_tile(final_tray, Vector2i(1, 1))
+		await frames(12)
+		check(final_tray.puzzle.empty_cell() != prior_empty, "Puzzle mouse input passes through the full-viewport tint")
+
+	Session.score = Session.current_level().quotas[2]
+	Session.time_left = 0.001
 	await frames(8)
-	check(Session.unlocked_day == 2 and Session.level_stars[0] == 3, "Shift complete unlocks Day 2 and records 3 stars")
+	check(Session.unlocked_day == 2 and Session.level_stars[0] == 3, "Timeout still unlocks Day 2 and records three stars")
+	check(game.station == null and not game.rush_overlay.warning_tint.visible and not Audio.countdown_warning.playing,
+		"At zero, the puzzle, tint and sound stop")
+	var results = game.hud.hud_root.get_child(-1)
+	results.level_select_button.pressed.emit()
+	await tree.scene_changed
+	game = tree.current_scene
+	await frames(10)
+	check(Session.running and not Session.rush_started and not game.hud._rush_badge.visible
+		and not game.rush_overlay.warning_tint.visible and Audio.music_key == "cozy_diner.wav",
+		"Replay clears rush effects and restores normal music")
+	Session.time_left = 10.01
+	await frames(3)
+	check(not game.in_kitchen and game.station == null and warning_pairs == 3
+		and game.rush_overlay.warning_tint.visible, "The reset warning triggers in the diner on the next shift")
 
 	# Clean up test save file
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Session.SAVE_PATH))
