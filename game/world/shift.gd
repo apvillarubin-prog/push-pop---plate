@@ -3,6 +3,7 @@ extends Node2D
 const BURGER = preload("res://game/stations/Burger.tscn")
 const CHICKEN = preload("res://game/stations/Chicken.tscn")
 const PIZZA = preload("res://game/stations/Pizza.tscn")
+const TRAY_TRAIL = preload("res://game/stations/tray_trail.gd")
 const STATIONS := {"Burger": ["Burger",BURGER], "Fried Chicken": ["FriedChicken",CHICKEN], "Pizza": ["Pizza",PIZZA]}
 
 @export_range(0.1, 1.0, 0.05) var kitchen_entry_delay := 0.3
@@ -22,6 +23,7 @@ func _ready() -> void:
 	Session.new_shift()
 	hud.sync()
 	diner.shift_finished.connect(_finish_shift)
+	diner.delivery_requested.connect(_open_delivery)
 	Session.shift_timed_out.connect(_finish_shift)
 	Session.customer_resolved.connect(_on_customer_resolved)
 	if OS.has_feature("mobile") or "--touch-controls" in OS.get_cmdline_user_args():
@@ -142,9 +144,7 @@ func _interact() -> void:
 			return
 		if Session.begin(dish):
 			station = STATIONS[dish][1].instantiate()
-			chef.controls_enabled = false
-			$Interface.add_child(station)
-			station.closed.connect(_closed)
+			_show_station()
 		elif not Session.hand.is_empty():
 			hud.announce("Deliver the plate you are carrying first.")
 		elif Session.current().is_empty():
@@ -153,6 +153,25 @@ func _interact() -> void:
 			hud.announce("Next ticket needs the %s station." % Session.current().dish)
 	else:
 		diner.interact_at(chef.position)
+
+func _open_delivery(ticket: Dictionary, guest: Node) -> void:
+	if station or not diner.can_deliver(ticket, guest):
+		return
+	var puzzle := TRAY_TRAIL.new()
+	if not puzzle.setup(ticket, chef.sprite, guest.sprite, diner.can_deliver.bind(ticket, guest)):
+		return
+	puzzle.completed.connect(_complete_delivery.bind(ticket, guest), CONNECT_ONE_SHOT)
+	station = puzzle
+	_show_station()
+
+func _show_station() -> void:
+	chef.controls_enabled = false
+	station.closed.connect(_closed)
+	$Interface.add_child(station)
+
+func _complete_delivery(ticket: Dictionary, guest: Node) -> void:
+	station.dismiss()
+	diner.finish_delivery(ticket, guest)
 
 func _closed() -> void:
 	station = null

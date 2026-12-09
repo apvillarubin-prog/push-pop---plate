@@ -13,7 +13,7 @@ const STEPS := [
 	},
 	{
 		"title": "SERVE FAST FOR TIPS!",
-		"body": "Carry the finished plate back to the matching customer and press [E] to serve. Fast deliveries earn Speed Tips and Combo Bonuses before time runs out!",
+		"body": "Carry the finished plate back to the matching customer and press [E] to open Tray Trail. Connect the chef to the customer to deliver. Fast deliveries earn Speed Tips and Combo Bonuses!",
 	},
 ]
 

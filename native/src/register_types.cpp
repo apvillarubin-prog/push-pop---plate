@@ -1,4 +1,5 @@
 #include "cooking_job.h"
+#include "tray_trail.h"
 
 #include <godot_cpp/godot.hpp>
 
@@ -14,6 +15,7 @@ extern "C" GDExtensionBool GDE_EXPORT kitchen_adt_init(
             GDREGISTER_CLASS(KitchenQueue);
             GDREGISTER_CLASS(IngredientStack);
             GDREGISTER_CLASS(NativeCookingJob);
+            GDREGISTER_CLASS(NativeTrayTrail);
         }
     });
     init.register_terminator([](ModuleInitializationLevel) {});

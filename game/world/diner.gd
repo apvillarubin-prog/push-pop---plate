@@ -13,6 +13,7 @@ var arrival_in := 0.5
 var menu: Array = [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER]
 var target := 5
 signal shift_finished
+signal delivery_requested(ticket: Dictionary, guest: Node)
 var correct := 0
 var poor := 0
 var expired := 0
@@ -70,9 +71,9 @@ func _update_line() -> void:
 
 func prompt_at(point: Vector2) -> String:
 	var ticket := Session.current()
-	if not Session.hand.is_empty() and not ticket.is_empty():
+	if not ticket.is_empty():
 		var guest = guests.get(ticket.customer)
-		if guest and guest.state == guest.State.WAIT and guest.route.is_empty() and point.distance_to(guest.position) < 72:
+		if can_deliver(ticket, guest) and point.distance_to(guest.position) < 72:
 			return "E   Serve #%02d  •  %s" % [ticket.id, ticket.dish]
 	if REGISTER_REACH.has_point(point):
 		if not line.is_empty() and line.front().state == line.front().State.LINE and line.front().route.is_empty():
@@ -85,7 +86,8 @@ func prompt_at(point: Vector2) -> String:
 func interact_at(point: Vector2) -> void:
 	var action := prompt_at(point)
 	if action.begins_with("E   Serve"):
-		Session.deliver(Session.current().customer)
+		var ticket := Session.current()
+		delivery_requested.emit(ticket, guests[ticket.customer])
 	elif action == "E   Take order":
 		var guest = line.dequeue()
 		var slot := slots.find(-1)
@@ -93,6 +95,17 @@ func interact_at(point: Vector2) -> void:
 		guest.wait_for_food(Session.take_order(guest.number, guest.desired, guest.line_patience), slot, WAIT_SPOTS[slot])
 		Audio.cue("ticket")
 		_update_line()
+
+func can_deliver(ticket: Dictionary, guest: Node) -> bool:
+	return (Session.running and not ticket.is_empty() and is_same(ticket, Session.current())
+		and ticket.status == "Ready" and ticket.left > 0
+		and Session.hand.get("order") == ticket.id and Session.hand.get("dish") == ticket.dish
+		and is_instance_valid(guest) and guests.get(ticket.customer) == guest
+		and guest.state == guest.State.WAIT and guest.route.is_empty())
+
+func finish_delivery(ticket: Dictionary, guest: Node) -> void:
+	if can_deliver(ticket, guest):
+		Session.deliver(ticket.customer)
 
 func _on_resolved(id: int, happy: bool) -> void:
 	if guests.has(id):
