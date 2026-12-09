@@ -6,7 +6,7 @@
 
 **Push, Pop & Plate** is a 2D cooking puzzle game built for CMSC 123. You play as a bell pepper chef running between the diner and the kitchen. Take orders at the register, cook the oldest ticket first, and deliver each plate before the customer's patience runs out.
 
-Each dish has its own minigame. Build a burger by moving layers between stacks, fry chicken by timing baskets in loading order, and bake pizzas by matching the recipes on a conveyor belt. The game uses Godot for controls, scenes, and animation, with the queue, stack, and cooking rules implemented in C++.
+Each dish has its own cooking minigame. Build a burger by moving layers between stacks, fry chicken by timing baskets in loading order, and bake pizzas by matching the recipes on a conveyor belt. All three dishes share a fourth minigame, **Tray Trail**, for delivery. Godot handles controls, scenes, and animation. C++ implements the data structures and puzzle rules.
 
 The current build includes six timed shifts, a first-shift tutorial, and a redesigned diner and kitchen. The 1920 × 1080 interface includes a new main menu, level select, settings, live order tickets, a pause menu, updated cooking stations, and shift results.
 
@@ -25,8 +25,9 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | Action | Desktop | Android |
 | --- | --- | --- |
 | Move | **WASD** or arrow keys | Hold the on-screen arrows |
-| Take an order, open a station, or serve | **E** | Tap **USE** |
+| Take an order, open a station, or start Tray Trail | **E** | Tap **USE** |
 | Use station controls | Click, or select with **Tab** and activate with **Enter** | Tap the controls |
+| Slide a Tray Trail tile into the empty space | Click or drag an adjacent tile | Tap or drag an adjacent tile |
 | Close a station | **Esc** or the close button | Tap the close button |
 | Pause or resume during a shift | **Esc** outside a station, or use the HUD pause button | Tap the HUD pause button |
 | Toggle fullscreen | **F11** | — |
@@ -34,7 +35,7 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 1. **Take an order.** Interact at the register when the first customer reaches the till. Up to three customers can wait for their orders at once.
 2. **Enter the kitchen.** Walk into the glowing doorway along the bottom edge of the diner. The HUD marks the oldest ticket **NEXT**. Use the station for that dish.
 3. **Cook the dish.** A finished plate goes straight into the chef's hands. Closing a station keeps your progress while the shift clock, customer patience, and active cooking timers keep running.
-4. **Deliver the plate.** Return through the kitchen's glowing south doorway. Approach the waiting customer whose ticket number matches the plate and interact to serve it. Watch the ticket timers and the shift countdown as you work.
+4. **Deliver the plate.** Return through the kitchen's glowing south doorway. Approach the waiting customer whose ticket number matches the plate and interact to open **Tray Trail**. Slide tiles into the empty space on the 4×4 board until their arrows lead from the chef to the customer's table. The plate follows the completed route and is served when it arrives. You can close the puzzle and keep the plate while the ticket is active. The shift and patience timers keep running.
 
 | Dish | Station | Minigame |
 | --- | --- | --- |
@@ -66,9 +67,11 @@ The game exposes its C++ data structures to GDScript through [Godot GDExtension]
 | Burger platforms | Three LIFO stacks | A legal move pops the top layer from one platform and pushes it onto another. The puzzle is solved when Plate C matches the target stack. |
 | Fryer baskets | FIFO queue | Loading adds a basket and its start time at the back. Lifting takes the front basket and grades it by elapsed cooking time. |
 | Pizza belt | FIFO queue | Each dough stores its recipe and selected toppings. Starting a bake takes the front dough off the belt and exposes the next one. |
+| Tray Trail serving route | Singly linked list | The chef is the head. Each tile links to its neighbor when its outgoing arrow meets that neighbor's incoming edge. The customer is the tail, with a null next link. |
 
 - **Queue (first in, first out).** `KitchenQueue` uses `std::deque<Variant>`. `enqueue()` adds an item to the back, `front()` reads the oldest item, and `dequeue()` removes it. `withdraw()` lets a customer leave the line or an expired ticket leave the queue without changing the order of the remaining entries.
 - **Stack (last in, first out).** `IngredientStack` uses `std::vector<int64_t>`, with the last element as the top. `push()` adds a layer, `top()` reads it, and `pop()` removes it.
+- **Singly linked list.** In [`tray_trail.h`](native/src/tray_trail.h), `tray_trail::trace_route()` follows the `next` pointers from the chef and checks that the route visits the required tiles in order before reaching the customer. `NativeTrayTrail::solved_route()` gives Godot the resulting cell sequence for animating the plate.
 
 ## Platform Support
 
