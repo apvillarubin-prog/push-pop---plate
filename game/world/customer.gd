@@ -10,6 +10,7 @@ const INK := Color("#312623")
 const CREAM := Color("#fff0ca")
 const SEAT_FRAME := 0.075
 const SEATED_HEAD_ROWS := 26.0
+const REACTION_SECONDS := 1.75
 
 @export var speed := 86.0
 var line_patience := 0.0
@@ -20,6 +21,7 @@ var ticket: Dictionary = {}
 var slot := -1
 var route: Array[Vector2] = []
 var reaction_left := 0.0
+var reaction_comment := ""
 var release_line_x := -INF
 var wait_point := Vector2.ZERO
 var head_top := 0.0
@@ -127,7 +129,7 @@ func react(happy: bool) -> void:
 	if state in [State.REACT, State.RISING, State.EXIT]:
 		return
 	state = State.REACT
-	reaction_left = 1.35
+	reaction_left = REACTION_SECONDS
 	pleased = happy
 	if seat_elapsed > 0.0:
 		seated = true
@@ -135,6 +137,7 @@ func react(happy: bool) -> void:
 	else:
 		sprite.play("happy" if happy else "angry")
 	Audio.cue("handoff" if happy else "grumble")
+	reaction_comment = Audio.customer_voice(happy)
 	PIXEL_FX.attach(self, Vector2(24, -48) if happy else Vector2(16, -12), "glint" if happy else "puff")
 	queue_redraw()
 
@@ -150,7 +153,7 @@ func _physics_process(delta: float) -> void:
 		queue_redraw()
 	if state == State.REACT:
 		reaction_left -= delta
-		var bounce := roundf(absf(sin((1.35 - reaction_left) * 9.0)) * (3.0 if pleased else 2.0))
+		var bounce := roundf(absf(sin((REACTION_SECONDS - reaction_left) * 9.0)) * (3.0 if pleased else 2.0))
 		if seated:
 			_show_seat_pose(seat_depth, 20 if pleased else 22)
 		else:
@@ -209,11 +212,27 @@ func _draw() -> void:
 	if state == State.WAIT or state == State.REACT or show_order_bubble:
 		var x := -45.0 if ticket.is_empty() else (20.0 if seat_facing < 0 else -48.0)
 		_draw_bubble(Vector2(x, -115))
+	if state == State.REACT:
+		_draw_reaction_comment()
 	if state == State.WAIT or state == State.LINE:
 		draw_rect(Rect2(-16,-90,32,4), Color("#462f2b"))
 		var remaining: float = line_patience if ticket.is_empty() else ticket.left
 		var fraction := clampf(remaining / Session.patience_seconds, 0, 1)
 		draw_rect(Rect2(-16,-90,32*fraction,4), Color("#90da8b") if fraction > 0.3 else Color("#ff835d"))
+
+func _draw_reaction_comment() -> void:
+	var lines := reaction_comment.split("\n")
+	var left := -49.0
+	var top := -154.0
+	draw_rect(Rect2(left + 2, top, 94, 30), INK)
+	draw_rect(Rect2(left, top + 2, 98, 26), INK)
+	draw_rect(Rect2(left + 2, top + 2, 94, 26), CREAM)
+	draw_rect(Rect2(-4, top + 29, 8, 5), INK)
+	draw_rect(Rect2(-2, top + 28, 4, 4), CREAM)
+	for i in lines.size():
+		draw_string(PIXEL_FONT, Vector2(left + 4, top + (19 if lines.size() == 1 else 13) + i * 12), lines[i],
+			HORIZONTAL_ALIGNMENT_CENTER, 90, 11, INK)
+
 
 func _draw_bubble(origin: Vector2) -> void:
 	draw_rect(Rect2(origin + Vector2(2, 0), Vector2(24, 24)), INK)

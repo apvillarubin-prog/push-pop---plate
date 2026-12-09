@@ -26,37 +26,60 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | --- | --- | --- |
 | Move | **WASD** or arrow keys | Hold the on-screen arrows |
 | Take an order, open a station, or start Tray Trail | **E** | Tap **USE** |
+| Select a carried plate | **1**, **2**, **3**, or click a tray slot | Tap a tray slot |
 | Use station controls | Click, or select with **Tab** and activate with **Enter** | Tap the controls |
+| Move a burger ingredient | Drag the top ingredient with the mouse | Press and drag with one finger |
 | Slide a Tray Trail tile into the empty space | Click or drag an adjacent tile | Tap or drag an adjacent tile |
 | Close a station | **Esc** or the close button | Tap the close button |
 | Pause or resume during a shift | **P** anywhere, **Esc** outside a station, or the HUD pause button | Tap the HUD pause button |
 | Toggle fullscreen | **F11** | — |
 
-1. **Take an order.** Interact at the register when the first customer reaches the till. Up to three customers can wait for their orders at once.
-2. **Enter the kitchen.** Walk through the service door along the bottom edge of the diner. The HUD marks the oldest ticket **NEXT**. Use the station for that dish.
-3. **Cook the dish.** A finished plate goes straight into the chef's hands. Closing a station keeps your progress while the shift clock, customer patience, and active cooking timers keep running.
-4. **Deliver the plate.** Return through the kitchen's south service door. Approach the seated customer whose ticket number matches the plate and interact to open **Tray Trail**. Slide tiles into the empty space on the 4×4 board until their arrows form a continuous route from the chef to the customer's table. The plate follows the completed route and is served when it arrives. You can close the puzzle and keep the plate while the ticket is active. The shift and patience timers keep running.
+1. **Take an order.** Press **E** at the register to take an order. Customers already in line go first. If the line is empty, the next customer can order immediately. You can have up to three active orders.
+2. **Enter the kitchen.** Walk through the south service door. The HUD marks the oldest uncooked ticket **NEXT**. Use the station for that dish.
+3. **Fill the tray belt.** Each finished dish enters the first empty slot, up to three. Ready tickets stay in the queue while you cook the next order. Closing a station saves your progress as the shift, patience, and active cooking timers continue.
+4. **Deliver your plates.** Return through the south service door and choose a plate with **1**, **2**, **3**, or its tray circle. Serve ready orders in any order. Interact at the selected plate's customer to open **Tray Trail**, then connect the arrows from the chef to the table. Canceling keeps the plate while its ticket is active. A handoff or expiration clears just that plate's slot.
 
 | Dish | Station | Minigame |
 | --- | --- | --- |
-| **Burger** | Left grill | Select a source platform and a destination. Move one top layer at a time onto an empty platform or a larger layer. Rebuild the burger on **Plate C**. |
-| **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket** for each batch, then **Lift Front** to remove the oldest basket. With the default settings, lift each basket 4 to 8.5 seconds after loading it. One undercooked or burnt basket lowers the quality of the whole plate. |
+| **Burger** | Left grill | Press the top ingredient, drag it to another tray, and release anywhere inside that tray. You can drop onto an empty tray or a larger layer. Follow the bottom-to-top recipe and finish on any tray. |
+| **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket**, then **Lift Front** while the cursor is in gold. Use **Discard & Retry** for an undercooked or burnt piece. Good pieces count toward the plate while you cook replacements. |
 | **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Finish all three pizzas in belt order. You can top the next dough while the current one bakes. |
 
 ### Shift Progression
 
-| Day | Shift | Time limit | ★ | ★★ | ★★★ |
-| --- | --- | --- | ---: | ---: | ---: |
-| 1 | Cozy Diner | 5:00 | 500 | 900 | 1,400 |
-| 2 | Pizza Bistro | 4:50 | 600 | 1,050 | 1,500 |
-| 3 | Chicken Rush | 4:45 | 700 | 1,200 | 1,600 |
-| 4 | Fryer Frenzy | 5:00 | 800 | 1,350 | 1,800 |
-| 5 | Dinner Crowd | 4:55 | 900 | 1,500 | 2,000 |
-| 6 | Final Shift | 5:10 | 1,000 | 1,650 | 2,200 |
+| Level | Shift | Time limit | Customers | Arrival gaps | Patience | ★ | ★★ | ★★★ |
+| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | Cozy Diner | 5:00 | 6 | 11 s | 165 s | 500 | 1,250 | 2,100 |
+| 2 | Pizza Bistro | 5:05 | 7 | 10 s | 170 s | 600 | 1,550 | 2,550 |
+| 3 | Chicken Rush | 5:20 | 8 | 9 / 15 s | 180 s | 700 | 1,800 | 3,025 |
+| 4 | Fryer Frenzy | 5:35 | 9 | 8 / 6 / 17 s | 190 s | 800 | 2,050 | 3,525 |
+| 5 | Dinner Crowd | 5:55 | 10 | 7 / 6 / 18 s | 205 s | 900 | 2,350 | 4,050 |
+| 6 | Final Shift | 6:15 | 11 | 7 / 5 / 19 s | 220 s | 1,000 | 2,700 | 4,600 |
 
-Your final score determines your stars, including when the clock runs out with open tickets. One star unlocks the next day. Keep serving after reaching a quota to earn more stars. Fast deliveries earn speed tips, and consecutive correct orders earn combo bonuses. The HUD tracks your score, next star target, and **Petot**. Unlocked days, best stars, total Petot, and settings are saved locally.
+Customers also arrive on their own at the listed intervals when you are away from the register. Your final score determines your stars even if the clock runs out with open tickets. One star unlocks the next level. Speed tips use the time from when a ticket is first in line to cook to its handoff. Consecutive correct orders earn combo bonuses. The HUD tracks your score, next star target, and **Petot**. Unlocked levels, best stars, total Petot, and settings are saved locally.
 
-In the final minute, a bell rings and the soundtrack switches to rush music. Deliveries accepted at **1:00 or less** earn **2× points**, including any speed tips and combo bonuses. Petot and delivery counts are unaffected. At **0:10**, the timer turns red, the whole screen pulses lightly, and a short–long beep pair repeats every two seconds until the shift ends.
+Halfway through each shift, a bell rings and the soundtrack switches to rush music. Deliveries accepted from the **halfway mark until the clock runs out** earn **2× points**, including any speed tips and combo bonuses. Petot and delivery counts are unaffected. At **0:10**, the timer turns red, the whole screen pulses lightly, and a short–long beep pair repeats every two seconds until the shift ends.
+
+### Station Progression
+
+Level numbers match the day numbers shown in the game. The difficulty tiers are Levels 1–2, Levels 3–4, and Levels 5–6. Adjust station difficulty in [station_difficulty.h](native/src/station_difficulty.h).
+
+| Level | Burger trays | Spare ingredients | Chicken turns golden | Time to lift | Pizza rules | Tray Trail slides |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 5 | 0 | 4.0 s | 1.8 s | Fixed bins and normal topping toggles | 2–3 |
+| 2 | 5 | 0–1 | 4.0 s | 1.6 s | Fixed bins and normal topping toggles | 2–3 |
+| 3 | 4 | 1 | 3.8 s | 1.5 s | A wrong topping clears the current dough | 3–5 |
+| 4 | 4 | 1–2 | 3.8 s | 1.4 s | A wrong topping clears the current dough | 3–5 |
+| 5 | 3 | 1–2 | 3.6 s | 1.3 s | Same reset, randomized swaps after 3.0–4.5 s | 4–6 |
+| 6 | 3 | 1–2 | 3.6 s | 1.2 s | Same reset, randomized swaps after 2.5–4.0 s | 4–6 |
+
+- **Burger.** Drag the top ingredient onto another tray and build the displayed recipe exactly. Keep spare ingredients on other trays or move them to uncover a recipe layer. An invalid drop or canceled drag returns the ingredient to where it started. Press **Esc** during a drag to cancel it. Difficulty uses the shortest solution to any valid finish.
+- **Fried Chicken.** The front basket's cursor moves through white, gold, and black for undercooked, golden, and burnt. Cooking continues while the station is closed and freezes when the game is paused. Discard a bad piece and load a replacement at the back of the queue.
+- **Pizza.** From Level 3, a wrong topping clears only the toppings on the current dough. Baked pizzas, oven timers, and queue order are preserved. On Levels 5–6, two bins briefly highlight before swapping positions, with each ingredient's icon, label, and click target moving together.
+
+Each new ticket uses its level's rules and keeps its progress when the station reopens. Pizza bins retain their positions and get a fresh interval before the next swap on reopening.
+
+Tray Trail uses four verified layouts per tier. The first delivery on Level 6 starts with a four-slide layout. Match the arrows and patterned marks at tile edges to connect the route. The slide counts in the table are shortest solutions. The linked list checks the finished route and supplies the plate animation path.
 
 ## Data Structure Implementation
 
@@ -65,8 +88,8 @@ The game exposes its C++ data structures to GDScript through [Godot GDExtension]
 | Where | Structure | How it works |
 | --- | --- | --- |
 | Customer line | FIFO queue | Arrivals join the back. The cashier takes the order from the customer at the front. |
-| Order tickets | FIFO queue | Accepted tickets join the back. Only the front ticket can start cooking or be served. |
-| Burger platforms | Three LIFO stacks | A legal move pops the top layer from one platform and pushes it onto another. The puzzle is solved when Plate C matches the target stack. |
+| Order tickets | FIFO queue | Accepted tickets join the back. Cooking takes the oldest ticket that still needs food. Delivering a selected ready plate removes its own ticket. |
+| Burger trays | Three to five LIFO stacks | A legal move pops the top layer from one tray and pushes it onto another. The puzzle is solved when any tray matches the target stack. |
 | Fryer baskets | FIFO queue | Loading adds a basket and its start time at the back. Lifting takes the front basket and grades it by elapsed cooking time. |
 | Pizza belt | FIFO queue | Each dough stores its recipe and selected toppings. Starting a bake takes the front dough off the belt and exposes the next one. |
 | Tray Trail serving route | Singly linked list | The chef is the head. Each tile links to its neighbor when its outgoing arrow meets that neighbor's incoming edge. The customer is the tail, with a null next link. |
@@ -111,6 +134,9 @@ With Godot on PATH, run the following from the project root. Use a separate test
 ```powershell
 godot --headless --editor --import
 godot --headless --max-fps 120 res://tests/ShiftTest.tscn
+godot --fixed-fps 60 res://tests/BurgerDragTest.tscn
+godot --fixed-fps 60 res://tests/TrayInventoryTest.tscn
+godot --headless --fixed-fps 60 --time-scale 3 res://tests/RebalanceTest.tscn
 ```
 
 The integration scene checks startup, the Day 1 tutorial, native stacks and queues, all three cooking stations, Tray Trail cancel and reopen, exact score and star thresholds, the final warning, timeout, and retry. The active kitchen is [`game/world/Kitchen.tscn`](game/world/Kitchen.tscn), which loads through the shift. The root-level `kitchen.tscn` is an older prototype.

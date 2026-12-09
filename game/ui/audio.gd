@@ -19,6 +19,25 @@ var effects_bus_idx := -1
 var music_players: Array[AudioStreamPlayer] = []
 var bell: AudioStreamPlayer
 var countdown_warning: AudioStreamPlayer
+var customer_voice_player: AudioStreamPlayer
+var _reaction_cursor := [0, 0]
+
+const REACTION_LINES := [
+	[
+		["customer_unserved.wav", "Ugh, this\nplace stinks!"],
+		["customer_unserved_02.wav", "I waited\nso long!"],
+		["customer_unserved_03.wav", "I am going\nsomewhere else."],
+		["customer_unserved_04.wav", "Well, that was\ndisappointing."],
+		["customer_unserved_05.wav", "Come on,\nI am hungry!"],
+	],
+	[
+		["customer_happy.wav", "The food is\ngood here!"],
+		["customer_happy_02.wav", "Hey, that\nwas great!"],
+		["customer_happy_03.wav", "I will\nbe back!"],
+		["customer_happy_04.wav", "Oh, that hit\nthe spot."],
+		["customer_happy_05.wav", "Wow, thank you!"],
+	],
+]
 var music_fade: Tween
 var active_player := 0
 var music_key := ""
@@ -46,6 +65,10 @@ func _ready() -> void:
 	countdown_warning.volume_db = -6.0
 	add_child(countdown_warning)
 	Session.final_seconds_beat.connect(_play_countdown_pair)
+	customer_voice_player = AudioStreamPlayer.new()
+	customer_voice_player.bus = &"Effects"
+	customer_voice_player.volume_db = -7.0
+	add_child(customer_voice_player)
 
 
 func _play_countdown_pair(phase: float) -> void:
@@ -196,6 +219,18 @@ func cue(which: String, pitch := 1.0) -> void:
 	stream = clips[which]
 	pitch_scale = pitch
 	play()
+
+
+func customer_voice(happy: bool) -> String:
+	var group := int(happy)
+	var lines: Array = REACTION_LINES[group]
+	var index: int = _reaction_cursor[group]
+	_reaction_cursor[group] = (index + 1) % lines.size()
+	var line: Array = lines[index]
+	if Session.sound_on and not customer_voice_player.playing:
+		customer_voice_player.stream = load(EFFECT_DIR + line[0])
+		customer_voice_player.play()
+	return line[1]
 
 
 func station_ambience(owner: Node, which: String) -> AudioStreamPlayer:

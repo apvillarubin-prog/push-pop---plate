@@ -1,6 +1,9 @@
 extends Node
 
 const Job = preload("res://game/model/cooking_job.gd")
+const BurgerSolver = preload("res://tests/burger_solver.gd")
+const BurgerInput = preload("res://tests/burger_input.gd")
+const TraySolver = preload("res://tests/tray_solver.gd")
 
 var game
 var checks := 0
@@ -53,14 +56,90 @@ func hold_action(action: String, ticks: int) -> void:
 	await frames(2)
 
 
-func tower_moves(count: int, source: int, spare: int, target: int) -> Array[Vector2i]:
-	if count == 0:
-		return []
-	var moves: Array[Vector2i] = []
-	moves.append_array(tower_moves(count - 1, source, target, spare))
-	moves.append(Vector2i(source, target))
-	moves.append_array(tower_moves(count - 1, spare, source, target))
-	return moves
+func _unique_count(items: Array) -> int:
+	var unique := {}
+	for item in items:
+		unique[item] = true
+	return unique.size()
+
+
+func check_station_progression() -> void:
+	var tray_counts := [5, 5, 4, 4, 3, 3]
+	var shortest := [Vector2i(2, 3), Vector2i(3, 4), Vector2i(4, 5), Vector2i(5, 6), Vector2i(6, 7), Vector2i(8, 9)]
+	var golden := [4.0, 4.0, 3.8, 3.8, 3.6, 3.6]
+	var windows := [1.8, 1.6, 1.5, 1.4, 1.3, 1.2]
+	for level in 6:
+		var previous := []
+		for tray in tray_counts[level]:
+			var burger := Job.new(Job.BURGER, 3, 2.5, level, 123 + tray)
+			var layout := BurgerSolver.layout(burger)
+			var ingredients := []
+			for stack in layout:
+				ingredients.append_array(stack)
+			ingredients.sort()
+			var recipe := Array(burger.goal)
+			recipe.sort()
+			var distance := BurgerSolver.solve(burger).size()
+			check(layout.size() == tray_counts[level] and layout != previous and ingredients.size() == _unique_count(ingredients)
+				and recipe.all(func(layer): return layer in ingredients)
+				and ingredients.size() - recipe.size() in [[0], [0, 1], [1], [1, 2], [1, 2], [1, 2]][level]
+				and distance >= shortest[level].x and distance <= shortest[level].y,
+				"Level %d has a fresh solvable burger with the expected shortest distance" % (level + 1))
+			previous = layout
+			for move in BurgerSolver.solve(burger, tray):
+				check(burger.transfer(move.x, move.y), "Native burger accepts legal solver move")
+			check(burger.finished and burger.winning_tray == tray, "Burger can finish on tray %d" % (tray + 1))
+
+		var fryer := Job.new(Job.CHICKEN, 2, 2.5, level, 19)
+		var since := 20.0
+		fryer.coat()
+		fryer.load_basket(since)
+		fryer.coat()
+		fryer.load_basket(since + 0.5)
+		var front: Dictionary = fryer.baskets.front()
+		var ready_at: float = since + golden[level]
+		var burn_at: float = ready_at + windows[level]
+		check(fryer.cooking_state(front, ready_at - .001) == "Undercooked"
+			and fryer.cooking_state(front, ready_at) == "Golden"
+			and fryer.cooking_state(front, burn_at - .001) == "Golden"
+			and fryer.cooking_state(front, burn_at) == "Burnt"
+			and fryer.cooking_state(front, burn_at + .001) == "Burnt", "Exact fryer thresholds for Level %d" % (level + 1))
+		check(fryer.take_golden_cue(ready_at) and not fryer.take_golden_cue(ready_at)
+			and fryer.lift(ready_at + .6) == "Golden" and fryer.baskets.front().number == 2
+			and fryer.take_golden_cue(ready_at + .6), "FIFO lift exposes the next golden basket and cues once")
+		check(fryer.discard_piece(burn_at + 1.0) and fryer.golden_pieces == 1 and fryer.coat(),
+			"Discarding a burnt front piece preserves golden pieces and makes room for a replacement")
+		fryer.load_basket(burn_at + 1.0)
+		check(fryer.lift(burn_at + 1.01) == "Undercooked" and not fryer.finished
+			and fryer.discard_piece(burn_at + 1.01) and fryer.coat(), "Undercooked piece can be discarded and retried")
+		fryer.load_basket(burn_at + 2.0)
+		check(fryer.lift(burn_at + 2.0 + golden[level] + .01) == "Golden" and fryer.finished
+			and fryer.quality and fryer.golden_pieces == 2, "Replacement finishes a good plate")
+
+		var pizza := Job.new(Job.PIZZA, 3, 2.5, level, 12)
+		for ingredient in Job.PIZZAS[pizza.belt.front().recipe]:
+			pizza.toggle_topping(ingredient)
+		pizza.bake_front()
+		pizza.tick(0.5)
+		var queued := pizza.belt.snapshot()
+		var current: Dictionary = queued[0]
+		pizza.toggle_topping("Cheese")
+		var wrong: String = Job.TOPPINGS.filter(func(item): return item not in Job.PIZZAS[current.recipe])[0]
+		var outcome := pizza.toggle_topping(wrong)
+		check(pizza.belt.snapshot() == queued and pizza.oven_left == 2.0 and pizza.baked == 0
+			and (outcome == "updated" and current.added.size() == 2 if level < 2
+				else outcome == "reset" and current.added.is_empty()), "Pizza mistake respects Level %d and isolates front toppings" % (level + 1))
+		var before := pizza.bin_order
+		var minimum := 3.0 if level == 4 else 2.5
+		check(pizza.advance_bins(minimum - .01, false).is_empty()
+			and pizza.advance_bins(2.02, true).is_empty(), "No bin swap before the interval or during a press")
+		var pair := pizza.advance_bins(0, false)
+		if level < 4:
+			check(pair.is_empty(), "Fixed ingredient bins")
+		else:
+			check(pair.size() == 2 and pair[0] != pair[1] and pizza.commit_bin_swap()
+				and pizza.bin_order[pair[0]] == before[pair[1]]
+				and pizza.bin_order[pair[1]] == before[pair[0]], "Deferred swap moves two bin identities")
 
 
 func solve_tray_trail(ticket_id: int) -> void:
@@ -68,11 +147,8 @@ func solve_tray_trail(ticket_id: int) -> void:
 	check(is_instance_valid(tray), "Tray Trail opens for ticket #%02d" % ticket_id)
 	if not is_instance_valid(tray):
 		return
-	var layout := ticket_id - 1
-	for cell in [Vector2i(1, 2), Vector2i(2, 2), Vector2i(2, 3)]:
-		var x: int = 3 - cell.x if layout & 1 else cell.x
-		var y: int = 3 - cell.y if layout & 2 else cell.y
-		tray._slide(Vector2i(x, y))
+	for cell in TraySolver.solve(tray.puzzle):
+		tray._slide(cell)
 		await frames(12)
 	await frames(82)
 
@@ -93,10 +169,20 @@ func check_native_models() -> void:
 	var path := NativeTrayTrail.new()
 	check(path.setup(0) and path.solved_route().is_empty(), "Native route rejects the broken starting chain")
 	check(not path.slide(Vector2i(0, 0)) and not path.slide(Vector2i(3, 3)), "Chef and customer are fixed tiles")
-	check(not path.slide(Vector2i(2, 2)), "Native board rejects a diagonal slide")
-	check(path.slide(Vector2i(1, 2)) and path.solved_route().is_empty(), "Partial route cannot deliver")
-	path.slide(Vector2i(2, 2))
-	path.slide(Vector2i(2, 3))
+	check(not path.slide(path.empty_cell() + Vector2i(1, 1)), "Native board rejects a diagonal slide")
+	var solution := TraySolver.solve(path)
+	check(solution.size() == 2 and path.slide(solution[0]) and path.solved_route().is_empty(),
+		"Partial route cannot deliver")
+	path.slide(solution[1])
+	for level in [0, 2, 4]:
+		for preset in 4:
+			check(path.setup(preset, level), "Native preset starts unsolved")
+			var moves := TraySolver.solve(path)
+			var expected: int = [[2, 3, 2, 3], [3, 4, 5, 4], [4, 5, 6, 6]][level / 2][preset]
+			check(moves.size() == expected, "Preset meets its exact shortest slide count")
+			for cell in moves:
+				check(path.slide(cell), "Native puzzle accepts shortest solution slide")
+			check(path.solved_route().size() == 9, "Native next pointers accept solved preset")
 	var route_ids: Array[int] = []
 	for cell in path.solved_route():
 		for tile in path.tiles():
@@ -135,6 +221,7 @@ func run() -> void:
 	Session.total_petot = 0
 	Session.tutorial_seen = false
 	check_native_models()
+	check_station_progression()
 	check_star_thresholds()
 	Session.select_day(0)
 	Session.final_seconds_beat.connect(func(_phase): warning_pairs += 1)
@@ -217,7 +304,6 @@ func run() -> void:
 	for food in [Job.BURGER, Job.CHICKEN, Job.PIZZA]:
 		await press_action("interact")
 		check(Session.orders.snapshot().back().dish == food, "Cashier takes %s order into FIFO queue" % food)
-		await frames(60)
 	check(Session.orders.size() == 3 and game.hud.cards.size() == 3, "Three live FIFO order tickets on HUD")
 
 	# 6. Diner -> Kitchen transition
@@ -233,10 +319,9 @@ func run() -> void:
 	await frames(6)
 	check(is_instance_valid(game.station), "Burger station opens at grill")
 	var puzzle = game.station.job
-	var moves := tower_moves(puzzle.goal.size(), 0, 1, 2)
+	var moves := BurgerSolver.solve(puzzle, 4)
 	for move in moves:
-		game.station.controls[move.x].pressed.emit()
-		game.station.controls[move.y].pressed.emit()
+		BurgerInput.transfer(game.station, move.x, move.y)
 		await frames(17)
 	await frames(76)
 	check(Session.hand.get("dish") == "Burger" and Session.hand.get("quality", false), "Solved Burger tower goes to hand")
@@ -257,12 +342,12 @@ func run() -> void:
 	check(game.station == null and Session.hand.get("order") == front_order.id, "Cancel keeps the correct plate")
 	await press_action("interact")
 	check(game.station != null and game.station != first_tray, "E reopens Tray Trail for the same ticket")
-	Session.time_left = 61.0
+	Session.time_left = Session.rush_threshold() + 1.0
 	Session.set_process(false)
 	await solve_tray_trail(front_order.id)
 	check(game.diner.correct == 1 and Session.score >= 250 and Session.petot >= 5, "Serving Burger increments correct, score, and Petot")
-	check(Session.score == Session.score_happy + Session.speed_tip_bonus, "Handoff at 1:01 scores once at the normal rate")
-	Session.time_left = 120.0
+	check(Session.score == Session.score_happy + Session.speed_tip_bonus, "Handoff just before halfway scores once at the normal rate")
+	Session.time_left = Session.rush_threshold() + 20.0
 	Session.set_process(true)
 	check(Session.current().dish == "Fried Chicken", "FIFO queue advances to Fried Chicken")
 
@@ -297,15 +382,15 @@ func run() -> void:
 	await press_action("interact")
 	var score_before := Session.score
 	var petot_before := Session.petot
-	Session.time_left = 60.0
+	Session.time_left = Session.rush_threshold()
 	Session._process(0.0)
 	Session.set_process(false)
 	await solve_tray_trail(front_order.id)
 	check(game.diner.correct == 2 and Session.combo_bonus >= 25, "Consecutive happy serve awards Combo Bonus")
 	check(Session.score - score_before == 2 * (Session.score_happy + Session.speed_tip_bonus + Session.combo_step_bonus)
 		and Session.petot - petot_before == Session.petot_happy + 2 and Audio.music_key == "Hyperfun.mp3",
-		"At 1:00 the full award doubles once, Petot does not, and Hyperfun starts")
-	Session.time_left = 120.0
+		"At halfway the full award doubles once, Petot does not, and Hyperfun starts")
+	Session.time_left = Session.rush_threshold() + 20.0
 	Session.set_process(true)
 	check(Session.current().dish == "Pizza", "FIFO queue advances to Pizza")
 
@@ -319,12 +404,19 @@ func run() -> void:
 	await frames(6)
 	var oven = game.station
 	check(is_instance_valid(oven), "Pizza station opens")
+	var pizza_board := oven.board as Control
+	var pizza_board_items := pizza_board.get_child_count()
 	for _p in oven.job.recipes.size():
 		var front_pizza: Dictionary = oven.job.belt.front()
 		for topping in Job.PIZZAS[front_pizza.recipe]:
 			oven.toggle(topping)
 		oven.bake()
 		await frames(160)
+	check(game.station == oven and game.chef.plate.visible and not game.chef.plate_settle_pending
+		and game.chef.plate.get_canvas() != pizza_board.get_canvas()
+		and pizza_board.get_child_count() == pizza_board_items,
+		"Pizza settles in the world behind the open tab without adding an overlay to the board")
+	oven.close_button.pressed.emit()
 	await frames(80)
 	check(Session.hand.get("dish") == "Pizza" and Session.hand.get("quality", false), "Baked Pizza plated")
 
@@ -358,7 +450,7 @@ func run() -> void:
 	check(warning_pairs == 2, "One pair per two-second interval")
 	if final_tray:
 		var prior_empty: Vector2i = final_tray.puzzle.empty_cell()
-		click_tile(final_tray, Vector2i(1, 1))
+		click_tile(final_tray, TraySolver.solve(final_tray.puzzle)[0])
 		await frames(12)
 		check(final_tray.puzzle.empty_cell() != prior_empty, "Puzzle mouse input passes through the full-viewport tint")
 
@@ -380,6 +472,22 @@ func run() -> void:
 	await frames(3)
 	check(not game.in_kitchen and game.station == null and warning_pairs == 3
 		and game.rush_overlay.warning_tint.visible, "The reset warning triggers in the diner on the next shift")
+
+	Session.time_left = Session.rush_threshold() + 20.0
+	await frames(255)
+	await press_action("interact")
+	var expiring := Session.current()
+	check(not expiring.is_empty(), "Retry accepts a customer for the expiration test")
+	if not expiring.is_empty():
+		await frames(240)
+		Session._plate_ticket(expiring, true)
+		game.chef.position = game.diner.guests[expiring.customer].seat_aisle
+		await press_action("interact")
+		check(game.station != null, "Expiring ticket opens Tray Trail")
+		expiring.left = 0.01
+		await frames(10)
+		check(expiring.status == "Expired" and game.station == null and Session.hand.is_empty()
+			and Session.score == 0 and game.chef.controls_enabled, "An expired Tray Trail closes without a handoff")
 
 	# Clean up test save file
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Session.SAVE_PATH))

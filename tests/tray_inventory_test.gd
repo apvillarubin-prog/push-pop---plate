@@ -1,0 +1,282 @@
+extends Node
+
+const BurgerSolver = preload("res://tests/burger_solver.gd")
+const BurgerInput = preload("res://tests/burger_input.gd")
+const TraySolver = preload("res://tests/tray_solver.gd")
+const Job = preload("res://game/model/cooking_job.gd")
+
+var game
+var failures := 0
+var checks := 0
+
+
+func _ready() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, description: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(description)
+
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func press_action(action: StringName) -> void:
+	var input := InputEventAction.new()
+	input.action = action
+	input.pressed = true
+	get_viewport().push_input(input, true)
+	input.pressed = false
+	get_viewport().push_input(input, true)
+	await get_tree().physics_frame
+
+
+func interact() -> void:
+	await press_action(&"interact")
+
+
+func select_key(key: Key) -> void:
+	var input := InputEventKey.new()
+	input.keycode = key
+	input.pressed = true
+	get_viewport().push_input(input, true)
+	input.pressed = false
+	get_viewport().push_input(input, true)
+
+
+func enter_shift() -> void:
+	get_tree().change_scene_to_file("res://game/world/Shift.tscn")
+	await get_tree().scene_changed
+	game = get_tree().current_scene
+	game.diner.arrival_in = 999.0
+	await wait(.27)
+
+
+func accept_orders() -> Array:
+	game.diner.menu = [Job.BURGER, Job.PIZZA, Job.PIZZA, Job.CHICKEN]
+	for i in 3:
+		await interact()
+	await interact()
+	check(Session.orders.size() == 3 and game.diner.next_guest == 4,
+		"Three rapid presses accept orders without waiting for arrivals, and the fourth is capped")
+	return Session.orders.snapshot()
+
+
+func cross_door(to_kitchen: bool) -> void:
+	game.chef.position = Vector2(674 if to_kitchen else 495, 487)
+	Input.action_press("move_down")
+	await wait(.8)
+	Input.action_release("move_down")
+	await wait(.1)
+	check(game.in_kitchen == to_kitchen, "Used the service doorway")
+	var belt: Control = game.hud.tray_belt
+	var hint: Control = game.hud.hint_panel
+	var belt_rect := screen_rect(belt, Rect2(Vector2.ZERO, belt.size))
+	check(is_equal_approx(belt.position.x + belt.size.x / 2.0, Display.DESIGN_SIZE.x / 2.0)
+		and get_viewport().get_visible_rect().encloses(belt_rect)
+		and not belt_rect.intersects(screen_rect(hint, Rect2(Vector2.ZERO, hint.size))),
+		"Larger belt stays centered, on-screen, and clear of the hint")
+
+
+func screen_rect(item: CanvasItem, bounds: Rect2) -> Rect2:
+	var transform := item.get_global_transform_with_canvas()
+	var start := transform * bounds.position
+	return Rect2(start, transform * bounds.end - start).abs()
+
+
+func cook(ticket: Dictionary) -> void:
+	check(is_same(Session.next_to_cook(), ticket), "Oldest uncooked ticket is next")
+	game.chef.position = Vector2(308 if ticket.dish == Job.BURGER else 525, 200)
+	await interact()
+	var station: Control = game.station
+	if not station:
+		check(false, "Cooking station opened for ticket #%02d" % ticket.id)
+		return
+	check(is_same(station.ticket, ticket), "The station opened this customer's ticket")
+	if ticket.dish == Job.BURGER:
+		for move in BurgerSolver.solve(station.job):
+			BurgerInput.transfer(station, move.x, move.y)
+			await wait(.25)
+	else:
+		for _pizza in station.job.recipes.size():
+			var front: Dictionary = station.job.belt.front()
+			for ingredient in Job.PIZZAS[front.recipe]:
+				station.toggle(ingredient)
+			station.bake()
+			await wait(station.job.bake_seconds + .12)
+	await wait(1.25)
+	check(ticket.status == "Ready" and game.station == null and game.in_kitchen,
+		"Ticket #%02d plated without leaving the kitchen" % ticket.id)
+
+
+func approach(ticket: Dictionary) -> void:
+	var guest: Node = game.diner.guests[ticket.customer]
+	game.chef.position = guest.seat_aisle
+	await get_tree().physics_frame
+
+
+func serve(ticket: Dictionary, index: int, expected_next: int) -> void:
+	await approach(ticket)
+	await interact()
+	var puzzle: Control = game.station
+	if not puzzle:
+		check(false, "Tray Trail opened for #%02d" % ticket.id)
+		return
+	var before := Session.score
+	var tips := Session.speed_tips
+	var combo := Session.combo_bonus
+	var prior_slots := Session.tray.duplicate(true)
+	Session.set_process(false)
+	for cell in TraySolver.solve(puzzle.puzzle):
+		puzzle._slide(cell)
+		await wait(.22)
+	await wait(1.4)
+	Session.set_process(true)
+	prior_slots[index] = {}
+	check(game.station == null and ticket.status == "Served" and Session.tray == prior_slots
+		and Session.selected_slot == expected_next and Session.delivery_order == 0,
+		"Only slot %d cleared after serving its own customer" % (index + 1))
+	var award := Session.score_happy + Session.speed_tips - tips + Session.combo_bonus - combo
+	check(Session.score == before + award and not Session.deliver(ticket),
+		"Ticket #%02d awarded its normal score exactly once" % ticket.id)
+	print("Handoff slot %d, ticket #%02d, customer #%02d, award %d, total %d" %
+		[index + 1, ticket.id, ticket.customer, Session.score - before, Session.score])
+
+
+func test_trip() -> void:
+	var belt: Control = game.hud.tray_belt
+	var original_position := belt.position
+	check(belt.captions[0].text.is_empty() and belt.icons[0].texture == null
+		and belt.keys.map(func(key): return key.text) == ["1", "2", "3"], "Empty slots show their numbers only")
+	var tickets := await accept_orders()
+	check(Audio.stream != null and Audio.stream.resource_path.ends_with("order_received.wav"),
+		"Accepting a ticket plays the new order cue")
+	check(tickets.size() == 3, "Accepted all three customers at the register")
+	if tickets.size() != 3:
+		return
+	await cross_door(true)
+	check(belt.position == original_position, "Belt keeps the same anchor in the kitchen")
+	for i in tickets.size():
+		await cook(tickets[i])
+		var slot: Dictionary = Session.tray[i]
+		check(slot.get("order") == tickets[i].id and slot.get("customer") == tickets[i].customer
+			and slot.get("dish") == tickets[i].dish and slot.get("quality", false),
+			"First empty slot keeps ticket, customer, dish and quality")
+		check(Session.selected_slot == 0 and Session.hand.get("order") == tickets[0].id,
+			"Adding a plate keeps the existing selection")
+	check(Session.tray_full() and Session.score == 0, "All three dishes carried together with zero points before delivery")
+	game.chef.position = Vector2(525, 200)
+	await interact()
+	check(game.station == null and game.hud.notice_label.text == "Tray full — deliver a dish first",
+		"A full belt gives a clear message at the station")
+	await cross_door(false)
+	check(game.hud.tray_belt.captions[1].text == "#02" and game.hud.tray_belt.captions[2].text == "#03",
+		"Identical icons show different ticket numbers")
+
+	await approach(tickets[1])
+	await interact()
+	check(game.station == null and Session.tray_full()
+		and game.hud.notice_label.text == "This plate belongs to customer #01.",
+		"Wrong customer keeps the plate and shows its owner")
+	select_key(KEY_2)
+	check(Session.selected_slot == 1 and Session.hand.get("order") == tickets[1].id
+		and game.chef.dish_icon.texture == DinerUI.dish_icon(Job.PIZZA),
+		"Key 2 updates the pizza in the chef's hands")
+	await interact()
+	check(game.station != null and Session.delivery_order == tickets[1].id, "Second slot opens its own locked delivery")
+	if game.station:
+		select_key(KEY_3)
+		check(not Session.select_slot(2) and Session.selected_slot == 1, "Cannot switch plates in an open puzzle")
+		await press_action(&"ui_cancel")
+	check(Session.tray_full() and Session.delivery_order == 0 and Session.hand.get("order") == tickets[1].id
+		and Session.score == 0, "Cancel keeps all plates and releases the lock")
+	await serve(tickets[1], 1, 2)
+	check(Audio.customer_voice_player.stream != null
+		and Audio.customer_voice_player.stream.resource_path.ends_with("customer_happy.wav"),
+		"Successful service plays the happy voice line")
+	check(Session.tray[2].get("order") == tickets[2].id and Session.tray[1].is_empty(),
+		"Slot 3 remains on key 3 after slot 2 is emptied")
+	select_key(KEY_3)
+	await serve(tickets[2], 2, 0)
+	select_key(KEY_1)
+	await serve(tickets[0], 0, -1)
+	check(game.diner.correct == 3 and Session.orders.is_empty() and not game.chef.plate.visible,
+		"One kitchen trip served all three customers in slot order 2, 3, 1")
+
+
+func test_expiration() -> void:
+	await enter_shift()
+	var tickets := await accept_orders()
+	check(tickets.size() == 3, "Accepted three customers for expiration")
+	if tickets.size() != 3:
+		return
+	var shortcut: Button = game.find_child("DevCompleteDish", true, false)
+	if shortcut:
+		for i in 3:
+			await wait(.04)
+			shortcut.pressed.emit()
+	else:
+		for ticket in tickets:
+			Session._plate_ticket(ticket, true)
+	check(Session.tray_full() and Session.score == 0, "Dev plating uses the belt and awards no points")
+	var button: Button = game.hud.tray_belt.buttons[1]
+	var point := button.get_global_transform_with_canvas() * (button.size / 2.0)
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = point
+		click.pressed = pressed
+		get_viewport().push_input(click, true)
+	check(Session.selected_slot == 1, "The second tray circle is clickable")
+	button = game.hud.tray_belt.buttons[0]
+	point = button.get_global_transform_with_canvas() * (button.size / 2.0)
+	for pressed in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.index = 0
+		touch.position = point
+		touch.pressed = pressed
+		get_viewport().push_input(touch, true)
+		await get_tree().process_frame
+	check(Session.selected_slot == 0, "A touch tap selects the first tray circle")
+	select_key(KEY_2)
+	var before := Session.tray.duplicate(true)
+	Audio.customer_voice_player.stop()
+	tickets[1].left = 0.02
+	await wait(.16)
+	before[1] = {}
+	check(Session.tray == before and tickets[1].status == "Expired" and game.diner.expired == 1
+		and Session.selected_slot == 2 and Session.hand.get("order") == tickets[2].id,
+		"Expiry clears only the matching duplicate dish and selects the next occupied slot")
+	check(Audio.customer_voice_player.stream != null
+		and Audio.customer_voice_player.stream.resource_path.ends_with("customer_unserved.wav"),
+		"Expiration plays the unhappy voice line")
+	await interact()
+	check(Session.orders.size() == 3 and Session.orders.snapshot().back().id == 4
+		and Session.tray == before, "Expiration immediately frees an order slot without moving either plate")
+
+
+func run() -> void:
+	get_tree().current_scene = null
+	get_tree().root.size = Vector2i(660, 420)
+	Session.tutorial_seen = true
+	Session.sound_on = true
+	Session.select_day(0)
+	await enter_shift()
+	await test_trip()
+	await test_expiration()
+	for happy in [true, false]:
+		var captions := {}
+		var clips := {}
+		for i in 5:
+			Audio.customer_voice_player.stop()
+			captions[Audio.customer_voice(happy)] = true
+			var clip := Audio.customer_voice_player.stream
+			if clip and clip.get_length() > 0 and clip.get_length() <= 1.75:
+				clips[clip.resource_path] = true
+		check(captions.size() == 5 and clips.size() == 5, "Five distinct short voices and captions per reaction")
+	print("Tray inventory: %d checks, %d failed" % [checks, failures])
+	get_tree().quit(0 if failures == 0 else 1)

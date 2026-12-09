@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <bitset>
 
@@ -7,6 +8,8 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
+
+#include "tray_layouts.h"
 
 namespace godot {
 namespace tray_trail {
@@ -79,7 +82,7 @@ class NativeTrayTrail : public RefCounted {
 
 protected:
     static void _bind_methods() {
-        ClassDB::bind_method(D_METHOD("setup", "layout"), &NativeTrayTrail::setup);
+        ClassDB::bind_method(D_METHOD("setup", "layout", "level"), &NativeTrayTrail::setup, DEFVAL(0));
         ClassDB::bind_method(D_METHOD("slide", "cell"), &NativeTrayTrail::slide);
         ClassDB::bind_method(D_METHOD("tiles"), &NativeTrayTrail::tiles);
         ClassDB::bind_method(D_METHOD("empty_cell"), &NativeTrayTrail::empty_cell);
@@ -87,21 +90,22 @@ protected:
     }
 
 public:
-    bool setup(int layout) {
+    bool setup(int layout, int level = 0) {
         constexpr int finish = tray_trail::ROUTE_SIZE - 1;
-        const std::array<Vector2i, tray_trail::ROUTE_SIZE> route = {{
-            {0, 0}, {1, 0}, {2, 0}, {2, 1}, {1, 1}, {1, 2}, {2, 2}, {3, 2}, {3, 3}
-        }};
-        const auto reflect = [layout](Vector2i cell) {
-            return Vector2i(layout & 1 ? WIDTH - 1 - cell.x : cell.x,
-                            layout & 2 ? WIDTH - 1 - cell.y : cell.y);
+        const int tier = std::clamp(level, 0, 5) / 2;
+        const auto &preset = tray_trail::LEVEL_LAYOUTS[tier * 4 + (layout & 3)];
+        const auto from_index = [layout](int index) {
+            const int x = index % WIDTH;
+            const int y = index / WIDTH;
+            return Vector2i(layout & 4 ? WIDTH - 1 - x : x,
+                            layout & 8 ? WIDTH - 1 - y : y);
         };
         grid.fill(nullptr);
-        empty = reflect({2, 3});
+        empty = from_index(preset.hole);
         for (int i = 0; i < tray_trail::ROUTE_SIZE; ++i) {
-            const Vector2i cell = reflect(route[i]);
-            nodes[i] = {i, cell, i > 0 ? reflect(route[i - 1]) - cell : Vector2i(),
-                        i < finish ? reflect(route[i + 1]) - cell : Vector2i()};
+            const Vector2i cell = from_index(preset.route[i]);
+            nodes[i] = {i, cell, i > 0 ? from_index(preset.route[i - 1]) - cell : Vector2i(),
+                        i < finish ? from_index(preset.route[i + 1]) - cell : Vector2i()};
             at(cell) = &nodes[i];
         }
         int id = tray_trail::ROUTE_SIZE;
@@ -116,13 +120,11 @@ public:
         }
         ready = true;
         update_links();
-        // Each move is reversible, so a legal scramble from a verified solution
-        // always leaves a route back to it.
-        ready = !solved_route().is_empty()
-                && slide(reflect({2, 2}))
-                && slide(reflect({1, 2}))
-                && slide(reflect({1, 1}))
-                && solved_route().is_empty();
+        ready = !solved_route().is_empty();
+        for (int i = 0; i < preset.slides && ready; ++i) {
+            ready = slide(from_index(preset.scramble[i]));
+        }
+        ready = ready && solved_route().is_empty();
         return ready;
     }
 

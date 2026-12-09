@@ -8,12 +8,20 @@ var recipe_detail: Label
 var bake_button: Button
 var oven_fill: ColorRect
 var oven_label: Label
+var slots: Array[Vector2] = []
+var held_bins := {}
+var preview := PackedInt32Array()
+var preview_left := 0.0
+var sliding := false
+var retry_message: Tween
 
 const OVEN_TRACK_INNER_W := 320.0
+const WRONG_TOPPING := "Wrong topping — retry this pizza."
 
 
 func build() -> void:
 	ambience = Audio.station_ambience(self, "oven_loop")
+	job.reset_bin_timer()
 	rule_hint.text = "Match the front pizza's toppings, then send it into the oven."
 
 	# Top Conveyor Belt (FIFO)
@@ -34,7 +42,14 @@ func build() -> void:
 		var bx := 24.0 + (i % 3) * 280.0
 		var by := 152.0 + int(i / 3) * 86.0
 		var btn := _action_button(left_panel, ingredient, Rect2(bx, by, 260, 68), &"SecondaryButton", toggle.bind(ingredient))
+		btn.icon = UI.food("tomato" if ingredient == "Tomato sauce" else ingredient.to_lower())
+		btn.add_theme_constant_override("icon_max_width", 42)
+		btn.button_down.connect(func(): held_bins[ingredient] = true)
+		btn.button_up.connect(func(): held_bins.erase(ingredient))
+		slots.append(Vector2(bx, by))
 		ingredients.append(btn)
+	for slot in job.bin_order.size():
+		ingredients[job.bin_order[slot]].position = slots[slot]
 
 	# Bottom Right: Oven Panel
 	var oven_panel := _box_panel(board, Rect2(892, 256, 420, 340), C_PANEL_ALT, C_INK, 4)
@@ -104,26 +119,85 @@ func rebuild_belt(advance: bool) -> void:
 
 
 func toggle(ingredient: String) -> void:
-	job.toggle_topping(ingredient)
-	rebuild_belt(false)
-	say("Toppings updated.", "topping_tap")
+	if sliding:
+		return
+	match job.toggle_topping(ingredient):
+		"updated":
+			rebuild_belt(false)
+			say("Toppings updated.", "topping_tap")
+		"reset":
+			rebuild_belt(false)
+			say(WRONG_TOPPING, "error")
+			if retry_message:
+				retry_message.kill()
+			retry_message = create_tween()
+			retry_message.tween_interval(1.5)
+			retry_message.tween_callback(func():
+				if feedback.text == WRONG_TOPPING:
+					feedback.text = "Match the front recipe.")
 
 
 func bake() -> void:
 	if job.bake_front():
 		rebuild_belt(true)
+		if job.belt.is_empty() and not preview.is_empty():
+			_clear_bin_preview()
+			job.reset_bin_timer()
 		say("Recipe matched. Baking " + job.baking + ".", "oven_door")
 	else:
 		say("Check the recipe. Add missing toppings or remove extras.", "error")
 
 
-func refresh(_delta: float) -> void:
+func _update_bins(delta: float) -> void:
+	if sliding:
+		return
+	if preview.is_empty():
+		preview = job.advance_bins(delta, not held_bins.is_empty())
+		if preview.is_empty():
+			return
+		preview_left = 0.5
+		for slot in preview:
+			ingredients[job.bin_order[slot]].self_modulate = C_SECONDARY
+		return
+	preview_left -= delta
+	if preview_left > 0.0 or not held_bins.is_empty():
+		return
+	var moving_slots := preview
+	_clear_bin_preview()
+	if not job.commit_bin_swap():
+		return
+	sliding = true
+	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	for slot in moving_slots:
+		var bin := ingredients[job.bin_order[slot]]
+		bin.z_index = 1
+		var lift := -30.0 if slot == moving_slots[0] else 30.0
+		var middle := (bin.position + slots[slot]) * 0.5 + Vector2(0, lift)
+		tween.tween_property(bin, "position", middle, 0.17)
+		tween.tween_property(bin, "position", slots[slot], 0.17).set_delay(0.17)
+	tween.finished.connect(func():
+		sliding = false
+		for slot in moving_slots:
+			var bin := ingredients[job.bin_order[slot]]
+			bin.z_index = 0
+		for bin in ingredients:
+			bin.disabled = job.belt.is_empty())
+
+
+func _clear_bin_preview() -> void:
+	for slot in preview:
+		ingredients[job.bin_order[slot]].self_modulate = Color.WHITE
+	preview = PackedInt32Array()
+
+
+func refresh(delta: float) -> void:
+	_update_bins(delta)
 	if ambience.playing and job.oven_left <= 0 and not job.finished:
 		Audio.cue("station_ready")
 	_set_ambience(job.oven_left > 0 and not job.finished)
 	bake_button.disabled = job.oven_left > 0 or job.belt.is_empty()
 	for button in ingredients:
-		button.disabled = job.belt.is_empty()
+		button.disabled = sliding or job.belt.is_empty()
 	var progress := (job.bake_seconds - job.oven_left) / maxf(0.001, job.bake_seconds) if job.oven_left > 0 else 0.0
 	oven_fill.size.x = roundf(356.0 * clampf(progress, 0.0, 1.0))
 	oven_label.text = "%d/%d baked  •  " % [job.baked, job.recipes.size()] + ("Oven ready" if job.oven_left <= 0 else "%s baking (%.1fs)" % [job.baking, job.oven_left])

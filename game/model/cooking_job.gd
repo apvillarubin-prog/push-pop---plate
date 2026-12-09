@@ -5,7 +5,7 @@ const BURGER := "Burger"
 const CHICKEN := "Fried Chicken"
 const PIZZA := "Pizza"
 const DISHES := [BURGER, CHICKEN, PIZZA]
-const LAYERS := ["Top bun", "Lettuce", "Patty", "Base bun"]
+const LAYERS := ["Top bun", "Lettuce", "Cheese", "Tomato", "Patty", "Base bun"]
 const TOPPINGS := ["Tomato sauce", "Cheese", "Basil", "Pepperoni", "Peppers", "Olives"]
 const PIZZAS := {
 	"Margherita": ["Tomato sauce", "Cheese", "Basil"],
@@ -13,5 +13,5 @@ const PIZZAS := {
 	"Veggie": ["Tomato sauce", "Cheese", "Peppers", "Olives"]
 }
 
-func _init(food: String, batch: int, cook: float, window: float, bake: float, layers: int, rotation: int) -> void:
-	setup(food, batch, cook, window, bake, layers, rotation, PIZZAS, TOPPINGS)
+func _init(food: String, batch: int, bake: float, level: int, seed_value: int) -> void:
+	setup(food, batch, bake, level, seed_value, PIZZAS, TOPPINGS)

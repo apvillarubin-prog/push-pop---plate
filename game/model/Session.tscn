@@ -4,4 +4,3 @@
 
 [node name="Session" type="Node" unique_id=1030938573]
 script = ExtResource("script")
-burger_layers = 4

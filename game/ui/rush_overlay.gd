@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(overlay)
 
 	message = UI.panel(overlay, Rect2(740, 20, 440, 52), UI.PAPER, UI.INK)
-	var alert := UI.label(message, "Final minute! 2× points", Rect2(0, 0, 440, 52), 30, UI.INK)
+	var alert := UI.label(message, "Halfway rush! 2× points", Rect2(0, 0, 440, 52), 30, UI.INK)
 	alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -40,11 +40,11 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not Session.final_minute():
+	if not Session.rush_active():
 		clear()
 		return
 	overlay.show()
-	message.visible = Session.time_left > Session.RUSH_SECONDS - 3.5
+	message.visible = Session.time_left > Session.rush_threshold() - 3.5
 	station_stats.visible = show_station_stats
 	var seconds := ceili(Session.time_left)
 	station_score.text = "SCORE %d   2×" % Session.score

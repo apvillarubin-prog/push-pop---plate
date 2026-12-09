@@ -3,6 +3,7 @@ extends Control
 signal dev_finish_requested
 
 const UI = preload("res://game/ui/style.gd")
+const TrayBelt = preload("res://game/ui/tray_belt.gd")
 const ORDER_TICKET_SCENE = preload("res://game/ui/OrderTicket.tscn")
 const SHIFT_RESULTS_SCENE = preload("res://game/ui/ShiftResults.tscn")
 const ART = preload("res://game/world/customer_art.gd")
@@ -23,10 +24,6 @@ const COLOR_CRITICAL := Color("#e63946")
 @onready var petot_value: Label = $HudRoot/StatsHUD/PetotCounter/HBox/Value
 @onready var timer_value: Label = $HudRoot/StatsHUD/LevelTimer/HBox/Value
 @onready var pause_button: Button = $HudRoot/StatsHUD/PauseButton
-@onready var held_plate_hud: Panel = $HudRoot/HeldPlateHUD
-@onready var held_plate_status: Label = $HudRoot/HeldPlateHUD/HeldPlateStatus
-@onready var plate_icon: TextureRect = $HudRoot/HeldPlateHUD/PlateSlot/PlateIcon
-@onready var plate_empty_label: Label = $HudRoot/HeldPlateHUD/PlateSlot/EmptyLabel
 @onready var hint_panel: PanelContainer = $HudRoot/HintArea
 @onready var hint_instruction: Label = $HudRoot/HintArea/VBox/Instruction
 @onready var notice_banner: PanelContainer = $HudRoot/NoticeBanner
@@ -48,8 +45,8 @@ var _shown_stars := 0
 var _shown_score := 0.0
 var _score_goal := 0
 var _score_tween: Tween
-var _plate_tween: Tween
-var _plate_bounce_pending := false
+var tray_belt: Control
+var star_panel: Panel
 var _hint_key: Panel
 var _hint_key_text: Label
 
@@ -74,7 +71,10 @@ func _ready() -> void:
 	_rush_badge.add_child(multiplier)
 	score_value.get_parent().add_child(_rush_badge)
 	_rush_badge.hide()
-	var star_panel := UI.panel(held_plate_hud, Rect2(-218, 0, 205, 66), UI.CREAM, UI.INK)
+	star_panel = UI.panel(hud_root, Rect2(1398, 126, 205, 66), UI.CREAM, UI.INK)
+	tray_belt = TrayBelt.new()
+	tray_belt.name = "TrayBelt"
+	hud_root.add_child(tray_belt)
 	_star_target = UI.label(star_panel, "", Rect2(0, 24, 205, 40), 22, UI.INK)
 	_star_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_star_target.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,7 +131,6 @@ func _ready() -> void:
 
 	Session.orders_changed.connect(sync)
 	Session.stats_changed.connect(_sync_stats)
-	Session.plated.connect(_animate_held_plate)
 	Session.notice.connect(announce)
 	_sync_stats()
 	sync()
@@ -228,6 +227,7 @@ func sync() -> void:
 		remaining[card.get_meta("ticket_id")] = card
 	cards.clear()
 
+	var next := Session.next_to_cook()
 	for i in visible_count:
 		var ticket: Dictionary = tickets[i]
 		var target := Vector2(i * 344, 0)
@@ -244,7 +244,7 @@ func sync() -> void:
 			clip.name = "TicketClip"
 		cards.append(card)
 		var clip_panel: Panel = card.get_node("VBox/SummaryRow/PortraitSlot/TicketClip")
-		clip_panel.add_theme_stylebox_override("panel", UI.box(UI.AMBER if i == 0 else Color("#aab0a1"), UI.INK))
+		clip_panel.add_theme_stylebox_override("panel", UI.box(UI.AMBER if is_same(ticket, next) else Color("#aab0a1"), UI.INK))
 		if card.position != target or card.modulate.a < 1.0:
 			var motion: Tween = card.get_meta("motion") if card.has_meta("motion") else null
 			if motion and motion.is_running() and card.get_meta("target", Vector2.INF) != target:
@@ -257,9 +257,7 @@ func sync() -> void:
 				card.set_meta("target", target)
 		var meta := card.get_node("VBox/SummaryRow/DishBox/TicketMeta") as Label
 		var dish := card.get_node("VBox/SummaryRow/DishBox/DishLabel") as Label
-		var status: String = "NEXT" if i == 0 else ticket.status.to_upper()
-		if i == 0 and ticket.status == "Ready":
-			status = "NEXT · READY"
+		var status: String = "NEXT" if is_same(ticket, next) and ticket.status == "Waiting" else ticket.status.to_upper()
 		meta.text = "#%02d  •  %s" % [ticket.id, status]
 		dish.text = ticket.dish
 		var dish_icon := card.get_node("VBox/SummaryRow/DishIcon") as TextureRect
@@ -279,48 +277,15 @@ func sync() -> void:
 		lift.chain().tween_callback(departing.queue_free)
 
 	_sync_stats()
-	_sync_held_plate()
 	_update_ticket_patience()
 
 
-func _sync_held_plate() -> void:
-	if Session.hand.is_empty():
-		_plate_bounce_pending = false
-		held_plate_status.text = "EMPTY"
-		plate_icon.texture = null
-		plate_icon.visible = false
-		plate_empty_label.visible = true
-	else:
-		var dish_name: String = Session.hand.dish
-		held_plate_status.text = "#%02d%s" % [Session.hand.order, "" if Session.hand.quality else " POOR"]
-		plate_icon.texture = UI.dish_icon(dish_name)
-		plate_icon.visible = true
-		plate_empty_label.visible = false
-
-
-func _animate_held_plate(_dish: String) -> void:
-	_plate_bounce_pending = true
-
-
-func _settle_held_plate() -> void:
-	_plate_bounce_pending = false
-	if _plate_tween:
-		_plate_tween.kill()
-	plate_icon.pivot_offset = plate_icon.size / 2.0
-	plate_icon.scale = Vector2(0.80, 0.80)
-	_plate_tween = plate_icon.create_tween()
-	_plate_tween.tween_property(plate_icon, "scale", Vector2(1.13, 1.13), 0.15).set_trans(Tween.TRANS_QUAD)
-	_plate_tween.tween_property(plate_icon, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
-
-
 func _process(delta: float) -> void:
-	if _plate_bounce_pending and hud_root.visible and plate_icon.visible:
-		_settle_held_plate()
 	_update_ticket_patience()
 	var total_sec := maxi(0, ceili(Session.time_left))
 	timer_value.text = "%02d:%02d" % [total_sec / 60, total_sec % 60]
 	timer_value.add_theme_color_override("font_color", COLOR_CRITICAL if Session.critical_time() else Color("#2a1f1d"))
-	_rush_badge.visible = Session.final_minute()
+	_rush_badge.visible = Session.rush_active()
 	banner_time = maxf(0.0, banner_time - delta)
 	notice_banner.modulate.a = minf(1.0, banner_time * 3.0)
 	notice_banner.visible = notice_banner.modulate.a > 0.01
@@ -351,7 +316,7 @@ func _update_ticket_patience() -> void:
 			badge_label.text = "NORMAL"
 
 
-func update_guide(_diner, _in_kitchen: bool, cooking: bool, touch: bool) -> void:
+func update_guide(cooking: bool, touch: bool) -> void:
 	_touch_hints = touch
 	if _dev_complete:
 		_dev_complete.available_in_view = not cooking
@@ -366,7 +331,8 @@ func show_results(diner, retry: Callable) -> void:
 	hud_root.visible = true
 	$HudRoot/OrderQueueArea.visible = false
 	$HudRoot/StatsHUD.visible = false
-	held_plate_hud.visible = false
+	tray_belt.hide()
+	star_panel.hide()
 	hint_panel.visible = false
 	notice_banner.visible = false
 	var results := SHIFT_RESULTS_SCENE.instantiate()

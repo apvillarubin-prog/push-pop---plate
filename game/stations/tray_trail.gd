@@ -36,13 +36,17 @@ var busy := false
 var active := true
 
 
-func setup(order: Dictionary, chef_sprite: AnimatedSprite2D, guest_sprite: AnimatedSprite2D, validate: Callable) -> bool:
+func setup(order: Dictionary, chef_sprite: AnimatedSprite2D, guest_sprite: AnimatedSprite2D,
+		validate: Callable, first_delivery: bool) -> bool:
 	ticket = order
 	still_current = validate
 	chef_art = chef_sprite.sprite_frames.get_frame_texture(&"idle", 0)
 	guest_art = guest_sprite.sprite_frames.get_frame_texture(&"idle", 0)
 	food_art = UI.dish_icon(ticket.dish)
-	return puzzle.setup(int(ticket.id) - 1)
+	var layout := int(ticket.id) - 1
+	if Session.current_day == 5 and first_delivery:
+		layout &= ~3 # Use the four-slide preset, even if an earlier ticket expired.
+	return puzzle.setup(layout, Session.current_day)
 
 
 func _ready() -> void:
@@ -64,7 +68,7 @@ func _ready() -> void:
 	var header := UI.panel(frame, Rect2(20, 20, 840, 124), RAIL, UI.INK)
 	var title := UI.label(header, "Tray Trail", Rect2(26, 9, 480, 62), 48)
 	title.add_theme_font_override("font", BOLD)
-	UI.label(header, "Slide the tiles to connect the chef to the customer.",
+	UI.label(header, "Match the arrows and edge marks to reach the customer.",
 		Rect2(28, 72, 700, 36), 24)
 	var timer := UI.panel(header, Rect2(533, 18, 216, 48), UI.CREAM, UI.INK)
 	patience = UI.label(timer, "", Rect2(0, 0, 216, 48), 22, UI.INK)
@@ -255,12 +259,24 @@ func _draw_tile(tile: Dictionary, offset: Vector2) -> void:
 			var middle := arrow + outgoing * pixel * 4
 			var extent := Vector2.ONE * 2 + across.abs() * (2 - pixel) * 4
 			board.draw_rect(Rect2(middle - extent, extent * 2), UI.CREAM)
+		_draw_edge_mark(center, outgoing, int(tile.id))
+	if incoming != Vector2.ZERO:
+		_draw_edge_mark(center, incoming, int(tile.id) - 1)
 	match tile.kind:
 		"chef":
 			_draw_actor(chef_art, center, 88)
 		"customer":
 			_draw_actor(TABLE, center + Vector2(0, 11), 90)
 			_draw_actor(guest_art, center - Vector2(0, 18), 84)
+
+
+func _draw_edge_mark(center: Vector2, direction: Vector2, pattern: int) -> void:
+	var edge := center + direction * 61.0
+	var across := direction.orthogonal().abs()
+	for bit in 3:
+		var point := edge + across * (bit - 1) * 10.0
+		var tone := UI.CREAM if (pattern & (1 << bit)) != 0 else PATH_EDGE
+		board.draw_rect(Rect2(point - Vector2(3, 3), Vector2(6, 6)), tone)
 
 
 func _draw_path_leg(center: Vector2, direction: Vector2, width: int, color: Color) -> void:

@@ -15,6 +15,7 @@ var line := KitchenQueue.new()
 var guests: Dictionary = {}
 var slots := [-1, -1, -1]
 var arrival_in := 0.5
+var arrival_spacing: Array
 var menu: Array = [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER]
 signal shift_finished
 signal delivery_requested(ticket: Dictionary, guest: Node)
@@ -30,6 +31,7 @@ func resolved_count() -> int:
 func _ready() -> void:
 	var cfg := Session.current_level()
 	menu = cfg.menu.duplicate()
+	arrival_spacing = cfg.arrival_spacing
 	Session.customer_resolved.connect(_on_resolved)
 	_add_table_lips()
 
@@ -53,7 +55,7 @@ func _add_table_lips() -> void:
 
 func _process(delta: float) -> void:
 	var front = line.front() if not line.is_empty() else null
-	var ready_guest = front if Session.running and slots.has(-1) and _at_register(front) else null
+	var ready_guest = front if Session.running and slots.has(-1) else null
 	if ready_guest != order_bubble_guest:
 		if is_instance_valid(order_bubble_guest):
 			order_bubble_guest.set_order_bubble(false)
@@ -68,12 +70,14 @@ func _process(delta: float) -> void:
 			open = true
 			break
 	$OpenDoor.visible = open
-	if next_guest > menu.size() or (next_guest > 1 and resolved_count() == 0):
+	if next_guest > menu.size():
 		return
 	arrival_in -= delta
 	if arrival_in <= 0 and line.size() < 4:
+		var spawned := next_guest
 		spawn_guest()
-		arrival_in = maxf(2.0, Session.spawn_interval)
+		if next_guest != spawned:
+			arrival_in = float(arrival_spacing[(spawned - 1) % arrival_spacing.size()])
 
 func spawn_guest(food := "") -> void:
 	if line.size() >= 4 or next_guest > menu.size():
@@ -100,49 +104,70 @@ func _update_line() -> void:
 			guest.queue_at(LINE_HEAD - LINE_STEP * index)
 		index += 1
 
-func _at_register(guest: Node) -> bool:
-	return is_instance_valid(guest) and guest.state == guest.State.LINE and guest.route.is_empty()
-
 func prompt_at(point: Vector2) -> String:
-	var ticket := Session.current()
+	var ticket := Session.selected_ticket()
 	if not ticket.is_empty():
-		var guest = guests.get(ticket.customer)
-		if can_deliver(ticket, guest) and point.distance_to(guest.position) < 84:
-			return "E   Serve #%02d  •  %s" % [ticket.id, ticket.dish]
+		var guest := _seated_guest_at(point)
+		if guest:
+			if can_deliver(ticket, guest):
+				return "E   Serve #%02d  •  %s" % [ticket.id, ticket.dish]
+			return "This plate belongs to customer #%02d." % ticket.customer
 	if REGISTER_REACH.has_point(point):
-		if not line.is_empty() and _at_register(line.front()):
-			if slots.find(-1) < 0:
-				return "Waiting area full"
+		if not slots.has(-1):
+			return "Order queue full. Deliver an order first."
+		if not line.is_empty() or next_guest <= menu.size():
 			return "E   Take order"
-		return "Cashier  •  Waiting for customer"
+		return "All orders taken."
 	return ""
+
+
+func _seated_guest_at(point: Vector2) -> Node:
+	var nearest: Node
+	var limit := 84.0
+	for guest in guests.values():
+		if guest.state != guest.State.WAIT or not guest.seated:
+			continue
+		var distance: float = point.distance_to(guest.position)
+		if distance < limit:
+			limit = distance
+			nearest = guest
+	return nearest
+
 
 func interact_at(point: Vector2) -> void:
 	var action := prompt_at(point)
 	if action.begins_with("E   Serve"):
-		var ticket := Session.current()
+		var ticket := Session.selected_ticket()
 		delivery_requested.emit(ticket, guests[ticket.customer])
+	elif action.begins_with("This plate belongs"):
+		Session.notice.emit(action)
 	elif action == "E   Take order":
+		if line.is_empty():
+			spawn_guest()
 		var guest = line.dequeue()
 		var slot := slots.find(-1)
 		slots[slot] = guest.number
 		guest.wait_for_food(Session.take_order(guest.number, guest.desired), slot, BOOTH_SEATS[slot])
-		Audio.cue("ticket")
+		Audio.cue("order_received")
 		_update_line()
 
+
 func can_deliver(ticket: Dictionary, guest: Node) -> bool:
-	return (Session.running and not ticket.is_empty() and is_same(ticket, Session.current())
-		and ticket.status == "Ready" and ticket.left > 0
-		and Session.hand.get("order") == ticket.id and Session.hand.get("dish") == ticket.dish
+	return (Session.running and not ticket.is_empty() and is_same(ticket, Session.selected_ticket())
 		and is_instance_valid(guest) and guests.get(ticket.customer) == guest
 		and guest.state == guest.State.WAIT and guest.seated)
 
+
 func finish_delivery(ticket: Dictionary, guest: Node) -> void:
 	if can_deliver(ticket, guest):
-		Session.deliver(ticket.customer)
+		Session.deliver(ticket)
+
 
 func _on_resolved(id: int, happy: bool) -> void:
 	if guests.has(id):
+		var slot := slots.find(id)
+		if slot != -1:
+			slots[slot] = -1
 		guests[id].react(happy)
 		if happy:
 			correct += 1
@@ -160,7 +185,7 @@ func _on_abandoned_line(guest) -> void:
 	check_finished()
 
 func _on_departed(guest) -> void:
-	if guest.slot >= 0:
+	if guest.slot >= 0 and slots[guest.slot] == guest.number:
 		slots[guest.slot] = -1
 	guests.erase(guest.number)
 

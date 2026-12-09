@@ -1,9 +1,14 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <random>
 
+#include "burger_layout.h"
 #include "kitchen_adt.h"
+#include "station_difficulty.h"
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 
 namespace godot {
 
@@ -11,7 +16,7 @@ class NativeCookingJob : public RefCounted {
     GDCLASS(NativeCookingJob, RefCounted)
 
     String dish;
-    std::array<Ref<IngredientStack>, 3> stacks;
+    std::vector<Ref<IngredientStack>> stacks;
     TypedArray<int64_t> goal;
     Ref<KitchenQueue> baskets;
     Ref<KitchenQueue> belt;
@@ -22,6 +27,8 @@ class NativeCookingJob : public RefCounted {
     int64_t coated = 0;
     int64_t loaded = 0;
     int64_t lifted = 0;
+    int64_t golden_pieces = 0;
+    String rejected_piece;
     int64_t baked = 0;
     double fry_seconds = 0.0;
     double gold_window = 0.0;
@@ -30,18 +37,87 @@ class NativeCookingJob : public RefCounted {
     String baking;
     bool quality = true;
     bool finished = false;
+    int64_t winning_tray = -1;
+    int64_t last_golden_cue = 0;
+    bool reset_toppings = false;
+    double bin_interval = 0.0;
+    double min_bin_interval = 0.0;
+    double max_bin_interval = 0.0;
+    double bin_elapsed = 0.0;
+    std::mt19937 random;
+    PackedInt32Array bin_order;
+    PackedInt32Array pending_swap;
+    inline static std::array<int, STATION_DIFFICULTY.size()> previous_deal{};
+
+    void deal_burger(int level, const StationDifficulty &settings) {
+        std::vector<int> ingredients{0, 4, 5};
+        std::vector<int> extras{1};
+        if (settings.layers == 4) {
+            ingredients.push_back(1);
+            extras = {2, 3};
+        }
+        std::sort(ingredients.begin(), ingredients.end());
+        std::vector<bool> required;
+        for (auto layer = ingredients.rbegin(); layer != ingredients.rend(); ++layer) {
+            goal.append(*layer);
+        }
+        int count = std::uniform_int_distribution<int>(settings.min_extras, settings.max_extras)(random);
+        std::shuffle(extras.begin(), extras.end(), random);
+        ingredients.insert(ingredients.end(), extras.begin(), extras.begin() + count);
+        std::sort(ingredients.begin(), ingredients.end());
+        for (int ingredient : ingredients) {
+            required.push_back(goal.has(ingredient));
+        }
+        const auto distances = burger_layout::distances(settings.trays, required);
+        const int uniform_stack = (distances.size() - 1) / (settings.trays - 1);
+        std::vector<int> candidates;
+        for (int state = 1; state < static_cast<int>(distances.size()); ++state) {
+            if (state != previous_deal[level] && state % uniform_stack != 0 &&
+                    distances[state] >= settings.min_moves && distances[state] <= settings.max_moves) {
+                candidates.push_back(state);
+            }
+        }
+        if (candidates.empty()) {
+            // The farthest reachable unsolved board works if the target range was edited.
+            int best = 0;
+            for (int state = 1; state < static_cast<int>(distances.size()); ++state) {
+                if (state != previous_deal[level] && state % uniform_stack != 0 &&
+                        distances[state] > distances[best]) {
+                    best = state;
+                }
+            }
+            candidates.push_back(best);
+        }
+        int state = candidates[std::uniform_int_distribution<size_t>(0, candidates.size() - 1)(random)];
+        previous_deal[level] = state;
+        std::vector<int> locations(ingredients.size());
+        for (size_t layer = 0; layer < ingredients.size(); ++layer) {
+            locations[layer] = state % settings.trays;
+            state /= settings.trays;
+        }
+        for (size_t layer = ingredients.size(); layer > 0; --layer) {
+            stacks[locations[layer - 1]]->push(ingredients[layer - 1]);
+        }
+    }
 
 protected:
     static void _bind_methods() {
-        ClassDB::bind_method(D_METHOD("setup", "food", "batch", "cook", "window",
-                "bake", "layer_count", "rotation", "pizza_recipes", "toppings"), &NativeCookingJob::setup);
+        ClassDB::bind_method(D_METHOD("setup", "food", "batch", "bake", "level",
+                "seed", "pizza_recipes", "toppings"), &NativeCookingJob::setup);
         ClassDB::bind_method(D_METHOD("can_move", "source", "dest"), &NativeCookingJob::can_move);
         ClassDB::bind_method(D_METHOD("transfer", "source", "dest"), &NativeCookingJob::transfer);
         ClassDB::bind_method(D_METHOD("coat"), &NativeCookingJob::coat);
         ClassDB::bind_method(D_METHOD("load_basket", "now"), &NativeCookingJob::load_basket);
         ClassDB::bind_method(D_METHOD("cooking_state", "basket", "now"), &NativeCookingJob::cooking_state);
         ClassDB::bind_method(D_METHOD("lift", "now"), &NativeCookingJob::lift);
+        ClassDB::bind_method(D_METHOD("discard_piece", "now"), &NativeCookingJob::discard_piece);
+        ClassDB::bind_method(D_METHOD("can_discard_piece", "now"), &NativeCookingJob::can_discard_piece);
+        ClassDB::bind_method(D_METHOD("can_coat"), &NativeCookingJob::can_coat);
+        ClassDB::bind_method(D_METHOD("take_golden_cue", "now"), &NativeCookingJob::take_golden_cue);
         ClassDB::bind_method(D_METHOD("toggle_topping", "ingredient"), &NativeCookingJob::toggle_topping);
+        ClassDB::bind_method(D_METHOD("advance_bins", "delta", "input_held"), &NativeCookingJob::advance_bins);
+        ClassDB::bind_method(D_METHOD("commit_bin_swap"), &NativeCookingJob::commit_bin_swap);
+        ClassDB::bind_method(D_METHOD("reset_bin_timer"), &NativeCookingJob::reset_bin_timer);
         ClassDB::bind_method(D_METHOD("bake_front"), &NativeCookingJob::bake_front);
         ClassDB::bind_method(D_METHOD("tick", "delta"), &NativeCookingJob::tick);
 
@@ -59,6 +135,8 @@ protected:
         BIND_STATE(INT, coated);
         BIND_STATE(INT, loaded);
         BIND_STATE(INT, lifted);
+        BIND_STATE(INT, golden_pieces);
+        BIND_STATE(STRING, rejected_piece);
         BIND_STATE(INT, baked);
         BIND_STATE(FLOAT, fry_seconds);
         BIND_STATE(FLOAT, gold_window);
@@ -67,12 +145,14 @@ protected:
         BIND_STATE(STRING, baking);
         BIND_STATE(BOOL, quality);
         BIND_STATE(BOOL, finished);
+        BIND_STATE(INT, winning_tray);
+        BIND_STATE(PACKED_INT32_ARRAY, bin_order);
 #undef BIND_STATE
     }
 
 public:
-    void setup(const String &food, int64_t batch, double cook, double window, double bake,
-            int64_t layer_count, int64_t rotation, const Dictionary &pizza_recipes, const Array &toppings) {
+    void setup(const String &food, int64_t batch, double bake, int64_t level_index,
+            int64_t seed, const Dictionary &pizza_recipes, const Array &toppings) {
         if (baskets.is_valid()) {
             return;
         }
@@ -80,27 +160,32 @@ public:
         belt.instantiate();
         dish = food;
         batch_count = std::max<int64_t>(2, batch);
-        fry_seconds = cook;
-        gold_window = window;
+        const int level = std::clamp<int64_t>(level_index, 0, STATION_DIFFICULTY.size() - 1);
+        const auto &settings = STATION_DIFFICULTY[level];
+        random.seed(seed);
+        fry_seconds = settings.golden;
+        gold_window = settings.lift_window;
+        reset_toppings = settings.reset_toppings;
+        min_bin_interval = settings.min_bin_interval;
+        max_bin_interval = settings.max_bin_interval;
+        reset_bin_timer();
         bake_seconds = bake;
 
         if (dish == "Burger") {
+            stacks.resize(settings.trays);
             for (auto &stack : stacks) {
                 stack.instantiate();
             }
-            goal.append(3);
-            goal.append(2);
-            if (layer_count > 3) {
-                goal.append(1);
-            }
-            goal.append(0);
-            for (int64_t index = 0; index < goal.size(); ++index) {
-                stacks[0]->push(goal[index]);
-            }
+            deal_burger(level, settings);
         } else if (dish == "Pizza") {
             requirements = pizza_recipes;
             allowed_toppings = toppings;
+            for (int64_t i = 0; i < toppings.size(); ++i) {
+                bin_order.append(i);
+            }
             const Array names = requirements.keys();
+            const int64_t rotation = names.is_empty() ? 0 :
+                    std::uniform_int_distribution<int64_t>(0, names.size() - 1)(random);
             for (int64_t index = 0; index < names.size(); ++index) {
                 const int64_t offset = (index + rotation) % names.size();
                 const Variant recipe = names[(offset + names.size()) % names.size()];
@@ -115,7 +200,8 @@ public:
 
     bool can_move(int64_t source, int64_t dest) const {
         if (dish != "Burger" || finished || source == dest ||
-                source < 0 || source >= 3 || dest < 0 || dest >= 3) {
+                source < 0 || source >= static_cast<int64_t>(stacks.size()) ||
+                dest < 0 || dest >= static_cast<int64_t>(stacks.size())) {
             return false;
         }
         return !stacks[source]->is_empty() &&
@@ -127,12 +213,23 @@ public:
             return false;
         }
         stacks[dest]->push(stacks[source]->pop());
-        finished = stacks[2]->layers() == goal;
+        for (size_t i = 0; i < stacks.size(); ++i) {
+            if (stacks[i]->layers() == goal) {
+                winning_tray = i;
+                finished = true;
+                break;
+            }
+        }
         return true;
     }
 
+    bool can_coat() const {
+        return dish == "Fried Chicken" && !finished &&
+                coated + golden_pieces + baskets->size() + !rejected_piece.is_empty() < batch_count;
+    }
+
     bool coat() {
-        if (dish != "Fried Chicken" || coated + loaded >= batch_count) {
+        if (!can_coat()) {
             return false;
         }
         ++coated;
@@ -153,35 +250,115 @@ public:
     }
 
     String cooking_state(const Dictionary &basket, double now) const {
-        const double age = now - static_cast<double>(basket["since"]);
-        if (age < fry_seconds) {
+        const double golden_at = static_cast<double>(basket["since"]) + fry_seconds;
+        if (now < golden_at) {
             return "Undercooked";
         }
-        return age <= fry_seconds + gold_window ? "Golden" : "Burnt";
+        return now < golden_at + gold_window ? "Golden" : "Burnt";
+    }
+
+    bool take_golden_cue(double now) {
+        if (!baskets.is_valid() || baskets->is_empty()) {
+            return false;
+        }
+        const Dictionary front = baskets->front();
+        const int64_t number = front["number"];
+        if (number == last_golden_cue || cooking_state(front, now) != "Golden") {
+            return false;
+        }
+        last_golden_cue = number;
+        return true;
     }
 
     String lift(double now) {
-        if (!baskets.is_valid() || baskets->is_empty()) {
+        if (!baskets.is_valid() || baskets->is_empty() || !rejected_piece.is_empty()) {
             return {};
         }
         const String result = cooking_state(baskets->dequeue(), now);
         ++lifted;
-        quality = quality && result == "Golden";
-        finished = lifted == batch_count;
+        if (result == "Golden") {
+            ++golden_pieces;
+            finished = golden_pieces == batch_count;
+        } else {
+            rejected_piece = result;
+        }
         return result;
     }
 
-    void toggle_topping(const String &ingredient) {
+    bool can_discard_piece(double now) const {
+        return !rejected_piece.is_empty() ||
+                (baskets.is_valid() && !baskets->is_empty() && cooking_state(baskets->front(), now) == "Burnt");
+    }
+
+    bool discard_piece(double now) {
+        if (!can_discard_piece(now)) {
+            return false;
+        }
+        if (!rejected_piece.is_empty()) {
+            rejected_piece = String();
+        } else {
+            baskets->dequeue();
+        }
+        return true;
+    }
+
+    String toggle_topping(const String &ingredient) {
         if (!belt.is_valid() || belt->is_empty() || !allowed_toppings.has(ingredient)) {
-            return;
+            return {};
         }
         const Dictionary pizza = belt->front();
         Array added = pizza["added"];
         if (added.has(ingredient)) {
             added.erase(ingredient);
         } else {
+            const Array required = requirements[pizza["recipe"]];
+            if (reset_toppings && !required.has(ingredient)) {
+                added.clear();
+                return "reset";
+            }
             added.append(ingredient);
         }
+        return "updated";
+    }
+
+    PackedInt32Array advance_bins(double delta, bool input_held) {
+        if (bin_interval <= 0.0 || bin_order.size() < 2 || belt->is_empty() ||
+                !pending_swap.is_empty()) {
+            return {};
+        }
+        bin_elapsed += delta;
+        if (bin_elapsed < bin_interval || input_held) {
+            return {};
+        }
+        const int first = std::uniform_int_distribution<int>(0, bin_order.size() - 1)(random);
+        int second = std::uniform_int_distribution<int>(0, bin_order.size() - 2)(random);
+        if (second >= first) {
+            ++second;
+        }
+        pending_swap.append(first);
+        pending_swap.append(second);
+        return pending_swap;
+    }
+
+    bool commit_bin_swap() {
+        if (pending_swap.size() != 2 || belt->is_empty()) {
+            reset_bin_timer();
+            return false;
+        }
+        const int a = pending_swap[0];
+        const int b = pending_swap[1];
+        const int first = bin_order[a];
+        bin_order.set(a, bin_order[b]);
+        bin_order.set(b, first);
+        reset_bin_timer();
+        return true;
+    }
+
+    void reset_bin_timer() {
+        pending_swap.clear();
+        bin_elapsed = 0.0;
+        bin_interval = min_bin_interval > 0.0 ?
+                std::uniform_real_distribution<double>(min_bin_interval, max_bin_interval)(random) : 0.0;
     }
 
     bool bake_front() {
@@ -235,6 +412,8 @@ public:
     int64_t get_coated() const { return coated; }
     int64_t get_loaded() const { return loaded; }
     int64_t get_lifted() const { return lifted; }
+    int64_t get_golden_pieces() const { return golden_pieces; }
+    String get_rejected_piece() const { return rejected_piece; }
     int64_t get_baked() const { return baked; }
     double get_fry_seconds() const { return fry_seconds; }
     double get_gold_window() const { return gold_window; }
@@ -243,6 +422,8 @@ public:
     String get_baking() const { return baking; }
     bool get_quality() const { return quality; }
     bool get_finished() const { return finished; }
+    int64_t get_winning_tray() const { return winning_tray; }
+    PackedInt32Array get_bin_order() const { return bin_order; }
 };
 
 } // namespace godot

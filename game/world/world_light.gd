@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if in_kitchen:
 		_draw_kitchen()
-		var current := Session.current()
+		var current := Session.next_to_cook()
 		if not current.is_empty() and current.status == "Cooking":
 			if current.dish == CookingJob.PIZZA and current.job.oven_left > 0:
 				_oven_sparks()

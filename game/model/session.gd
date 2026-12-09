@@ -4,81 +4,80 @@ signal orders_changed
 signal stats_changed
 signal customer_resolved(customer_id: int, happy: bool)
 signal notice(message: String)
-signal plated(dish: String)
+signal plated(dish: String, slot: int)
+signal inventory_changed
 signal shift_timed_out
-signal final_minute_started
+signal rush_began
 signal final_seconds_beat(phase: float)
 
 const Job = preload("res://game/model/cooking_job.gd")
 const SAVE_PATH := "user://save_data.cfg"
-const RUSH_SECONDS := 60.0
 const CRITICAL_SECONDS := 10.0
 const WARNING_INTERVAL := 2.0
+const TRAY_SIZE := 3
+const SPEED_TIP_TIME := {Job.BURGER: 17.0, Job.CHICKEN: 19.0, Job.PIZZA: 22.5}
+const SPEED_TIP_LEVEL_ALLOWANCE := [0.0, 0.3, 0.8, 1.0, 1.3, 1.5]
 
 const LEVELS := [
 	{
 		"day": "DAY 1",
 		"name": "Cozy Diner",
 		"menu": [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER],
-		"quotas": [500, 900, 1400],
+		"quotas": [500, 1250, 2100],
 		"duration": 300.0,
 		"patience": 165.0,
-		"spawn_interval": 11.0,
+		"arrival_spacing": [11.0],
 	},
 	{
 		"day": "DAY 2",
 		"name": "Pizza Bistro",
-		"menu": [Job.PIZZA, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER],
-		"quotas": [600, 1050, 1500],
-		"duration": 290.0,
-		"patience": 165.0,
-		"spawn_interval": 11.0,
+		"menu": [Job.PIZZA, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER, Job.CHICKEN],
+		"quotas": [600, 1550, 2550],
+		"duration": 305.0,
+		"patience": 170.0,
+		"arrival_spacing": [10.0],
 	},
 	{
 		"day": "DAY 3",
 		"name": "Chicken Rush",
-		"menu": [Job.CHICKEN, Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA],
-		"quotas": [700, 1200, 1600],
-		"duration": 285.0,
-		"patience": 165.0,
-		"spawn_interval": 10.0,
+		"menu": [Job.CHICKEN, Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.BURGER],
+		"quotas": [700, 1800, 3025],
+		"duration": 320.0,
+		"patience": 180.0,
+		"arrival_spacing": [9.0, 15.0],
 	},
 	{
 		"day": "DAY 4",
 		"name": "Fryer Frenzy",
-		"menu": [Job.CHICKEN, Job.PIZZA, Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.BURGER],
-		"quotas": [800, 1350, 1800],
-		"duration": 300.0,
-		"patience": 175.0,
-		"spawn_interval": 10.0,
+		"menu": [Job.CHICKEN, Job.PIZZA, Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.BURGER],
+		"quotas": [800, 2050, 3525],
+		"duration": 335.0,
+		"patience": 190.0,
+		"arrival_spacing": [8.0, 6.0, 17.0],
 	},
 	{
 		"day": "DAY 5",
 		"name": "Dinner Crowd",
-		"menu": [Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA],
-		"quotas": [900, 1500, 2000],
-		"duration": 295.0,
-		"patience": 180.0,
-		"spawn_interval": 10.0,
+		"menu": [Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER],
+		"quotas": [900, 2350, 4050],
+		"duration": 355.0,
+		"patience": 205.0,
+		"arrival_spacing": [7.0, 6.0, 18.0],
 	},
 	{
 		"day": "DAY 6",
 		"name": "Final Shift",
-		"menu": [Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.CHICKEN, Job.PIZZA],
-		"quotas": [1000, 1650, 2200],
-		"duration": 310.0,
-		"patience": 185.0,
-		"spawn_interval": 10.0,
+		"menu": [Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.PIZZA, Job.CHICKEN, Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.BURGER, Job.CHICKEN, Job.PIZZA],
+		"quotas": [1000, 2700, 4600],
+		"duration": 375.0,
+		"patience": 220.0,
+		"arrival_spacing": [7.0, 5.0, 19.0],
 	},
 ]
 
-@export var spawn_interval := 8.0
 @export var patience_seconds := 165.0
-@export var fry_seconds := 4.0
-@export var golden_window := 4.5
 @export var bake_seconds := 2.5
 @export_range(2, 5) var chicken_batches := 3
-@export_range(3, 4) var burger_layers := 3
 @export var score_happy := 250
 @export var score_poor := 50
 @export var speed_tip_bonus := 50
@@ -87,7 +86,12 @@ const LEVELS := [
 @export var petot_poor := 1
 
 var orders := KitchenQueue.new()
-var hand: Dictionary = {}
+var tray: Array[Dictionary] = [{}, {}, {}]
+var selected_slot := -1
+var delivery_order := 0
+var hand: Dictionary:
+	get:
+		return tray[selected_slot] if selected_slot >= 0 else {}
 var next_id := 1
 var clock := 0.0
 var shift_duration := 300.0
@@ -128,14 +132,12 @@ func select_day(day_index: int) -> void:
 	current_day = clampi(day_index, 0, LEVELS.size() - 1)
 	var cfg := current_level()
 	patience_seconds = float(cfg.patience)
-	spawn_interval = float(cfg.spawn_interval)
 	shift_duration = float(cfg.duration)
 
 
 func new_shift() -> void:
 	var cfg := current_level()
 	patience_seconds = float(cfg.patience)
-	spawn_interval = float(cfg.spawn_interval)
 	shift_duration = float(cfg.duration)
 	time_left = shift_duration
 	timed_out = false
@@ -143,7 +145,9 @@ func new_shift() -> void:
 	_warning_beat = -1
 	result_recorded = false
 	orders = KitchenQueue.new()
-	hand.clear()
+	tray = [{}, {}, {}]
+	selected_slot = -1
+	delivery_order = 0
 	clock = 0.0
 	score = 0
 	petot = 0
@@ -153,11 +157,12 @@ func new_shift() -> void:
 	next_id = 1
 	running = true
 	stats_changed.emit()
+	inventory_changed.emit()
 	orders_changed.emit()
 
 
 func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
-	var job := Job.new(food, chicken_batches, fry_seconds, golden_window, bake_seconds, burger_layers, randi_range(0, 2))
+	var job := Job.new(food, chicken_batches, bake_seconds, current_day, randi())
 	var ticket := {
 		"id": next_id,
 		"customer": customer,
@@ -166,9 +171,11 @@ func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
 		"status": "Waiting",
 		"complete": false,
 		"job": job,
+		"front_since": -1.0,
 	}
 	next_id += 1
 	orders.enqueue(ticket)
+	_mark_next_to_cook()
 	orders_changed.emit()
 	notice.emit("Ticket #%02d   •   %s" % [ticket.id, food])
 	return ticket
@@ -178,16 +185,65 @@ func current() -> Dictionary:
 	return {} if orders.is_empty() else orders.front()
 
 
+func next_to_cook() -> Dictionary:
+	for ticket in orders.snapshot():
+		if ticket.left > 0.0 and ticket.status in ["Waiting", "Cooking"]:
+			return ticket
+	return {}
+
+
+func _mark_next_to_cook() -> void:
+	var ticket := next_to_cook()
+	if not ticket.is_empty() and ticket.front_since < 0.0:
+		ticket.front_since = clock
+
+
+func tray_full() -> bool:
+	return tray.find({}) == -1
+
+
+func select_slot(index: int) -> bool:
+	if (not running or time_left <= 0.0 or delivery_order != 0 or get_tree().paused
+			or index < 0 or index >= tray.size()):
+		return false
+	if index != selected_slot:
+		selected_slot = index
+		inventory_changed.emit()
+	return true
+
+
+func selected_ticket() -> Dictionary:
+	if hand.is_empty():
+		return {}
+	for ticket in orders.snapshot():
+		if (ticket.id == hand.order and ticket.customer == hand.customer
+				and ticket.dish == hand.dish and ticket.status == "Ready" and ticket.left > 0.0):
+			return ticket
+	return {}
+
+
+func lock_delivery(ticket: Dictionary) -> bool:
+	if (delivery_order != 0 or not running or time_left <= 0.0 or get_tree().paused
+			or ticket.is_empty() or not is_same(ticket, selected_ticket())):
+		return false
+	delivery_order = ticket.id
+	return true
+
+
+func unlock_delivery() -> void:
+	delivery_order = 0
+
+
 func can_cook(food: String) -> bool:
-	var ticket := current()
-	return (running and time_left > 0.0 and hand.is_empty() and not ticket.is_empty()
-		and ticket.dish == food and ticket.left > 0 and ticket.status in ["Waiting", "Cooking"])
+	var ticket := next_to_cook()
+	return (running and time_left > 0.0 and not get_tree().paused and not tray_full()
+		and delivery_order == 0 and not ticket.is_empty() and ticket.dish == food)
 
 
 func begin(food: String) -> bool:
 	if not can_cook(food):
 		return false
-	current().status = "Cooking"
+	next_to_cook().status = "Cooking"
 	orders_changed.emit()
 	return true
 
@@ -202,9 +258,9 @@ func _process(delta: float) -> void:
 		running = false
 		shift_timed_out.emit()
 		return
-	if final_minute() and not rush_started:
+	if rush_active() and not rush_started:
 		rush_started = true
-		final_minute_started.emit()
+		rush_began.emit()
 	if critical_time():
 		var elapsed := CRITICAL_SECONDS - time_left
 		var beat := floori(elapsed / WARNING_INTERVAL)
@@ -215,7 +271,7 @@ func _process(delta: float) -> void:
 		ticket.left -= delta
 		if ticket.left <= 0:
 			_resolve(ticket, false, "Expired")
-	var ticket := current()
+	var ticket := next_to_cook()
 	if ticket.is_empty() or ticket.status != "Cooking":
 		return
 	ticket.job.tick(delta)
@@ -223,12 +279,16 @@ func _process(delta: float) -> void:
 		_plate_ticket(ticket, ticket.job.quality)
 
 
-func final_minute() -> bool:
-	return running and time_left > 0.0 and time_left <= RUSH_SECONDS
+func rush_threshold() -> float:
+	return shift_duration * 0.5
+
+
+func rush_active() -> bool:
+	return running and time_left > 0.0 and time_left <= rush_threshold()
 
 
 func critical_time() -> bool:
-	return final_minute() and time_left <= CRITICAL_SECONDS
+	return rush_active() and time_left <= CRITICAL_SECONDS
 
 
 func warning_phase() -> float:
@@ -236,9 +296,17 @@ func warning_phase() -> float:
 
 
 func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
+	var index := tray.find({})
+	if index == -1 or not running or not is_same(ticket, next_to_cook()):
+		return
+	var was_empty := tray.count({}) == TRAY_SIZE
 	ticket.status = "Ready"
-	hand = {"order": ticket.id, "dish": ticket.dish, "quality": quality}
-	plated.emit(ticket.dish)
+	tray[index] = {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality}
+	if was_empty:
+		selected_slot = index
+	_mark_next_to_cook()
+	inventory_changed.emit()
+	plated.emit(ticket.dish, index)
 	orders_changed.emit()
 	notice.emit("%s plated   •   Deliver ticket #%02d" % [ticket.dish, ticket.id])
 
@@ -246,32 +314,32 @@ func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
 # Developer shortcut. Remove these two functions with dev_complete_dish.gd.
 func can_debug_complete_dish() -> bool:
 	return ((OS.is_debug_build() or OS.has_feature("editor")) and running
-		and time_left > 0.0 and not get_tree().paused and hand.is_empty()
-		and not orders.is_empty() and current().left > 0
-		and current().status in ["Waiting", "Cooking"])
+		and time_left > 0.0 and not get_tree().paused and not tray_full()
+		and delivery_order == 0 and not next_to_cook().is_empty())
 
 
 func debug_complete_dish() -> void:
 	if can_debug_complete_dish():
-		_plate_ticket(current(), true)
+		_plate_ticket(next_to_cook(), true)
 
 
-func deliver(customer: int) -> bool:
-	var ticket := current()
-	if not running or time_left <= 0.0 or ticket.is_empty() or hand.is_empty() or ticket.customer != customer:
+func deliver(ticket: Dictionary) -> bool:
+	if (not running or time_left <= 0.0 or get_tree().paused or ticket.is_empty()
+			or delivery_order != ticket.id or not is_same(ticket, selected_ticket())):
 		return false
-	var happy: bool = hand.order == ticket.id and hand.dish == ticket.dish and hand.quality and ticket.left > 0
+	var happy: bool = hand.quality
 	_resolve(ticket, happy, "Served" if happy else "Disappointed")
 	return true
 
 
 func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
-	var multiplier := 2 if final_minute() else 1
+	var multiplier := 2 if rush_active() else 1
 	ticket.status = status
 	ticket.complete = happy
 	if status == "Served":
 		streak += 1
-		var tip := speed_tip_bonus if float(ticket.left) >= patience_seconds * 0.50 else 0
+		var deadline: float = SPEED_TIP_TIME.get(ticket.dish, 22.5) + SPEED_TIP_LEVEL_ALLOWANCE[current_day]
+		var tip := speed_tip_bonus if clock - float(ticket.front_since) <= deadline else 0
 		var combo := (streak - 1) * combo_step_bonus if streak >= 2 else 0
 		speed_tips += tip
 		combo_bonus += combo
@@ -283,16 +351,31 @@ func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
 		petot += petot_poor
 	else:
 		streak = 0
-	if not hand.is_empty() and hand.order == ticket.id:
-		hand.clear()
-	if ticket == current():
-		orders.dequeue()
-	else:
-		orders.withdraw(ticket)
+	orders.withdraw(ticket)
+	_mark_next_to_cook()
+	if delivery_order == ticket.id:
+		unlock_delivery()
+	_remove_plate(ticket.id)
 	customer_resolved.emit(ticket.customer, happy)
 	stats_changed.emit()
 	orders_changed.emit()
 	notice.emit("Ticket #%02d   •   %s" % [ticket.id, status])
+
+
+func _remove_plate(id: int) -> void:
+	for index in tray.size():
+		if tray[index].get("order") != id:
+			continue
+		tray[index] = {}
+		if selected_slot == index:
+			selected_slot = -1
+			for step in range(1, tray.size()):
+				var next := (index + step) % tray.size()
+				if not tray[next].is_empty():
+					selected_slot = next
+					break
+		inventory_changed.emit()
+		return
 
 
 func stars_for_points(points: int) -> int:

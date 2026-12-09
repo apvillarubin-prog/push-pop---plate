@@ -35,7 +35,7 @@ const DAY_LIGHTS := [Color("#fff2dc"), Color("#ffe5d9"), Color("#f4fbff"),
 func _ready() -> void:
 	Session.new_shift()
 	Audio.play_shift_music(Session.current_day)
-	Session.final_minute_started.connect(_start_rush)
+	Session.rush_began.connect(_start_rush)
 	rush_overlay = RUSH_OVERLAY.new()
 	add_child(rush_overlay)
 	hud.sync()
@@ -152,7 +152,7 @@ func nearby_station() -> String:
 
 func _process(delta: float) -> void:
 	rush_overlay.show_station_stats = is_instance_valid(station)
-	hud.update_guide(diner, in_kitchen, is_instance_valid(station), touch_controls != null)
+	hud.update_guide(is_instance_valid(station), touch_controls != null)
 	if touch_controls:
 		touch_controls.visible = Session.running and not transitioning and not is_instance_valid(station)
 	if not Session.running or transitioning or station:
@@ -160,28 +160,44 @@ func _process(delta: float) -> void:
 	var hint := ""
 	if in_kitchen:
 		var dish := nearby_station()
+		var ticket := Session.next_to_cook()
 		for key in station_markers:
 			station_markers[key].update_marker(key == dish, Session.can_cook(key), delta)
-		if not Session.hand.is_empty():
-			hint = "Return to the diner through the south service door"
+		if Session.tray_full():
+			hint = "Tray full — deliver a dish first"
 		elif not dish.is_empty() and Session.can_cook(dish):
-			hint = "E   Cook " + dish
-		elif not Session.current().is_empty():
-			var needed: String = Session.current().dish
+			hint = "E   Cook %s #%02d" % [dish, ticket.id]
+		elif not ticket.is_empty():
+			var needed: String = ticket.dish
 			hint = "Next order: %s — head to the %s." % [needed, STATION_NAMES[needed]]
+		elif not Session.hand.is_empty():
+			hint = "Take plate #%02d through the south service door." % Session.hand.order
+		elif Session.tray.count({}) < Session.TRAY_SIZE:
+			hint = "Choose a dish from the tray belt."
 		else:
 			hint = "Take an order at the diner register first."
 	else:
 		hint = diner.prompt_at(chef.position)
-		if not hint.begins_with("E   ") and not Session.hand.is_empty():
-			hint = "Bring the %s to customer #%02d." % [Session.hand.dish.to_lower(), Session.hand.order]
-		elif hint.is_empty() and not Session.current().is_empty():
+		if not hint.begins_with("E   ") and not hint.begins_with("This plate belongs") and not Session.hand.is_empty():
+			hint = "Bring plate #%02d to customer #%02d." % [Session.hand.order, Session.hand.customer]
+		elif hint.is_empty() and not Session.next_to_cook().is_empty():
 			hint = "Enter the kitchen through the south service door"
+		elif hint.is_empty() and Session.tray.count({}) < Session.TRAY_SIZE:
+			hint = "Choose a dish from the tray belt."
 		elif hint.is_empty():
 			hint = "Take an order at the register."
 	hud.hint(hint.replace("E   ", "USE   ") if touch_controls else hint)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var index := [KEY_1, KEY_2, KEY_3].find(event.keycode)
+		if index == -1:
+			index = [KEY_KP_1, KEY_KP_2, KEY_KP_3].find(event.keycode)
+		if index != -1:
+			if not transitioning and not station:
+				Session.select_slot(index)
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("pause_shift") or event.is_action_pressed("pause"):
 		if Session.running and not transitioning and (event.is_action_pressed("pause_shift") or not is_instance_valid(station)):
 			hud.toggle_pause()
@@ -202,12 +218,12 @@ func _interact() -> void:
 		if Session.begin(dish):
 			station = STATIONS[dish][1].instantiate()
 			_show_station()
-		elif not Session.hand.is_empty():
-			hud.announce("Deliver the plate you are carrying first.")
-		elif Session.current().is_empty():
+		elif Session.tray_full():
+			hud.announce("Tray full — deliver a dish first")
+		elif Session.next_to_cook().is_empty():
 			hud.announce("Take an order at the diner register first.")
 		else:
-			hud.announce("Next ticket needs the %s station." % Session.current().dish)
+			hud.announce("Next ticket needs the %s station." % Session.next_to_cook().dish)
 	else:
 		diner.interact_at(chef.position)
 
@@ -215,7 +231,11 @@ func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 	if station or not diner.can_deliver(ticket, guest):
 		return
 	var puzzle := TRAY_TRAIL.new()
-	if not puzzle.setup(ticket, chef.sprite, guest.sprite, diner.can_deliver.bind(ticket, guest)):
+	if not puzzle.setup(ticket, chef.sprite, guest.sprite, diner.can_deliver.bind(ticket, guest), diner.correct == 0):
+		puzzle.free()
+		return
+	if not Session.lock_delivery(ticket):
+		puzzle.free()
 		return
 	puzzle.completed.connect(_complete_delivery.bind(ticket, guest), CONNECT_ONE_SHOT)
 	station = puzzle
@@ -227,10 +247,11 @@ func _show_station() -> void:
 	$Interface.add_child(station)
 
 func _complete_delivery(ticket: Dictionary, guest: Node) -> void:
-	station.dismiss()
 	diner.finish_delivery(ticket, guest)
+	station.dismiss()
 
 func _closed() -> void:
+	Session.unlock_delivery()
 	station = null
 	chef.controls_enabled = Session.running
 

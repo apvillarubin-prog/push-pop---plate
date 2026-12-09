@@ -7,13 +7,13 @@ const MINIGAMES := [
 	{
 		"title": "Burger",
 		"icon": "burger",
-		"steps": "Rebuild the recipe on Plate C. Move one top layer at a time onto a larger layer or an empty platform.",
+		"steps": "Drag the top ingredient onto another tray. Drop onto a larger layer or an empty tray. Keep extras off the recipe.",
 		"adt": "C++ LIFO stacks\nPop from one platform and push onto another.",
 	},
 	{
 		"title": "Fried Chicken",
 		"icon": "golden",
-		"steps": "Coat and load the chicken. Lift every basket in its own golden time window for a good batch.",
+		"steps": "Coat and load the chicken. Lift the front basket in gold. Discard a bad piece and load a replacement.",
 		"adt": "C++ FIFO queue\nLoad at the back. Lift the oldest basket from the front.",
 	},
 	{

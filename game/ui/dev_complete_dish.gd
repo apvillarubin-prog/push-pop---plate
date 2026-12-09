@@ -8,7 +8,7 @@ var available_in_view := true
 func _ready() -> void:
 	name = "DevFinishLevel" if finish_level else "DevCompleteDish"
 	text = "Dev · Finish Level" if finish_level else "Dev · Complete Dish"
-	tooltip_text = "Finish with at least one star" if finish_level else "Plate the front ticket for delivery testing"
+	tooltip_text = "Finish with at least one star" if finish_level else "Plate the next uncooked ticket in the first empty tray slot"
 	theme_type_variation = &"IconButton"
 	position = Vector2(383 if finish_level else 193, 4)
 	custom_minimum_size = Vector2(184, 32)

@@ -41,7 +41,7 @@ var ambience: AudioStreamPlayer
 
 
 func _ready() -> void:
-	ticket = Session.current()
+	ticket = Session.next_to_cook()
 	job = ticket.job
 
 	station_root = Control.new()
@@ -244,24 +244,24 @@ func _set_ambience(playing: bool) -> void:
 
 func _completion_effect() -> void:
 	var effect := create_tween()
-	if job.dish == Job.BURGER:
-		effect.tween_interval(0.28)
-	else:
-		var chicken := job.dish == Job.CHICKEN
+	if job.dish == Job.CHICKEN:
 		var plated_art := _sprite(board, UI.dish_icon(job.dish), Rect2(594, 228, 124, 124))
-		var color := C_ACCENT if chicken else C_INVERSE
 		for i in 3:
 			var particle := ColorRect.new()
 			particle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			particle.color = color
-			particle.position = Vector2(26 + i * 26, 78 if chicken else 22)
+			particle.color = C_ACCENT
+			particle.position = Vector2(26 + i * 26, 78)
 			particle.size = Vector2(7, 10)
 			plated_art.add_child(particle)
 			var drift := particle.create_tween().set_parallel()
-			drift.tween_property(particle, "position:y", particle.position.y + (34 if chicken else -34), 0.64)
+			drift.tween_property(particle, "position:y", particle.position.y + 34.0, 0.64)
 			drift.tween_property(particle, "modulate:a", 0.0, 0.64)
-		effect.tween_interval(0.18)
+	effect.tween_interval(0.28 if job.dish == Job.BURGER else 0.18)
 	effect.tween_callback(Audio.cue.bind("station_ready"))
+
+
+func _completion_ready() -> bool:
+	return job.finished
 
 
 func _process(delta: float) -> void:
@@ -275,7 +275,7 @@ func _process(delta: float) -> void:
 	patience.text = "%sPATIENCE %ds" % ["! " if urgent else "", secs]
 	patience.add_theme_color_override("font_color", C_DANGER if urgent else C_INK)
 	refresh(delta)
-	if job.finished:
+	if _completion_ready():
 		if done_timer < 0:
 			done_timer = 1.15
 			feedback.text = "Plated! Use the south service door to serve #%02d." % ticket.id

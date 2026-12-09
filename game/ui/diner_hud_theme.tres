@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=20 format=3]
+[gd_resource type="Theme" load_steps=18 format=3]
 
 [ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Regular.ttf" id="font_regular"]
 [ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Bold.ttf" id="font_bold"]
@@ -132,29 +132,6 @@ expand_margin_right = -4.0
 expand_margin_bottom = -4.0
 anti_aliasing = false
 
-[sub_resource type="StyleBoxFlat" id="sb_held_plate_panel"]
-bg_color = Color(1, 0.941176, 0.827451, 1)
-border_width_left = 4
-border_width_top = 4
-border_width_right = 4
-border_width_bottom = 8
-border_color = Color(0.164706, 0.121569, 0.113725, 1)
-expand_margin_bottom = 4.0
-anti_aliasing = false
-
-[sub_resource type="StyleBoxFlat" id="sb_plate_slot"]
-bg_color = Color(1, 0.941176, 0.827451, 1)
-border_width_left = 4
-border_width_top = 4
-border_width_right = 4
-border_width_bottom = 4
-border_color = Color(0.164706, 0.121569, 0.113725, 1)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-anti_aliasing = false
-
 [sub_resource type="StyleBoxFlat" id="sb_prompt_outer"]
 content_margin_left = 12.0
 content_margin_top = 8.0
@@ -223,8 +200,6 @@ BodyLabel/base_type = &"Label"
 BodyLabel/colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
 BodyLabel/font_sizes/font_size = 20
 BodyLabel/fonts/font = ExtResource("font_regular")
-HeldPlatePanel/base_type = &"Panel"
-HeldPlatePanel/styles/panel = SubResource("sb_held_plate_panel")
 HudNumberLabel/base_type = &"Label"
 HudNumberLabel/colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
 HudNumberLabel/font_sizes/font_size = 24
@@ -250,8 +225,6 @@ PatienceTrack/base_type = &"Panel"
 PatienceTrack/styles/panel = SubResource("sb_patience_bg")
 PetotPill/base_type = &"PanelContainer"
 PetotPill/styles/panel = SubResource("sb_petot_pill")
-PlateSlot/base_type = &"Panel"
-PlateSlot/styles/panel = SubResource("sb_plate_slot")
 PortraitSlot/base_type = &"Panel"
 PortraitSlot/styles/panel = SubResource("sb_portrait_slot")
 PromptLabel/base_type = &"Label"

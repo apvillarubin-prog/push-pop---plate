@@ -10,6 +10,8 @@ var facing := Vector2.DOWN
 var plate: Node2D
 var dish_icon: Sprite2D
 var plate_settle_pending := false
+var shown_order := 0
+var plate_motion: Tween
 var face: Sprite2D
 var face_random := RandomNumberGenerator.new()
 var expression := 0
@@ -37,25 +39,33 @@ func _ready() -> void:
 	dish_icon.position.y = -5
 	plate.add_child(dish_icon)
 	add_child(plate)
-	Session.orders_changed.connect(_sync_plate)
+	Session.inventory_changed.connect(_sync_plate)
 	Session.plated.connect(_on_plated)
 	_sync_plate()
 
-func _on_plated(_dish: String) -> void:
-	plate_settle_pending = true
+func _on_plated(_dish: String, slot: int) -> void:
+	if slot == Session.selected_slot:
+		plate_settle_pending = true
 
 func _settle_plate() -> void:
 	plate_settle_pending = false
 	grin_left = 0.8
 	_refresh_expression()
 	dish_icon.position.y = -12.0
-	create_tween().tween_property(dish_icon, "position:y", -5.0, 0.29).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	plate_motion = create_tween()
+	plate_motion.tween_property(dish_icon, "position:y", -5.0, 0.29).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	PIXEL_FX.attach(plate, Vector2(0, -15), "steam")
 
 func _sync_plate() -> void:
-	plate.visible = not Session.hand.is_empty()
-	if not plate.visible:
-		plate_settle_pending = false
+	var order: int = Session.hand.get("order", 0)
+	plate.visible = order != 0
+	if shown_order == order:
+		return
+	shown_order = order
+	if plate_motion:
+		plate_motion.kill()
+	dish_icon.position.y = -5.0
+	plate_settle_pending = false
 	if plate.visible:
 		dish_icon.texture = DinerUI.dish_icon(Session.hand.dish)
 		var extent := dish_icon.texture.get_size()
@@ -66,7 +76,8 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 11, Color(0.10, 0.07, 0.06, 0.30))
 
 func _physics_process(_delta: float) -> void:
-	if plate_settle_pending and controls_enabled and plate.visible:
+	# The pizza animation runs in the world even while the station tab is open.
+	if plate_settle_pending and plate.visible and (controls_enabled or Session.hand.dish == "Pizza"):
 		_settle_plate()
 	var direction := Vector2.ZERO
 	if controls_enabled and Session.running:
