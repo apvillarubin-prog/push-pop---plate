@@ -1,8 +1,201 @@
-[gd_scene format=3]
-[ext_resource type="Script" path="res://game/ui/title.gd" id="script"]
-[node name="Title" type="Control"]
+[gd_scene format=3 uid="uid://mjh4l5rvhbld"]
+
+[ext_resource type="Script" uid="uid://ce744kmn8pr2g" path="res://game/ui/title.gd" id="script_title"]
+[ext_resource type="Texture2D" uid="uid://du3ehge1p0ejo" path="res://assets/sprites/ui/main_menu_diner_bg.png" id="tex_diner_bg"]
+[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme_main_menu"]
+
+[node name="Title" type="Control" unique_id=1049156363]
 layout_mode = 3
-anchors_preset = 15
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme = ExtResource("theme_main_menu")
+script = ExtResource("script_title")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=2028881194]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 1)
+
+[node name="DinerBackground" type="TextureRect" parent="." unique_id=551754413]
+texture_filter = 1
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+texture = ExtResource("tex_diner_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="DimOverlay" type="ColorRect" parent="." unique_id=1682173210]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0.16)
+
+[node name="MarqueeShadow" type="Panel" parent="." unique_id=1197649509]
+layout_mode = 0
+offset_left = 116.0
+offset_top = 124.0
+offset_right = 748.0
+offset_bottom = 972.0
+mouse_filter = 2
+theme_type_variation = &"MarqueeShadow"
+
+[node name="MarqueePanel" type="Panel" parent="." unique_id=790038355]
+layout_mode = 0
+offset_left = 112.0
+offset_top = 116.0
+offset_right = 744.0
+offset_bottom = 964.0
+theme_type_variation = &"MarqueePanel"
+
+[node name="TitleBanner" type="Panel" parent="MarqueePanel" unique_id=118668977]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 612.0
+offset_bottom = 309.0
+mouse_filter = 2
+theme_type_variation = &"TitleBanner"
+
+[node name="AccentStripe" type="ColorRect" parent="MarqueePanel/TitleBanner" unique_id=305226697]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 34.0
+offset_right = 100.0
+offset_bottom = 42.0
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 1)
+
+[node name="GameTitle" type="Label" parent="MarqueePanel/TitleBanner" unique_id=395747170]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 67.0
+offset_right = 567.0
+offset_bottom = 219.0
+theme_type_variation = &"DisplayLabel"
+text = "PUSH, POP
+& PLATE"
+
+[node name="Tagline" type="Label" parent="MarqueePanel/TitleBanner" unique_id=547936730]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 227.0
+offset_right = 562.0
+offset_bottom = 263.0
+theme_type_variation = &"H2Label"
+text = "Stack it right, serve it fast!"
+vertical_alignment = 1
+
+[node name="ButtonStack" type="VBoxContainer" parent="MarqueePanel" unique_id=82086230]
+layout_mode = 0
+offset_left = 52.0
+offset_top = 365.0
+offset_right = 580.0
+offset_bottom = 765.0
+theme_override_constants/separation = 32
+
+[node name="PlayButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=708753311]
+custom_minimum_size = Vector2(528, 76)
+layout_mode = 2
+focus_neighbor_top = NodePath("../QuitButton")
+focus_neighbor_bottom = NodePath("../SettingsButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"PrimaryButton"
+text = "PLAY"
+
+[node name="HoverHighlight" type="ColorRect" parent="MarqueePanel/ButtonStack/PlayButton" unique_id=343674633]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
 anchor_right = 1.0
-anchor_bottom = 1.0
-script = ExtResource("script")
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.35)
+
+[node name="SettingsButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=968158563]
+custom_minimum_size = Vector2(528, 76)
+layout_mode = 2
+focus_neighbor_top = NodePath("../PlayButton")
+focus_neighbor_bottom = NodePath("../CreditsButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "SETTINGS"
+
+[node name="HoverHighlight" type="ColorRect" parent="MarqueePanel/ButtonStack/SettingsButton" unique_id=1743865323]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="CreditsButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=1832180815]
+custom_minimum_size = Vector2(528, 76)
+layout_mode = 2
+focus_neighbor_top = NodePath("../SettingsButton")
+focus_neighbor_bottom = NodePath("../QuitButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "CREDITS"
+
+[node name="HoverHighlight" type="ColorRect" parent="MarqueePanel/ButtonStack/CreditsButton" unique_id=1536561093]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="QuitButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=1063331632]
+custom_minimum_size = Vector2(528, 76)
+layout_mode = 2
+focus_neighbor_top = NodePath("../CreditsButton")
+focus_neighbor_bottom = NodePath("../PlayButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "QUIT"
+
+[node name="HoverHighlight" type="ColorRect" parent="MarqueePanel/ButtonStack/QuitButton" unique_id=597966415]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="ModalHost" type="Control" parent="." unique_id=1118301488]
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+
+[node name="FadeOverlay" type="ColorRect" parent="." unique_id=2033030588]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0)
