@@ -39,14 +39,15 @@ func _process(delta: float) -> void:
 	_elapsed += delta
 	var progress_arr := []
 	var load_status := ResourceLoader.load_threaded_get_status(TARGET_SCENE, progress_arr)
-	var real_progress: float = 1.0 if load_status == ResourceLoader.THREAD_LOAD_LOADED else (float(progress_arr[0]) if not progress_arr.is_empty() else 0.0)
+	var ready_to_finish := load_status != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	var real_progress: float = 1.0 if ready_to_finish else (float(progress_arr[0]) if not progress_arr.is_empty() else 0.0)
 	var visual_progress := minf(real_progress, clampf(_elapsed / MIN_LOAD_TIME, 0.0, 1.0))
 	_set_progress(visual_progress)
 
-	if load_status == ResourceLoader.THREAD_LOAD_LOADED and _elapsed >= MIN_LOAD_TIME:
+	if ready_to_finish and _elapsed >= MIN_LOAD_TIME:
 		_done = true
 		_set_progress(1.0)
-		var packed := ResourceLoader.load_threaded_get(TARGET_SCENE) as PackedScene
+		var packed: PackedScene = ResourceLoader.load_threaded_get(TARGET_SCENE) as PackedScene if load_status == ResourceLoader.THREAD_LOAD_LOADED else null
 		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tween.tween_property(fade_overlay, "color:a", 1.0, FADE_DURATION)
 		await tween.finished

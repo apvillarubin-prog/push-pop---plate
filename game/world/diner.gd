@@ -2,10 +2,10 @@ extends Node2D
 
 const Guest = preload("res://game/world/Customer.tscn")
 const Job = preload("res://game/model/cooking_job.gd")
-const LINE_HEAD := Vector2(495, 360)
-const WAIT_SPOTS := [Vector2(695, 345), Vector2(745, 420), Vector2(695, 485)]
-const REGISTER_REACH := Rect2(460, 315, 210, 95)
-const LINE_STEP := Vector2(0, 48)
+const LINE_HEAD := Vector2(560, 354)
+const WAIT_SPOTS := [Vector2(710, 342), Vector2(760, 342), Vector2(735, 275)]
+const REGISTER_REACH := Rect2(375, 315, 315, 205)
+const LINE_STEP := Vector2(0, 44)
 var line := KitchenQueue.new()
 var guests: Dictionary = {}
 var slots := [-1, -1, -1]
@@ -72,7 +72,7 @@ func prompt_at(point: Vector2) -> String:
 	var ticket := Session.current()
 	if not Session.hand.is_empty() and not ticket.is_empty():
 		var guest = guests.get(ticket.customer)
-		if guest and guest.state == guest.State.WAIT and guest.route.is_empty() and point.distance_to(guest.position) < 72:
+		if guest and guest.state == guest.State.WAIT and guest.route.is_empty() and point.distance_to(guest.position) < 84:
 			return "E   Serve #%02d  •  %s" % [ticket.id, ticket.dish]
 	if REGISTER_REACH.has_point(point):
 		if not line.is_empty() and line.front().state == line.front().State.LINE and line.front().route.is_empty():

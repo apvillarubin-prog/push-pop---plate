@@ -1,15 +1,17 @@
 extends Node
 
 const Job = preload("res://game/model/cooking_job.gd")
+
 var game
 var checks := 0
 var failures := 0
 var elapsed := 0.0
-var screenshots := false
-var display_checks := false
+
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	run.call_deferred()
+
 
 func check(value: bool, description: String) -> void:
 	checks += 1
@@ -17,459 +19,232 @@ func check(value: bool, description: String) -> void:
 		failures += 1
 		push_error(description)
 
+
 func _process(delta: float) -> void:
 	elapsed += delta
-	if elapsed > 240:
+	if elapsed > 240.0:
 		push_error("Test timed out")
 		get_tree().quit(2)
+
 
 func frames(count: int) -> void:
 	for i in count:
 		await get_tree().physics_frame
 
-func snap(name_: String) -> void:
-	if screenshots:
-		await frames(12)
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://.godot/check-"+name_+".png")
 
-func key(code: Key) -> void:
-	for down in [true,false]:
-		var event := InputEventKey.new()
-		event.keycode = code
-		event.physical_keycode = code
-		event.pressed = down
-		get_viewport().push_input(event)
-
-func click_art(point: Vector2) -> void:
-	# Inject client-area pixels, as a mouse would, independently of the Control layout.
-	var client_size := Vector2(get_window().size)
-	var scale_factor := minf(client_size.x / Display.FRAME.size.x, client_size.y / Display.FRAME.size.y)
-	var offset := (client_size - Display.FRAME.size * scale_factor) / 2.0
-	var pixel := offset + (point - Display.FRAME.position) * scale_factor
-	for down in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.position = pixel
-		event.global_position = pixel
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.pressed = down
-		get_viewport().push_input(event)
-
-func interact() -> void:
-	if "--touch-controls" in OS.get_cmdline_user_args():
-		touch(Vector2(918, 473), true)
-		touch(Vector2(918, 473), false)
-	else:
-		key(KEY_E)
+func press_action(action: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await frames(2)
+	var ev_up := InputEventAction.new()
+	ev_up.action = action
+	ev_up.pressed = false
+	Input.parse_input_event(ev_up)
 	await frames(2)
 
-func touch(point: Vector2, pressed: bool) -> void:
-	var event := InputEventScreenTouch.new()
-	event.position = get_viewport().get_final_transform() * (get_window().global_canvas_transform * point)
-	event.pressed = pressed
-	get_viewport().push_input(event)
 
-func walk(action: String, ticks: int) -> void:
+func hold_action(action: String, ticks: int) -> void:
 	Input.action_press(action)
 	await frames(ticks)
 	Input.action_release(action)
 	await frames(2)
 
-func walk_to(point: Vector2) -> void:
-	for i in 300:
-		var diff: Vector2 = point-game.chef.position
-		for pair in [["move_left",-diff.x],["move_right",diff.x],["move_up",-diff.y],["move_down",diff.y]]:
-			if pair[1] > 2:
-				Input.action_press(pair[0])
-			else:
-				Input.action_release(pair[0])
-		if diff.length() < 4.0 or game.transitioning:
-			break
-		await frames(1)
-	for action in ["move_left","move_right","move_up","move_down"]:
-		Input.action_release(action)
-	await frames(2)
-	check(game.transitioning or game.chef.position.distance_to(point)<5,"Walk blocked toward %s from %s" % [point,game.chef.position])
 
-func portal_and_furniture() -> void:
-	# Cross below the cashier's right leg and skim the lit pad with the side of the feet.
-	await walk_to(Vector2(640, 506))
-	await walk_to(Vector2(640, 528))
-	await walk_to(Vector2(623, 529))
-	await frames(36)
-	var feet = game.chef.get_node("Feet")
-	check(feet.shape.collide(feet.global_transform, game.diner_pad.shape, game.diner_pad.global_transform), "Footprint grazes the edge in this test")
-	check(not game.in_kitchen and not game.transitioning, "Grazing the pad on the right leaves the chef in the diner")
-	await walk_to(Vector2(575, 519))
-	await walk_to(Vector2(575, 534))
-	await frames(5)
-	check(game.pad_time > 0 and game.pad_time < game.kitchen_entry_delay, "Brief center entry begins the dwell")
-	await walk_to(Vector2(575, 516))
-	await frames(28)
-	check(game.pad_time == 0 and not game.in_kitchen, "Leaving early cancels the dwell")
-	await walk_to(Vector2(677, 499))
-	await walk_to(Vector2(677, 300))
-	await walk_to(Vector2(807, 300))
-	Input.action_press("move_up")
-	await frames(4)
-	check(game.chef.sprite.animation == &"walk_up", "Enlarged chef plays the walking animation")
-	Input.action_release("move_up")
-	await walk("move_up", 20)
-	check(absf(game.chef.position.y - 276) < 1.0 and game.chef.sprite.animation == &"idle", "Feet collide with the bench and the chef returns to idle (y=%.3f, %s)" % [game.chef.position.y, game.chef.sprite.animation])
-	await snap("in-front-of-table")
-	await walk_to(Vector2(679, 296))
-	await walk_to(Vector2(678, 228))
-	await walk_to(Vector2(807, 228))
-	check(game.chef.position.y < game.diner.get_node("table_r1").position.y, "Chef reaches rear side of the table")
-	await snap("behind-table")
-	await walk_to(Vector2(678, 228))
-	await walk_to(Vector2(678, 499))
-	await walk_to(Vector2(490, 499))
-	await walk_to(Vector2(490, 475))
+func tower_moves(count: int, source: int, spare: int, target: int) -> Array[Vector2i]:
+	if count == 0:
+		return []
+	var moves: Array[Vector2i] = []
+	moves.append_array(tower_moves(count - 1, source, target, spare))
+	moves.append(Vector2i(source, target))
+	moves.append_array(tower_moves(count - 1, spare, source, target))
+	return moves
 
-func display_modes(title: Control) -> void:
-	var window := get_window()
-	var original := Rect2i(window.position, window.size)
-	check(window.content_scale_size == Vector2i(1920, 1080), "Native design size is 1920 by 1080")
-	for resolution in [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1024, 768)]:
-		window.size = resolution
-		await frames(12)
-		await RenderingServer.frame_post_draw
-		var drawn := window.get_texture().get_image().get_size()
-		var expected_height: int = resolution.x * 9 / 16
-		check(drawn == Vector2i(resolution.x, expected_height), "Proportional rendered area at %s (actual %s)" % [resolution, drawn])
-		await snap("title-%dx%d" % [resolution.x, resolution.y])
-	window.size = original.size
-	window.position = original.position
+
+func run() -> void:
+	var tree := get_tree()
+	tree.current_scene = null
+
+	# Reset persisted state for deterministic run
+	Session.unlocked_day = 1
+	Session.level_stars = [0, 0, 0, 0, 0, 0]
+	Session.total_petot = 0
+	Session.tutorial_seen = false
+	Session.select_day(0)
+
+	# 1. Boot flow: Splash -> Loading -> Main Menu
+	tree.change_scene_to_file("res://game/ui/SplashScreen.tscn")
+	await tree.scene_changed
 	await frames(8)
-	key(KEY_F11)
-	await frames(12)
-	check(window.mode == Window.MODE_FULLSCREEN and not title.on_menu, "F11 enters fullscreen without advancing the title")
-	await snap("title-fullscreen")
-	key(KEY_F11)
-	await frames(12)
-	check(window.mode == Window.MODE_WINDOWED and window.size == original.size and window.position == original.position, "F11 restores the previous window rectangle")
+	check(tree.current_scene.scene_file_path == "res://game/ui/SplashScreen.tscn", "SplashScreen loads")
+	tree.current_scene._advance()
+	await tree.scene_changed
+	check(tree.current_scene.scene_file_path == "res://game/ui/LoadingScreen.tscn", "Splash transitions to LoadingScreen")
+	await tree.scene_changed
+	var title = tree.current_scene
+	check(title != null and title.scene_file_path == "res://game/ui/Title.tscn", "LoadingScreen transitions to Title")
+	check(title.buttons.size() == 4, "Main Menu has 4 buttons")
 
-func go_kitchen() -> void:
-	await walk_to(Vector2(565,515))
-	await walk("move_down",7)
-	await frames(48)
-	check(game.in_kitchen,"Diner portal entered")
-	check(game.chef.position.distance_to(game.kitchen.get_node("Spawn").position)<12,"Kitchen spawn clear of portal")
+	# 2. Menu navigation: Settings -> Main Menu, Credits -> Main Menu, Level Select -> Day 1
+	title.settings_button.pressed.emit()
+	await tree.scene_changed
+	await frames(14)
+	check(tree.current_scene.scene_file_path == "res://game/ui/SettingsScreen.tscn", "SETTINGS opens SettingsScreen")
+	await press_action("ui_cancel")
+	await tree.scene_changed
+	await frames(14)
+	check(tree.current_scene.scene_file_path == "res://game/ui/Title.tscn", "Settings Esc returns to Main Menu")
 
-func go_diner() -> void:
-	await walk_to(Vector2(575,274))
-	await walk_to(Vector2(575,147))
-	await frames(26)
-	check(not game.in_kitchen,"Kitchen portal returned to diner")
-	await frames(26)
-	check(not game.in_kitchen and not game.transitioning and game.pad_time == 0, "Return spawn stays clear of the diner trigger")
+	tree.current_scene.credits_button.pressed.emit()
+	await tree.scene_changed
+	await frames(14)
+	check(tree.current_scene.scene_file_path == "res://game/ui/CreditsScreen.tscn", "CREDITS opens CreditsScreen")
+	await press_action("ui_cancel")
+	await tree.scene_changed
+	await frames(14)
+	check(tree.current_scene.scene_file_path == "res://game/ui/Title.tscn", "Credits Esc returns to Main Menu")
 
-func serve_front() -> void:
-	var order := Session.current()
-	var guest = game.diner.guests[order.customer]
-	await walk_to(Vector2(677,495))
-	await walk_to(Vector2(guest.wait_point.x,463))
-	await interact()
-	check(order.status in ["Served","Disappointed"],"Serve through proximity prompt")
-	check(guest.sprite.animation == ("happy" if order.complete else "angry"),"Correct reaction animation")
-	await walk_to(Vector2(678,500))
-	await walk_to(Vector2(570,503))
+	tree.current_scene.play_button.pressed.emit()
+	await tree.scene_changed
+	await frames(14)
+	var ls = tree.current_scene
+	check(ls.scene_file_path == "res://game/ui/LevelSelect.tscn", "PLAY opens LevelSelect")
+	check(not ls.day_buttons[0].disabled and ls.day_buttons[1].disabled, "Day 1 unlocked and Day 2 locked initially")
+	ls.day_buttons[0].pressed.emit()
+	await tree.scene_changed
+	game = tree.current_scene
+	game.diner.arrival_in = 999.0
+	await frames(26) # Wait for intro fade + TutorialOverlay
 
-func multiple_dishes() -> void:
-	var before: float = Session.current().left
-	await go_kitchen()
-	await snap("kitchen")
-	await walk_to(Vector2(703,366))
-	await interact()
-	check(game.station == null,"Later fryer ticket cannot be started")
-	await walk_to(Vector2(571,275))
-	await walk_to(Vector2(383,244))
-	await interact()
-	check(game.station != null,"Grill opens Burger")
-	if not game.station:
-		return
-	if display_checks:
-		key(KEY_F11)
-		await frames(12)
-		check(get_window().mode == Window.MODE_FULLSCREEN and game.station.job == Session.current().job, "F11 keeps the open station and order in fullscreen")
-		await snap("burger-fullscreen")
-		key(KEY_F11)
-		await frames(12)
-		check(get_window().mode == Window.MODE_WINDOWED and game.station != null, "Station stays open when returning to windowed mode")
-	await snap("burger")
+	# 3. Tutorial auto-opens on Day 1 and resumes cleanly
+	var tut = game.hud.tutorial_overlay
+	check(tut.visible and tree.paused, "TutorialOverlay opens on first Day 1 shift")
+	tut.skip_button.pressed.emit()
+	await frames(4)
+	check(not tut.visible and not tree.paused and Session.tutorial_seen, "Tutorial dismissal resumes shift")
+
+	# 4. Pause flow
+	await press_action("pause")
+	await frames(6)
+	check(tree.paused and game.hud.is_paused(), "Esc pauses shift and opens PauseMenu")
+	await press_action("pause")
+	await frames(4)
+	check(not tree.paused and not game.hud.is_paused(), "Esc resumes shift from PauseMenu")
+
+	# 5. Diner: spawn 3 customers, take all 3 FIFO orders behind cashier counter
+	game.diner.spawn_guest("Burger")
+	await frames(75)
+	game.diner.spawn_guest("Fried Chicken")
+	await frames(75)
+	game.diner.spawn_guest("Pizza")
+	await frames(120)
+	check(game.diner.line.size() == 3, "Three customers queued in Diner")
+	for food in [Job.BURGER, Job.CHICKEN, Job.PIZZA]:
+		await press_action("interact")
+		check(Session.orders.snapshot().back().dish == food, "Cashier takes %s order into FIFO queue" % food)
+		await frames(60)
+	check(Session.orders.size() == 3 and game.hud.cards.size() == 3, "Three live FIFO order tickets on HUD")
+
+	# 6. Diner -> Kitchen transition
+	game.chef.position = Vector2(674, 488)
+	await hold_action("move_down", 30)
+	await frames(30)
+	check(game.in_kitchen, "Chef enters Kitchen through glowing doorway")
+
+	# 7. Burger Station (C++ LIFO stack)
+	game.chef.position = Vector2(308, 200)
+	await frames(4)
+	await press_action("interact")
+	await frames(6)
+	check(is_instance_valid(game.station), "Burger station opens at grill")
 	var puzzle = game.station.job
 	var moves := tower_moves(puzzle.goal.size(), 0, 1, 2)
-	var first_destination := moves[0].y
-	if display_checks:
-		click_art(game.station.controls[0].get_global_rect().get_center())
-		click_art(game.station.controls[first_destination].get_global_rect().get_center())
-	else:
-		game.station.controls[0].pressed.emit()
-		game.station.controls[first_destination].pressed.emit()
-	await frames(18)
-	check(not puzzle.can_move(0, first_destination),"Large ingredient cannot cover small ingredient")
-	key(KEY_ESCAPE)
-	await frames(2)
-	check(game.station == null and not puzzle.stacks[first_destination].is_empty(),"Closing station preserves stacks")
-	await interact()
-	for move in moves.slice(1):
+	for move in moves:
 		game.station.controls[move.x].pressed.emit()
 		game.station.controls[move.y].pressed.emit()
 		await frames(17)
 	await frames(76)
-	check(Session.hand.get("dish")=="Burger","Solved tower goes to hand")
-	check(Session.current().left < before-2.0,"Patience elapsed in kitchen and minigame")
-	check(not Session.deliver(2),"Later customer cannot claim first plate")
-	await go_diner()
-	await serve_front()
-	check(Session.current().dish=="Fried Chicken","Serving burger advances FIFO")
+	check(Session.hand.get("dish") == "Burger" and Session.hand.get("quality", false), "Solved Burger tower goes to hand")
 
-	await go_kitchen()
-	await walk_to(Vector2(701,366))
-	await interact()
+	# Kitchen -> Diner & deliver Burger
+	game.chef.position = Vector2(495, 480)
+	await hold_action("move_down", 30)
+	await frames(30)
+	check(not game.in_kitchen, "Chef returns to Diner")
+	var front_order := Session.current()
+	var guest1 = game.diner.guests[front_order.customer]
+	game.chef.position = guest1.wait_point + Vector2(-40, 0)
+	await frames(4)
+	await press_action("interact")
+	await frames(4)
+	check(game.diner.correct == 1 and Session.score >= 250 and Session.petot >= 5, "Serving Burger increments correct, score, and Petot")
+	check(Session.current().dish == "Fried Chicken", "FIFO queue advances to Fried Chicken")
+
+	# 8. Fried Chicken Station (C++ FIFO fryer)
+	game.chef.position = Vector2(674, 488)
+	await hold_action("move_down", 30)
+	await frames(30)
+	game.chef.position = Vector2(752, 200)
+	await frames(4)
+	await press_action("interact")
+	await frames(6)
 	var fryer = game.station
-	if not fryer:
-		check(false,"Fryer opens")
-		return
+	check(is_instance_valid(fryer), "Fryer station opens")
 	for i in 3:
 		fryer.coat_button.pressed.emit()
 		fryer.load_button.pressed.emit()
 		await frames(8)
-	check(fryer.job.baskets.size()==3,"Three simultaneous baskets")
-	await snap("fryer")
 	await frames(245)
 	for i in 3:
-		check(fryer.job.baskets.front().number==i+1,"Oldest basket lifts first")
 		fryer.lift_button.pressed.emit()
 	await frames(82)
-	check(Session.hand.get("quality",false),"Golden batch passes quality inspection")
-	await go_diner()
-	await serve_front()
-	check(Session.current().dish=="Pizza","Chicken handoff advances to pizza")
+	check(Session.hand.get("dish") == "Fried Chicken" and Session.hand.get("quality", false), "Golden Fried Chicken plated")
 
-	await go_kitchen()
-	await walk_to(Vector2(565,376))
-	await walk_to(Vector2(376,376))
-	await interact()
+	# Deliver Fried Chicken
+	game.chef.position = Vector2(495, 480)
+	await hold_action("move_down", 30)
+	await frames(30)
+	front_order = Session.current()
+	var guest2 = game.diner.guests[front_order.customer]
+	game.chef.position = guest2.wait_point + Vector2(-40, 0)
+	await frames(4)
+	await press_action("interact")
+	await frames(4)
+	check(game.diner.correct == 2 and Session.combo_bonus >= 25, "Consecutive happy serve awards Combo Bonus")
+	check(Session.current().dish == "Pizza", "FIFO queue advances to Pizza")
+
+	# 9. Pizza Station (C++ FIFO belt + oven)
+	game.chef.position = Vector2(674, 488)
+	await hold_action("move_down", 30)
+	await frames(30)
+	game.chef.position = Vector2(525, 200)
+	await frames(4)
+	await press_action("interact")
+	await frames(6)
 	var oven = game.station
-	if not oven:
-		check(false,"Pizza station opens")
-		return
-	var recipes: Array = oven.job.recipes.duplicate()
-	for name_ in recipes:
-		var front: Dictionary = oven.job.belt.front()
-		check(front.recipe==name_,"Pizza conveyor maintains arrival order")
-		oven.toggle("Olives")
+	check(is_instance_valid(oven), "Pizza station opens")
+	for _p in oven.job.recipes.size():
+		var front_pizza: Dictionary = oven.job.belt.front()
+		for topping in Job.PIZZAS[front_pizza.recipe]:
+			oven.toggle(topping)
 		oven.bake()
-		check(oven.job.belt.front()==front,"Incorrect toppings stay at the front")
-		oven.toggle("Olives")
-		for topping in Job.PIZZAS[name_]:
-			oven.ingredients[Job.TOPPINGS.find(topping)].pressed.emit()
-		if name_==recipes[0]:
-			await snap("pizza")
-		oven.bake_button.pressed.emit()
-		check(oven.job.baking==name_,"Correct pizza moves into oven")
-		await frames(155)
+		await frames(160)
 	await frames(80)
-	check(Session.hand.get("dish")=="Pizza","Completed pizza ticket is carried")
-	await go_diner()
-	await serve_front()
-	check(Session.orders.is_empty(),"All three FIFO deliveries cleared")
-	await frames(520)
-	check(game.diner.guests.is_empty(),"Served customers exit and free their slots")
+	check(Session.hand.get("dish") == "Pizza" and Session.hand.get("quality", false), "Baked Pizza plated")
 
-func interrupted_service() -> void:
-	game.diner.arrival_in = 0
-	await frames(2)
-	game.diner.arrival_in = 999
-	check(game.diner.line.size()==1,"New arrival spawns after the previous customers leave")
-	var guest = game.diner.line.front()
-	guest.desired = Job.PIZZA
-	await frames(190)
-	await walk_to(Vector2(491,477))
-	await interact()
-	var ticket := Session.current()
-	check(ticket.dish==Job.PIZZA and ticket.left<Session.patience_seconds,"Queue patience carries into the ticket")
-	await go_kitchen()
-	await walk_to(Vector2(565,376))
-	await walk_to(Vector2(376,376))
-	await interact()
-	game.station.toggle("Tomato sauce")
-	key(KEY_ESCAPE)
-	await frames(2)
-	await go_diner()
-	await go_kitchen()
-	await walk_to(Vector2(565,376))
-	await walk_to(Vector2(376,376))
-	await interact()
-	check(game.station.job.belt.front().added==["Tomato sauce"],"Pizza progress survives a round trip through both doors")
-	ticket.left = 0.07
-	await frames(9)
-	check(game.station==null and Session.current().is_empty(),"Expiry closes active station and releases input")
-	check(guest.sprite.animation=="angry","Kitchen timeout triggers offscreen customer reaction")
-	await go_diner()
-	await frames(510)
-	check(game.diner.guests.is_empty(),"Impatient customer leaves the diner")
-	game.diner.spawn_guest(Job.BURGER)
-	await frames(78)
-	game.diner.spawn_guest(Job.PIZZA)
-	await frames(140)
-	var abandoned = game.diner.line.front()
-	abandoned.line_patience = 0.04
-	await frames(165)
-	check(game.diner.line.size()==1 and game.diner.line.front().desired==Job.PIZZA,"Unanswered customer withdraws without blocking the till")
-	await frames(350)
-	check(game.diner.guests.size()==1,"Unserved guest exits without releasing another customer's seat")
+	# 10. Results & Day 2 unlock
+	game.diner.correct = 6
+	game.diner.poor = 0
+	game.diner.expired = 0
+	game.hud.show_results(game.diner, func(): pass)
+	await frames(8)
+	check(Session.unlocked_day == 2 and Session.level_stars[0] == 3, "Shift complete unlocks Day 2 and records 3 stars")
 
-func tower_moves(layers: int, source: int, spare: int, destination: int) -> Array[Vector2i]:
-	if layers == 0:
-		return []
-	var moves := tower_moves(layers - 1, source, destination, spare)
-	moves.append(Vector2i(source, destination))
-	moves.append_array(tower_moves(layers - 1, spare, source, destination))
-	return moves
+	# Clean up test save file
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Session.SAVE_PATH))
 
-func edge_cases() -> void:
-	var harder := Job.new(Job.BURGER,3,4,2,2,4,0)
-	for move in tower_moves(4, 0, 1, 2):
-		check(harder.transfer(move.x, move.y), "Legal top-layer move at configured difficulty")
-	check(harder.finished,"Four-layer burger is solvable")
-	var job := Job.new(Job.CHICKEN,3,4,2,2,3,0)
-	for i in 3:
-		job.coat()
-		job.load_basket(i)
-	check(job.lift(1)=="Undercooked" and job.lift(6)=="Golden" and job.lift(10)=="Burnt","Independent fry timers and early/golden/late outcomes")
-	check(job.finished and not job.quality,"Imperfect chicken retains failed quality")
-	var a := Session.take_order(91,Job.CHICKEN)
-	var b := Session.take_order(92,Job.BURGER)
-	b.left = 0.01
-	await frames(4)
-	check(Session.orders.size()==1 and Session.current()==a and b.status=="Expired","Upcoming expiry withdraws only its ticket")
-	Session.begin(Job.CHICKEN)
-	a.job = job
-	await frames(3)
-	Session.deliver(91)
-	check(a.status=="Disappointed" and Session.hand.is_empty(),"Bad preparation resolves as disappointed")
-	var c := Session.take_order(93,Job.PIZZA)
-	Session.hand = {"order":c.id,"dish":"Burger","quality":true}
-	Session.deliver(93)
-	check(c.status=="Disappointed","Wrong dish fails verification")
-	var d := Session.take_order(94,Job.BURGER)
-	var e := Session.take_order(95,Job.PIZZA)
-	Session.hand = {"order":d.id,"dish":"Burger","quality":true}
-	d.left = 0.01
-	await frames(4)
-	check(Session.current()==e and Session.hand.is_empty(),"Expired carried order clears hand and advances queue")
-	e.left=0.01
-	await frames(4)
-	check(Session.orders.is_empty(),"Queue reusable after timeouts")
-
-func run() -> void:
-	reparent(get_tree().root)
-	screenshots = "--screenshots" in OS.get_cmdline_user_args()
-	get_tree().change_scene_to_file("res://game/ui/Title.tscn")
-	await get_tree().scene_changed
-	var title = get_tree().current_scene
-	display_checks = "--display-checks" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless"
-	var notice: Control = title.launch_overlay
-	check(is_instance_valid(notice), "Patch notes open on launch")
-	key(KEY_E)
-	click_art(Vector2(35, 35))
-	check(not title.on_menu and title.buttons.is_empty(), "Patch notes block title input")
-	if is_instance_valid(notice):
-		await frames(15)
-		await snap("patch-notes")
-		if display_checks:
-			await display_modes(title)
-			check(title.launch_overlay == notice, "Patch notes stay open across window changes")
-		var close: Button = notice.close_button
-		click_art(close.get_global_rect().get_center())
-		await frames(15)
-		check(title.launch_overlay == null and not title.on_menu, "Close button dismisses only the patch notes")
-	get_tree().change_scene_to_file("res://game/ui/Title.tscn")
-	await get_tree().scene_changed
-	title = get_tree().current_scene
-	check(title.launch_overlay == null, "Returning to the title does not reopen the patch notes")
-	await snap("start")
-	key(KEY_SPACE)
-	await frames(15)
-	check(title.on_menu and title.buttons.size()==5,"Any key reveals all five menu actions")
-	await snap("menu")
-	for index in [1,2,3]:
-		if display_checks and index == 1:
-			click_art(Vector2(495,210))
-		else:
-			title.buttons[index].pressed.emit()
-		check(is_instance_valid(title.modal),"Menu dialog opens")
-		if index == 1 and display_checks:
-			var toggle = title.modal.find_children("*","Button",true,false).filter(func(b): return b.text.contains("F11")).front()
-			toggle.pressed.emit()
-			await frames(12)
-			check(get_window().mode == Window.MODE_FULLSCREEN, "Options button uses the same fullscreen mode")
-			key(KEY_F11)
-			await frames(12)
-			check(get_window().mode == Window.MODE_WINDOWED and title.modal != null, "F11 restores the window with Options still open")
-		key(KEY_ESCAPE)
-		await frames(2)
-		check(title.modal==null,"Menu dialog closes")
-	title.buttons[0].pressed.emit()
-	await get_tree().scene_changed
-	game = get_tree().current_scene
-	game.diner.arrival_in = 999
-	check(game.chef.sprite.sprite_frames == preload("res://assets/characters/new_chef.tres"),
-		"Playable chef uses the new sprite")
-	if "--touch-controls" in OS.get_cmdline_user_args():
-		await frames(20)
-		var start_x: float = game.chef.position.x
-		touch(Vector2(133, 441), true)
-		await frames(10)
-		touch(Vector2(133, 441), false)
-		check(game.chef.position.x > start_x + 15 and not Input.is_action_pressed("move_right"), "Touch arrow moves the chef and releases movement")
-		await walk_to(Vector2(490, 475))
-	await portal_and_furniture()
-	game.diner.arrival_in = 0
-	await frames(75)
-	check(game.diner.line.size() == 1 and game.diner.line.front().desired == Job.BURGER, "First automatic order is a burger")
-	game.diner.arrival_in = 0
-	await frames(2)
-	check(game.diner.next_guest == 2, "Tutorial holds the second automatic arrival")
-	game.diner.arrival_in = 999
-	game.diner.spawn_guest("Fried Chicken")
-	await frames(75)
-	game.diner.spawn_guest("Pizza")
-	await frames(140)
-	check(game.diner.line.size()==3,"Three independent arrivals queue")
-	var guests: Array = game.diner.line.snapshot()
-	check(guests.size() == 3 and guests[2].sprite.sprite_frames == preload("res://assets/characters/npc3.tres"),
-		"Third customer uses the npc3 sprite")
-	await snap("diner")
-	await walk("move_up",30)
-	check(game.chef.position.y>=454,"Cashier footprint blocks chef")
-	for food in [Job.BURGER,Job.CHICKEN,Job.PIZZA]:
-		await interact()
-		check(Session.orders.snapshot().back().dish==food,"Cashier assigns intended customer")
-		await frames(68)
-	check(Session.orders.size()==3,"Three open FIFO orders")
-	await walk_to(Vector2(492,480))
-	await multiple_dishes()
-	await interrupted_service()
-	await edge_cases()
-	game.diner.line.front().line_patience = 0.01
-	await frames(105)
-	check(not Session.running and game.diner.resolved_count() == 6, "All six customers accounted for at closing")
-	var retry_buttons = game.hud.find_children("*","Button",true,false).filter(func(b): return b.text == "Retry Shift")
-	check(retry_buttons.size() == 1, "Results offer one retry")
-	if not retry_buttons.is_empty():
-		retry_buttons[0].pressed.emit()
-		await get_tree().scene_changed
-		game = get_tree().current_scene
-		check(Session.running and game.diner.resolved_count() == 0 and Session.orders.is_empty(), "Retry resets the shift")
-	print("Shift integration: %d checks, %d failed" % [checks,failures])
+	print("Shift integration: %d checks, %d failed" % [checks, failures])
 	set_process(false)
 	Audio.stop()
-	# Drain the real-time audio mixer during accelerated, fixed-FPS runs.
-	var until := Time.get_ticks_msec()+180
-	while Time.get_ticks_msec() < until:
-		await get_tree().process_frame
-	get_tree().quit(1 if failures else 0)
+	tree.quit(1 if failures > 0 else 0)

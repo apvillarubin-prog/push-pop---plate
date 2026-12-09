@@ -5,7 +5,7 @@ const CHICKEN = preload("res://game/stations/Chicken.tscn")
 const PIZZA = preload("res://game/stations/Pizza.tscn")
 const STATIONS := {"Burger": ["Burger",BURGER], "Fried Chicken": ["FriedChicken",CHICKEN], "Pizza": ["Pizza",PIZZA]}
 
-@export_range(0.1, 1.0, 0.05) var kitchen_entry_delay := 0.3
+@export_range(0.05, 1.0, 0.05) var kitchen_entry_delay := 0.12
 @onready var diner_pad: CollisionShape2D = $Diner/Passage/Shape
 @onready var diner := $Diner
 @onready var kitchen := $Kitchen
@@ -55,7 +55,7 @@ func _physics_process(delta: float) -> void:
 	if not Session.running or in_kitchen or transitioning or station:
 		return
 	var feet_center := diner_pad.to_local(chef.global_position)
-	if not diner_pad.shape.get_rect().has_point(feet_center):
+	if not diner_pad.shape.get_rect().grow(8.0).has_point(feet_center):
 		pad_time = 0.0
 		pad_armed = true
 	elif pad_armed:

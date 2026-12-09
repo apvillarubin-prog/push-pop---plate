@@ -1,7 +1,8 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://game/world/diner.gd" id="logic"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/main_menu_diner_bg.png" id="bg"]
+[ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Bold.ttf" id="font_bold"]
 
 [sub_resource type="RectangleShape2D" id="North"]
 size = Vector2(990, 152)
@@ -13,31 +14,40 @@ size = Vector2(16, 560)
 size = Vector2(16, 560)
 
 [sub_resource type="RectangleShape2D" id="SouthLeft"]
-size = Vector2(430, 16)
+size = Vector2(584, 16)
 
 [sub_resource type="RectangleShape2D" id="SouthRight"]
-size = Vector2(430, 16)
+size = Vector2(226, 16)
 
 [sub_resource type="RectangleShape2D" id="DoorSill"]
-size = Vector2(130, 16)
+size = Vector2(190, 12)
 
 [sub_resource type="RectangleShape2D" id="BoothLeft"]
-size = Vector2(170, 82)
+size = Vector2(154, 82)
+
+[sub_resource type="RectangleShape2D" id="BoothSWShape"]
+size = Vector2(154, 76)
+
+[sub_resource type="RectangleShape2D" id="BoothNE1Shape"]
+size = Vector2(147, 80)
 
 [sub_resource type="RectangleShape2D" id="BoothRight"]
-size = Vector2(160, 82)
+size = Vector2(162, 82)
 
 [sub_resource type="RectangleShape2D" id="CounterTop"]
-size = Vector2(356, 76)
+size = Vector2(362, 90)
+
+[sub_resource type="RectangleShape2D" id="RegisterBody"]
+size = Vector2(54, 38)
 
 [sub_resource type="RectangleShape2D" id="CounterLeg"]
-size = Vector2(54, 150)
+size = Vector2(60, 90)
 
 [sub_resource type="RectangleShape2D" id="Alcove"]
-size = Vector2(190, 146)
+size = Vector2(202, 170)
 
 [sub_resource type="RectangleShape2D" id="Gate"]
-size = Vector2(110, 16)
+size = Vector2(180, 28)
 
 [node name="Diner" type="Node2D"]
 y_sort_enabled = true
@@ -56,12 +66,26 @@ stretch_mode = 6
 
 [node name="PortalGlow" type="ColorRect" parent="."]
 z_index = -4
-offset_left = 440.0
-offset_top = 516.0
-offset_right = 550.0
+offset_left = 584.0
+offset_top = 510.0
+offset_right = 764.0
 offset_bottom = 538.0
 mouse_filter = 2
-color = Color(1, 0.784314, 0.341176, 0.45)
+color = Color(1, 0.784314, 0.341176, 0.55)
+
+[node name="PortalLabel" type="Label" parent="PortalGlow"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 11
+text = "KITCHEN ▼"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="OpenDoor" type="Node2D" parent="."]
 visible = false
@@ -81,61 +105,65 @@ position = Vector2(982.0, 270.0)
 shape = SubResource("East")
 
 [node name="SouthLeft" type="CollisionShape2D" parent="Solids"]
-position = Vector2(215.0, 544.0)
+position = Vector2(292.0, 544.0)
 shape = SubResource("SouthLeft")
 
 [node name="SouthRight" type="CollisionShape2D" parent="Solids"]
-position = Vector2(775.0, 544.0)
+position = Vector2(877.0, 544.0)
 shape = SubResource("SouthRight")
 
 [node name="DoorSill" type="CollisionShape2D" parent="Solids"]
-position = Vector2(495.0, 552.0)
+position = Vector2(674.0, 544.0)
 shape = SubResource("DoorSill")
 
 [node name="BoothNW" type="CollisionShape2D" parent="Solids"]
-position = Vector2(96.0, 186.0)
+position = Vector2(99.0, 188.0)
 shape = SubResource("BoothLeft")
 
 [node name="BoothMW" type="CollisionShape2D" parent="Solids"]
-position = Vector2(96.0, 326.0)
+position = Vector2(99.0, 331.0)
 shape = SubResource("BoothLeft")
 
 [node name="BoothSW" type="CollisionShape2D" parent="Solids"]
-position = Vector2(96.0, 466.0)
-shape = SubResource("BoothLeft")
+position = Vector2(99.0, 486.0)
+shape = SubResource("BoothSWShape")
 
 [node name="BoothNE1" type="CollisionShape2D" parent="Solids"]
-position = Vector2(692.0, 186.0)
-shape = SubResource("BoothRight")
+position = Vector2(688.5, 188.0)
+shape = SubResource("BoothNE1Shape")
 
 [node name="BoothNE2" type="CollisionShape2D" parent="Solids"]
-position = Vector2(896.0, 186.0)
+position = Vector2(890.0, 188.0)
 shape = SubResource("BoothRight")
 
 [node name="BoothME" type="CollisionShape2D" parent="Solids"]
-position = Vector2(896.0, 326.0)
+position = Vector2(889.0, 331.0)
 shape = SubResource("BoothRight")
 
 [node name="CounterTop" type="CollisionShape2D" parent="Solids"]
-position = Vector2(494.0, 424.0)
+position = Vector2(495.0, 429.0)
 shape = SubResource("CounterTop")
 
+[node name="RegisterBody" type="CollisionShape2D" parent="Solids"]
+position = Vector2(587.0, 374.0)
+shape = SubResource("RegisterBody")
+
 [node name="CounterLeg" type="CollisionShape2D" parent="Solids"]
-position = Vector2(342.0, 470.0)
+position = Vector2(344.0, 495.0)
 shape = SubResource("CounterLeg")
 
 [node name="Alcove" type="CollisionShape2D" parent="Solids"]
-position = Vector2(895.0, 468.0)
+position = Vector2(889.0, 455.0)
 shape = SubResource("Alcove")
 
 [node name="Spawn" type="Marker2D" parent="."]
-position = Vector2(560, 355)
+position = Vector2(560, 492)
 
 [node name="ReturnSpawn" type="Marker2D" parent="."]
-position = Vector2(495, 490)
+position = Vector2(674, 486)
 
 [node name="Register" type="Marker2D" parent="."]
-position = Vector2(560, 355)
+position = Vector2(560, 492)
 
 [node name="Entrance" type="Marker2D" parent="."]
 position = Vector2(495, 165)
@@ -145,5 +173,5 @@ collision_layer = 0
 collision_mask = 2
 
 [node name="Shape" type="CollisionShape2D" parent="Passage"]
-position = Vector2(495, 528)
+position = Vector2(674, 524)
 shape = SubResource("Gate")
