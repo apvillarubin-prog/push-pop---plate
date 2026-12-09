@@ -1,0 +1,152 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Theme" path="res://game/ui/diner_hud_theme.tres" id="theme_hud"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_customer.svg" id="icon_customer"]
+
+[sub_resource type="StyleBoxFlat" id="sb_bar_top"]
+bg_color = Color(1, 0.784314, 0.341176, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="sb_bar_mid"]
+bg_color = Color(0.298039, 0.647059, 0.545098, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="sb_bar_bot"]
+bg_color = Color(0.913725, 0.294118, 0.207843, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+anti_aliasing = false
+
+[node name="OrderTicket" type="PanelContainer"]
+custom_minimum_size = Vector2(328, 136)
+mouse_filter = 2
+theme = ExtResource("theme_hud")
+theme_type_variation = &"TicketCard"
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="SummaryRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PortraitSlot" type="Panel" parent="VBox/SummaryRow"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+mouse_filter = 2
+theme_type_variation = &"PortraitSlot"
+
+[node name="CustomerIcon" type="TextureRect" parent="VBox/SummaryRow/PortraitSlot"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("icon_customer")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DishBox" type="VBoxContainer" parent="VBox/SummaryRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="TicketMeta" type="Label" parent="VBox/SummaryRow/DishBox"]
+layout_mode = 2
+theme_type_variation = &"MutedPromptLabel"
+text = "#01  •  NEXT"
+
+[node name="DishLabel" type="Label" parent="VBox/SummaryRow/DishBox"]
+layout_mode = 2
+theme_type_variation = &"BodyLabel"
+text = "Burger"
+text_overrun_behavior = 3
+
+[node name="MiniStack" type="VBoxContainer" parent="VBox/SummaryRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="TopBar" type="Panel" parent="VBox/SummaryRow/MiniStack"]
+custom_minimum_size = Vector2(32, 8)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_bar_top")
+
+[node name="MidBar" type="Panel" parent="VBox/SummaryRow/MiniStack"]
+custom_minimum_size = Vector2(40, 8)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_bar_mid")
+
+[node name="BotBar" type="Panel" parent="VBox/SummaryRow/MiniStack"]
+custom_minimum_size = Vector2(48, 8)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_bar_bot")
+
+[node name="PatienceRow" type="HBoxContainer" parent="VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PatienceTrack" type="Panel" parent="VBox/PatienceRow"]
+custom_minimum_size = Vector2(188, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"PatienceTrack"
+
+[node name="PatienceFill" type="ColorRect" parent="VBox/PatienceRow/PatienceTrack"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 180.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0.298039, 0.686275, 0.313726, 1)
+
+[node name="UrgencyBadge" type="PanelContainer" parent="VBox/PatienceRow"]
+custom_minimum_size = Vector2(104, 28)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"UrgencyBadge"
+
+[node name="UrgencyLabel" type="Label" parent="VBox/PatienceRow/UrgencyBadge"]
+layout_mode = 2
+theme_type_variation = &"PromptLabel"
+text = "NORMAL"
+horizontal_alignment = 1
+vertical_alignment = 1

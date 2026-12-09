@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="35" height="35" viewBox="0 0 35 35" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Stepped gold rim">
+<path id="Coin outline" d="M12.5 0H22.5V2.5H27.5V5H30V7.5H32.5V12.5H35V22.5H32.5V27.5H30V30H27.5V32.5H22.5V35H12.5V32.5H7.5V30H5V27.5H2.5V22.5H0V12.5H2.5V7.5H5V5H7.5V2.5H12.5V0Z" fill="#2A1F1D"/>
+<path id="Gold rim" d="M12.5 2.5H22.5V5H27.5V7.5H30V12.5H32.5V22.5H30V27.5H27.5V30H22.5V32.5H12.5V30H7.5V27.5H5V22.5H2.5V12.5H5V7.5H7.5V5H12.5V2.5Z" fill="#FFC857"/>
+<path id="Gold face" d="M12.5 5H22.5V7.5H27.5V12.5H30V22.5H27.5V27.5H22.5V30H12.5V27.5H7.5V22.5H5V12.5H7.5V7.5H12.5V5Z" fill="#EBAA31"/>
+</g>
+</svg>

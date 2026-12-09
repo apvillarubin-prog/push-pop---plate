@@ -1,0 +1,355 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://game/ui/hud.gd" id="script_hud"]
+[ext_resource type="Theme" path="res://game/ui/diner_hud_theme.tres" id="theme_hud"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_petot_rim.svg" id="icon_petot_rim"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_petot_stamp.svg" id="icon_petot_stamp"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_clock.svg" id="icon_clock"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_pause.svg" id="icon_pause"]
+
+[node name="HUD" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("script_hud")
+
+[node name="HudRoot" type="Control" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+theme = ExtResource("theme_hud")
+
+[node name="OrderQueueArea" type="Control" parent="HudRoot"]
+layout_mode = 0
+offset_left = 56.0
+offset_top = 48.0
+offset_right = 1088.0
+offset_bottom = 260.0
+mouse_filter = 2
+
+[node name="QueueBadge" type="PanelContainer" parent="HudRoot/OrderQueueArea"]
+custom_minimum_size = Vector2(176, 40)
+layout_mode = 0
+offset_right = 176.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_type_variation = &"QueueBadge"
+
+[node name="QueueLabel" type="Label" parent="HudRoot/OrderQueueArea/QueueBadge"]
+layout_mode = 2
+theme_type_variation = &"PromptLabel"
+text = "ORDER QUEUE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EmptyQueueCard" type="PanelContainer" parent="HudRoot/OrderQueueArea"]
+custom_minimum_size = Vector2(264, 56)
+layout_mode = 0
+offset_top = 59.0
+offset_right = 264.0
+offset_bottom = 115.0
+mouse_filter = 2
+theme_type_variation = &"TicketCard"
+
+[node name="EmptyLabel" type="Label" parent="HudRoot/OrderQueueArea/EmptyQueueCard"]
+layout_mode = 2
+theme_type_variation = &"MutedPromptLabel"
+text = "NO ACTIVE ORDERS"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TicketsRow" type="HBoxContainer" parent="HudRoot/OrderQueueArea"]
+layout_mode = 0
+offset_top = 59.0
+offset_right = 1032.0
+offset_bottom = 195.0
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="StatsHUD" type="HBoxContainer" parent="HudRoot"]
+layout_mode = 0
+offset_left = 1120.0
+offset_top = 48.0
+offset_right = 1864.0
+offset_bottom = 112.0
+mouse_filter = 2
+theme_override_constants/separation = 16
+alignment = 2
+
+[node name="ScorePill" type="PanelContainer" parent="HudRoot/StatsHUD"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Pending: score system not implemented yet"
+mouse_filter = 0
+theme_type_variation = &"StatPill"
+
+[node name="HBox" type="HBoxContainer" parent="HudRoot/StatsHUD/ScorePill"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="Label" type="Label" parent="HudRoot/StatsHUD/ScorePill/HBox"]
+layout_mode = 2
+theme_type_variation = &"PromptLabel"
+text = "SCORE"
+vertical_alignment = 1
+
+[node name="Value" type="Label" parent="HudRoot/StatsHUD/ScorePill/HBox"]
+layout_mode = 2
+theme_type_variation = &"HudNumberLabel"
+text = "--"
+vertical_alignment = 1
+
+[node name="PetotCounter" type="PanelContainer" parent="HudRoot/StatsHUD"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Pending: Petot currency not implemented yet"
+mouse_filter = 0
+theme_type_variation = &"PetotPill"
+
+[node name="HBox" type="HBoxContainer" parent="HudRoot/StatsHUD/PetotCounter"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="PetotIcon" type="Control" parent="HudRoot/StatsHUD/PetotCounter/HBox"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="Rim" type="TextureRect" parent="HudRoot/StatsHUD/PetotCounter/HBox/PetotIcon"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = -2.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("icon_petot_rim")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Stamp" type="TextureRect" parent="HudRoot/StatsHUD/PetotCounter/HBox/PetotIcon"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 10.0
+offset_right = -12.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("icon_petot_stamp")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="HudRoot/StatsHUD/PetotCounter/HBox"]
+layout_mode = 2
+theme_type_variation = &"PromptLabel"
+text = "PETOT"
+vertical_alignment = 1
+
+[node name="Value" type="Label" parent="HudRoot/StatsHUD/PetotCounter/HBox"]
+layout_mode = 2
+theme_type_variation = &"HudNumberLabel"
+text = "--"
+vertical_alignment = 1
+
+[node name="LevelTimer" type="PanelContainer" parent="HudRoot/StatsHUD"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Elapsed shift time (Session.clock)"
+mouse_filter = 0
+theme_type_variation = &"StatPill"
+
+[node name="HBox" type="HBoxContainer" parent="HudRoot/StatsHUD/LevelTimer"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ClockIcon" type="TextureRect" parent="HudRoot/StatsHUD/LevelTimer/HBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("icon_clock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="HudRoot/StatsHUD/LevelTimer/HBox"]
+layout_mode = 2
+theme_type_variation = &"PromptLabel"
+text = "TIME"
+vertical_alignment = 1
+
+[node name="Value" type="Label" parent="HudRoot/StatsHUD/LevelTimer/HBox"]
+layout_mode = 2
+theme_type_variation = &"HudNumberLabel"
+text = "00:00"
+vertical_alignment = 1
+
+[node name="PauseButton" type="Button" parent="HudRoot/StatsHUD"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_vertical = 4
+tooltip_text = "Pause (pending)"
+mouse_default_cursor_shape = 2
+theme_type_variation = &"IconButton"
+
+[node name="PauseIcon" type="TextureRect" parent="HudRoot/StatsHUD/PauseButton"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -18.0
+offset_top = -18.0
+offset_right = 18.0
+offset_bottom = 18.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("icon_pause")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HeldPlateHUD" type="Panel" parent="HudRoot"]
+layout_mode = 0
+offset_left = 836.0
+offset_top = 876.0
+offset_right = 1084.0
+offset_bottom = 1020.0
+mouse_filter = 2
+theme_type_variation = &"HeldPlatePanel"
+
+[node name="HeldPlateLabel" type="Label" parent="HudRoot/HeldPlateHUD"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 44.0
+offset_right = 132.0
+offset_bottom = 68.0
+theme_type_variation = &"PromptLabel"
+text = "HELD PLATE"
+vertical_alignment = 1
+
+[node name="HeldPlateStatus" type="Label" parent="HudRoot/HeldPlateHUD"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 72.0
+offset_right = 132.0
+offset_bottom = 96.0
+theme_type_variation = &"MutedPromptLabel"
+text = "EMPTY"
+vertical_alignment = 1
+
+[node name="PlateSlot" type="Panel" parent="HudRoot/HeldPlateHUD"]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 32.0
+offset_right = 220.0
+offset_bottom = 112.0
+mouse_filter = 2
+theme_type_variation = &"PlateSlot"
+
+[node name="PlateIcon" type="TextureRect" parent="HudRoot/HeldPlateHUD/PlateSlot"]
+visible = false
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -24.0
+offset_top = -24.0
+offset_right = 24.0
+offset_bottom = 24.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EmptyLabel" type="Label" parent="HudRoot/HeldPlateHUD/PlateSlot"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"MutedPromptLabel"
+text = "--"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PromptKeycap" type="PanelContainer" parent="HudRoot"]
+visible = false
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 0
+offset_left = 1156.0
+offset_top = 656.0
+offset_right = 1320.0
+offset_bottom = 720.0
+mouse_filter = 2
+theme_type_variation = &"PromptOuter"
+
+[node name="HBox" type="HBoxContainer" parent="HudRoot/PromptKeycap"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="KeycapBox" type="PanelContainer" parent="HudRoot/PromptKeycap/HBox"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"KeycapPanel"
+
+[node name="KeyLabel" type="Label" parent="HudRoot/PromptKeycap/HBox/KeycapBox"]
+layout_mode = 2
+theme_type_variation = &"PromptLabel"
+text = "[E]"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ActionLabel" type="Label" parent="HudRoot/PromptKeycap/HBox"]
+layout_mode = 2
+theme_type_variation = &"BodyLabel"
+text = "Serve"
+vertical_alignment = 1
+
+[node name="NoticeBanner" type="PanelContainer" parent="HudRoot"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 0
+offset_left = 1320.0
+offset_top = 128.0
+offset_right = 1864.0
+offset_bottom = 176.0
+mouse_filter = 2
+theme_type_variation = &"NoticeBanner"
+
+[node name="NoticeLabel" type="Label" parent="HudRoot/NoticeBanner"]
+layout_mode = 2
+theme_type_variation = &"NoticeLabel"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
