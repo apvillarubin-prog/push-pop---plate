@@ -8,21 +8,19 @@
 
 Each dish has its own minigame. Build a burger by moving layers between stacks, fry chicken by timing baskets in loading order, and bake pizzas by matching the recipes on a conveyor belt. The game uses Godot for controls, scenes, and animation, with the queue, stack, and cooking rules implemented in C++.
 
-The current UI and visual identity are an initial playable prototype. **Figma** will be the primary tool for designing and prototyping the next version of the game's interface, with Godot used to implement the designs.
+The current build includes six timed shifts, a first-shift tutorial, and a redesigned diner and kitchen. The 1920 × 1080 interface includes a new main menu, level select, settings, live order tickets, a pause menu, updated cooking stations, and shift results.
 
 ## Figma Design
 
 [![Push, Pop & Plate project cover from Figma](docs/images/figma-preview.png)](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
 
-Explore the work-in-progress UI/UX redesign for **Push, Pop & Plate**. Start with the project overview and browse the design system, reusable UI components, wireframes, screen and environment designs, prototype flows, and pixel-art asset catalog.
+**Figma** is the project's design and prototyping workspace. Start with the project overview and browse the design system, reusable UI components, wireframes, screen and environment designs, prototype flows, and pixel-art asset catalog. The current Godot build implements the redesigned menus, diner and kitchen layouts, shift HUD, station panels, and results screen.
 
 [Open the Figma design](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
 
 ## How to Play the Game
 
-Each shift has six customers, two per dish. Serve at least five correctly to meet the goal. Follow the first burger ticket from the register to delivery, then watch the ticket cards for the next order. The results screen counts correct orders, poor-quality orders, and expired orders (including customers who left the line). Choose **Retry Shift** to play again.
-
-Open [`project.godot`](project.godot) in Godot 4.7.2 and press **F5**. Close the prototype notice with **X**, press any key or click at the title screen, then choose **Start**. The project includes the Windows x86-64 native libraries needed to run it in the editor.
+Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project includes the Windows x86-64 native libraries needed to run it in the editor. After the splash and loading screens, choose **Play** → **Day 1 · Cozy Diner**. The tutorial opens on your first Day 1 shift. On desktop, use **F11** or the fullscreen control in **Settings** to switch display modes.
 
 | Action | Desktop | Android |
 | --- | --- | --- |
@@ -30,18 +28,32 @@ Open [`project.godot`](project.godot) in Godot 4.7.2 and press **F5**. Close the
 | Take an order, open a station, or serve | **E** | Tap **USE** |
 | Use station controls | Click, or select with **Tab** and activate with **Enter** | Tap the controls |
 | Close a station | **Esc** or the close button | Tap the close button |
+| Pause or resume during a shift | **Esc** outside a station, or use the HUD pause button | Tap the HUD pause button |
 | Toggle fullscreen | **F11** | — |
 
 1. **Take an order.** Interact at the register when the first customer reaches the till. Up to three customers can wait for their orders at once.
-2. **Enter the kitchen.** Stand in the glowing strip at the bottom of the diner for about 0.3 seconds. Check the oldest ticket and interact with the station for that dish.
-3. **Cook the dish.** Follow the station rules below. A finished plate goes straight into the chef's hands. Closing a station keeps your progress, and customer patience, frying, and baking continue as you move between rooms.
-4. **Deliver the plate.** Leave through the glowing doorway in the kitchen's north wall. Go around the right side of the register and interact with the customer whose ticket number matches the plate.
+2. **Enter the kitchen.** Walk into the glowing doorway along the bottom edge of the diner. The HUD marks the oldest ticket **NEXT**. Use the station for that dish.
+3. **Cook the dish.** A finished plate goes straight into the chef's hands. Closing a station keeps your progress while the shift clock, customer patience, and active cooking timers keep running.
+4. **Deliver the plate.** Return through the kitchen's glowing south doorway. Approach the waiting customer whose ticket number matches the plate and interact to serve it. Watch the ticket timers and the shift countdown as you work.
 
 | Dish | Station | Minigame |
 | --- | --- | --- |
-| **Burger** | Upper-left grill | Select a source platform and a destination. Move one top layer at a time onto an empty platform or a larger layer. Rebuild the burger on **Plate C**. |
-| **Fried Chicken** | Right-hand fryer | **Coat** and **Load** each basket, then use **Lift front** to remove the oldest one. With the default settings, lift each basket 4 to 8.5 seconds after loading it. One undercooked or burnt basket lowers the quality of the whole plate. |
-| **Pizza** | Lower-left brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Finish all three pizzas in belt order. You can top the next dough while the current one bakes. |
+| **Burger** | Left grill | Select a source platform and a destination. Move one top layer at a time onto an empty platform or a larger layer. Rebuild the burger on **Plate C**. |
+| **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket** for each batch, then **Lift Front** to remove the oldest basket. With the default settings, lift each basket 4 to 8.5 seconds after loading it. One undercooked or burnt basket lowers the quality of the whole plate. |
+| **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Finish all three pizzas in belt order. You can top the next dough while the current one bakes. |
+
+### Shift Progression
+
+| Day | Shift | Correct orders needed | Time limit |
+| --- | --- | --- | --- |
+| 1 | Cozy Diner | 5 of 6 | 3:00 |
+| 2 | Pizza Bistro | 5 of 6 | 2:55 |
+| 3 | Chicken Rush | 5 of 7 | 3:05 |
+| 4 | Fryer Frenzy | 6 of 7 | 3:00 |
+| 5 | Dinner Crowd | 6 of 8 | 3:15 |
+| 6 | Final Shift | 7 of 8 | 3:10 |
+
+Finish the shift before time runs out to earn **silver (2 stars)** for meeting the target or **gold (3 stars)** for serving every order correctly. A passing result unlocks the next day. Fast deliveries earn speed tips, and consecutive correct orders earn combo bonuses. The HUD tracks your score and **Petot** as you play. Unlocked days, best star ratings, total Petot, and audio and screen shake settings are saved locally.
 
 ## Data Structure Implementation
 
@@ -58,21 +70,16 @@ The game exposes its C++ data structures to GDScript through [Godot GDExtension]
 - **Queue (first in, first out).** `KitchenQueue` uses `std::deque<Variant>`. `enqueue()` adds an item to the back, `front()` reads the oldest item, and `dequeue()` removes it. `withdraw()` lets a customer leave the line or an expired ticket leave the queue without changing the order of the remaining entries.
 - **Stack (last in, first out).** `IngredientStack` uses `std::vector<int64_t>`, with the last element as the top. `push()` adds a layer, `top()` reads it, and `pop()` removes it.
 
-## Development Roadmap
+## Platform Support
 
-A full UI/UX and visual identity redesign is planned for the title screen, menus, shift HUD, cooking stations, and results screen. The redesign will use Figma to:
-
-- **Wireframe and lay out screens.** Plan what players need to see and do on each screen before refining its layout and interface composition.
-- **Prototype user flows.** Connect screens and interactions to test the experience from starting a shift through taking, cooking, and serving orders.
-- **Build a design system.** Define color palettes, typography, and visual guidelines, then create reusable components such as buttons, ticket cards, and station panels.
-- **Prepare designs for implementation.** Create UI assets and document layouts, component states, and interaction details for use in Godot.
+The repository includes Windows x86-64 debug and release libraries. Android and Web have export presets and require native extension builds for their target platforms. See the build instructions below.
 
 ## Project Documentation
 
 | Read | What's inside |
 | --- | --- |
-| [Current status](docs/current_status.md) | Implemented systems, artwork sources, and platform verification. |
-| [Project plan](docs/plan.md) | Design goals, implementation approach, and demo checklist. |
+| [Prototype status notes](docs/current_status.md) | Earlier implementation and verification notes. |
+| [Project plan](docs/plan.md) | Original design goals, implementation approach, and demo checklist. |
 | [Character reference](assets/CHARACTERS.md) | Character IDs, roles, appearance details, sprite sheets, and Aseprite files. |
 | [Art export guide](tools/README.md) | How source artwork becomes Godot assets. |
 
@@ -94,14 +101,14 @@ Use `template_debug` for the editor and debug exports, and `template_release` fo
 
 ### Verification
 
-With Godot on PATH, run the following from the project root.
+With Godot on PATH, run the following from the project root. Use a separate test profile or back up your local save first. The integration test writes progression data and removes `user://save_data.cfg` at the end.
 
 ```powershell
 godot --headless --editor --import
 godot --headless --fixed-fps 60 res://tests/ShiftTest.tscn
 ```
 
-The integration scene exercises menu navigation, collisions, customer arrivals, station controls, all three physical deliveries, ordering constraints, quality failures, expiring tickets and customer departure. It also checks that partially topped pizza survives a round trip between rooms. To capture the rendered screens under `.godot/`, run the test without `--headless` and append `-- --screenshots --display-checks`. This also exercises F11 and the Options toggle, multiple window sizes, and pointer input after restoring the window.
+The integration scene checks startup and menu navigation, the Day 1 tutorial, pausing and resuming, FIFO order handling, room transitions, all three cooking stations, scoring, and the Day 2 unlock.
 
 </details>
 

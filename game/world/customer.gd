@@ -41,7 +41,7 @@ func wait_for_food(order: Dictionary, place: int, point: Vector2) -> void:
 	slot = place
 	wait_point = point
 	state = State.WAIT
-	route.assign([Vector2(652, 377), Vector2(680, 482), Vector2(point.x, 482), point])
+	route.assign([Vector2(point.x, position.y), point])
 
 func react(happy: bool) -> void:
 	state = State.REACT
@@ -54,8 +54,8 @@ func _physics_process(delta: float) -> void:
 		line_patience -= delta
 		if line_patience <= 0:
 			route.clear()
-			var aisle_y := maxf(165, position.y)
-			route.assign([Vector2(position.x, aisle_y), Vector2(309, aisle_y), Vector2(309, 160), Vector2(455, 147), Vector2(455, 115)])
+			var aisle_y := maxf(215, position.y)
+			route.assign([Vector2(position.x, aisle_y), Vector2(430, aisle_y), Vector2(430, 215), Vector2(495, 215), Vector2(495, 155)])
 			release_line_x = position.x - 32
 			react(false)
 		queue_redraw()
@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 			state = State.EXIT
 			# Finish the reserved aisle first, even if patience expired on the way in.
 			if slot >= 0:
-				route.append_array([Vector2(wait_point.x, 399), Vector2(630, 399), Vector2(630, 165), Vector2(518, 151), Vector2(518, 115)])
+				route.append_array([Vector2(635, position.y), Vector2(635, 245), Vector2(495, 245), Vector2(495, 155)])
 		return
 	if not route.is_empty():
 		var step := position.direction_to(route[0]) * minf(speed * delta, position.distance_to(route[0]))
