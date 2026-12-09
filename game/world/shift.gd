@@ -22,17 +22,34 @@ func _ready() -> void:
 	Session.new_shift()
 	hud.sync()
 	diner.shift_finished.connect(_finish_shift)
+	Session.shift_timed_out.connect(_finish_shift)
+	Session.customer_resolved.connect(_on_customer_resolved)
 	if OS.has_feature("mobile") or "--touch-controls" in OS.get_cmdline_user_args():
 		touch_controls = preload("res://game/ui/touch_controls.gd").new()
 		touch_controls.connect("interact", _interact)
 		$Interface.add_child(touch_controls)
 	$Interface/Fade.color.a = 1.0
-	create_tween().tween_property($Interface/Fade,"color:a",0.0,0.24)
+	var intro_fade := create_tween()
+	intro_fade.tween_property($Interface/Fade,"color:a",0.0,0.24)
 	chef.position = diner.get_node("Spawn").position
 	kitchen.hide()
 	kitchen.get_node("Solids").collision_layer = 0
 	kitchen.get_node("Passage").body_entered.connect(_kitchen_exit_entered)
-	hud.announce("Serve 5 of 6 customers correctly")
+	hud.announce("%s  •  Serve %d of %d correctly" % [Session.current_level().day, diner.target, diner.menu.size()])
+	if Session.current_day == 0 and not Session.tutorial_seen:
+		intro_fade.finished.connect(hud.open_tutorial)
+
+
+func _on_customer_resolved(_id: int, happy: bool) -> void:
+	if Session.screen_shake:
+		_shake(3.0 if happy else 7.0)
+
+
+func _shake(strength: float) -> void:
+	var t := create_tween()
+	t.tween_property(self, "position", Vector2(strength, -strength * 0.5), 0.04)
+	t.tween_property(self, "position", Vector2(-strength * 0.7, strength * 0.5), 0.04)
+	t.tween_property(self, "position", Vector2.ZERO, 0.06)
 
 func _physics_process(delta: float) -> void:
 	if not Session.running or in_kitchen or transitioning or station:
@@ -79,7 +96,7 @@ func _transition() -> void:
 
 func nearby_station() -> String:
 	for dish in STATIONS:
-		if chef.position.distance_to(kitchen.get_node(STATIONS[dish][0]).position) <= 69:
+		if chef.position.distance_to(kitchen.get_node(STATIONS[dish][0]).position) <= 84:
 			return dish
 	return ""
 
@@ -94,9 +111,9 @@ func _process(_delta: float) -> void:
 	if in_kitchen:
 		var dish := nearby_station()
 		if dish != "":
-			hint = "E   " + dish + " station"
+			hint = "E   Cook " + dish
 		elif not Session.hand.is_empty():
-			hint = "Return through the glowing doorway"
+			hint = "Return through the glowing south doorway"
 	else:
 		hint = diner.prompt_at(chef.position)
 		if hint.is_empty() and not Session.hand.is_empty():
@@ -106,7 +123,12 @@ func _process(_delta: float) -> void:
 	hud.hint(hint.replace("E   ", "USE   ") if touch_controls else hint,chef.position)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("interact"):
+	if event.is_action_pressed("pause"):
+		if Session.running and not transitioning and not is_instance_valid(station):
+			hud.toggle_pause()
+			get_viewport().set_input_as_handled()
+		return
+	if not (event.is_action_pressed("interact") or event.is_action_pressed("interact_push")):
 		return
 	_interact()
 	get_viewport().set_input_as_handled()
@@ -137,6 +159,8 @@ func _closed() -> void:
 	chef.controls_enabled = Session.running
 
 func _finish_shift() -> void:
+	if hud.is_paused():
+		hud.close_pause()
 	if is_instance_valid(station):
 		station.dismiss()
 	chef.controls_enabled = false

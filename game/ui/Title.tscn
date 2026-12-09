@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ce744kmn8pr2g" path="res://game/ui/title.gd" id="script_title"]
 [ext_resource type="Texture2D" uid="uid://du3ehge1p0ejo" path="res://assets/sprites/ui/main_menu_diner_bg.png" id="tex_diner_bg"]
-[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme_main_menu"]
+[ext_resource type="Theme" uid="uid://bymoke68tbnla" path="res://game/ui/main_menu_theme.tres" id="theme_main_menu"]
 
 [node name="Title" type="Control" unique_id=1049156363]
 layout_mode = 3

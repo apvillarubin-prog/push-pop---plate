@@ -1,0 +1,323 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/ui/settings_screen.gd" id="script_settings"]
+[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme_menu"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kitchen_bg.png" id="tex_kitchen_bg"]
+[ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Bold.ttf" id="font_bold"]
+
+[sub_resource type="StyleBoxFlat" id="sb_section"]
+bg_color = Color(0.956863, 0.87451, 0.729412, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+anti_aliasing = false
+
+[node name="SettingsScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme = ExtResource("theme_menu")
+script = ExtResource("script_settings")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 1)
+
+[node name="KitchenBg" type="TextureRect" parent="."]
+texture_filter = 1
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+texture = ExtResource("tex_kitchen_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0.76)
+
+[node name="PanelShadow" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 332.0
+offset_top = 112.0
+offset_right = 1596.0
+offset_bottom = 976.0
+mouse_filter = 2
+theme_type_variation = &"MarqueeShadow"
+
+[node name="SettingsPanel" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 328.0
+offset_top = 104.0
+offset_right = 1592.0
+offset_bottom = 968.0
+theme_type_variation = &"MarqueePanel"
+
+[node name="AccentStripe" type="ColorRect" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 28.0
+offset_right = 88.0
+offset_bottom = 36.0
+mouse_filter = 2
+color = Color(0.913725, 0.294118, 0.207843, 1)
+
+[node name="Kicker" type="Label" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 20.0
+offset_right = 460.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.431373, 0.352941, 0.329412, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "PUSH, POP & PLATE"
+
+[node name="Heading" type="Label" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 56.0
+offset_right = 460.0
+offset_bottom = 108.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 44
+text = "SETTINGS"
+
+[node name="AudioSection" type="Panel" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 132.0
+offset_right = 1232.0
+offset_bottom = 356.0
+theme_override_styles/panel = SubResource("sb_section")
+
+[node name="AudioTitle" type="Label" parent="SettingsPanel/AudioSection"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 300.0
+offset_bottom = 52.0
+theme_type_variation = &"H2Label"
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+text = "AUDIO"
+
+[node name="MasterCard" type="Panel" parent="SettingsPanel/AudioSection"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 68.0
+offset_right = 392.0
+offset_bottom = 196.0
+theme_type_variation = &"MarqueePanel"
+
+[node name="MasterLabel" type="Label" parent="SettingsPanel/AudioSection/MasterCard"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 240.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "MASTER VOLUME"
+
+[node name="MasterValue" type="Label" parent="SettingsPanel/AudioSection/MasterCard"]
+layout_mode = 0
+offset_left = 250.0
+offset_top = 14.0
+offset_right = 350.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 22
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MasterSlider" type="HSlider" parent="SettingsPanel/AudioSection/MasterCard"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 64.0
+offset_right = 350.0
+offset_bottom = 104.0
+min_value = 0.0
+max_value = 100.0
+step = 5.0
+value = 100.0
+
+[node name="SfxCard" type="Panel" parent="SettingsPanel/AudioSection"]
+layout_mode = 0
+offset_left = 416.0
+offset_top = 68.0
+offset_right = 784.0
+offset_bottom = 196.0
+theme_type_variation = &"MarqueePanel"
+
+[node name="SfxLabel" type="Label" parent="SettingsPanel/AudioSection/SfxCard"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 350.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "SOUND EFFECTS"
+
+[node name="SfxToggle" type="Button" parent="SettingsPanel/AudioSection/SfxCard"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 52.0
+offset_right = 350.0
+offset_bottom = 112.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "SFX  •  ON"
+
+[node name="MusicCard" type="Panel" parent="SettingsPanel/AudioSection"]
+layout_mode = 0
+offset_left = 808.0
+offset_top = 68.0
+offset_right = 1176.0
+offset_bottom = 196.0
+theme_type_variation = &"MarqueePanel"
+
+[node name="MusicLabel" type="Label" parent="SettingsPanel/AudioSection/MusicCard"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 240.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "MUSIC VOLUME"
+
+[node name="MusicValue" type="Label" parent="SettingsPanel/AudioSection/MusicCard"]
+layout_mode = 0
+offset_left = 250.0
+offset_top = 14.0
+offset_right = 350.0
+offset_bottom = 46.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 22
+text = "65%"
+horizontal_alignment = 2
+
+[node name="MusicSlider" type="HSlider" parent="SettingsPanel/AudioSection/MusicCard"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 64.0
+offset_right = 350.0
+offset_bottom = 104.0
+min_value = 0.0
+max_value = 100.0
+step = 5.0
+value = 65.0
+
+[node name="DisplaySection" type="Panel" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 388.0
+offset_right = 524.0
+offset_bottom = 720.0
+theme_override_styles/panel = SubResource("sb_section")
+
+[node name="DisplayTitle" type="Label" parent="SettingsPanel/DisplaySection"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 300.0
+offset_bottom = 52.0
+theme_type_variation = &"H2Label"
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+text = "DISPLAY"
+
+[node name="FullscreenToggle" type="Button" parent="SettingsPanel/DisplaySection"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 76.0
+offset_right = 468.0
+offset_bottom = 148.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "FULLSCREEN  •  F11"
+
+[node name="ScreenShakeBtn" type="Button" parent="SettingsPanel/DisplaySection"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 176.0
+offset_right = 468.0
+offset_bottom = 248.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "SCREEN SHAKE  •  ON"
+
+[node name="ControlsSection" type="Panel" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 556.0
+offset_top = 388.0
+offset_right = 1232.0
+offset_bottom = 720.0
+theme_override_styles/panel = SubResource("sb_section")
+
+[node name="ControlsTitle" type="Label" parent="SettingsPanel/ControlsSection"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 18.0
+offset_right = 300.0
+offset_bottom = 52.0
+theme_type_variation = &"H2Label"
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+text = "CONTROLS"
+
+[node name="ControlsList" type="Label" parent="SettingsPanel/ControlsSection"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 76.0
+offset_right = 652.0
+offset_bottom = 304.0
+theme_type_variation = &"BodyLabel"
+text = "Move                                    [W] [A] [S] [D] / Arrows
+Interact / Take Order / Serve                        [E]
+Clear Stack Selection (Pop)                          [Q]
+Bake / Lift Front                                   [Space]
+Pause / Close Station                                [Esc]
+Toggle Fullscreen                                     [F11]"
+
+[node name="BackButton" type="Button" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 756.0
+offset_right = 272.0
+offset_bottom = 832.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "BACK"
+
+[node name="ApplyButton" type="Button" parent="SettingsPanel"]
+layout_mode = 0
+offset_left = 992.0
+offset_top = 756.0
+offset_right = 1232.0
+offset_bottom = 832.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"PrimaryButton"
+text = "APPLY"
+
+[node name="FadeOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0)

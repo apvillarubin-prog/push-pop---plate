@@ -1,0 +1,201 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/ui/loading_screen.gd" id="script_loading"]
+[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme_menu"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_plated_burger.svg" id="icon_burger"]
+
+[sub_resource type="StyleBoxFlat" id="sb_insignia"]
+bg_color = Color(0.913725, 0.294118, 0.207843, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="sb_bar_frame"]
+bg_color = Color(0.164706, 0.121569, 0.113725, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+anti_aliasing = false
+
+[node name="LoadingScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme = ExtResource("theme_menu")
+script = ExtResource("script_loading")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.129412, 0.101961, 0.113725, 1)
+
+[node name="PlusTLH" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 248.0
+offset_top = 216.0
+offset_right = 272.0
+offset_bottom = 224.0
+color = Color(1, 0.784314, 0.341176, 1)
+
+[node name="PlusTLV" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 256.0
+offset_top = 208.0
+offset_right = 264.0
+offset_bottom = 232.0
+color = Color(1, 0.784314, 0.341176, 1)
+
+[node name="PlusTRH" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 1652.0
+offset_top = 216.0
+offset_right = 1676.0
+offset_bottom = 224.0
+color = Color(0.298039, 0.647059, 0.545098, 1)
+
+[node name="PlusTRV" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 1660.0
+offset_top = 208.0
+offset_right = 1668.0
+offset_bottom = 232.0
+color = Color(0.298039, 0.647059, 0.545098, 1)
+
+[node name="PlusBLH" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 248.0
+offset_top = 800.0
+offset_right = 272.0
+offset_bottom = 808.0
+color = Color(1, 0.784314, 0.341176, 1)
+
+[node name="PlusBLV" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 256.0
+offset_top = 792.0
+offset_right = 264.0
+offset_bottom = 816.0
+color = Color(1, 0.784314, 0.341176, 1)
+
+[node name="PlusBRH" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 1652.0
+offset_top = 800.0
+offset_right = 1676.0
+offset_bottom = 808.0
+color = Color(0.298039, 0.647059, 0.545098, 1)
+
+[node name="PlusBRV" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 1660.0
+offset_top = 792.0
+offset_right = 1668.0
+offset_bottom = 816.0
+color = Color(0.298039, 0.647059, 0.545098, 1)
+
+[node name="InsigniaShadow" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 896.0
+offset_top = 262.0
+offset_right = 1032.0
+offset_bottom = 382.0
+theme_type_variation = &"MarqueeShadow"
+
+[node name="Insignia" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 892.0
+offset_top = 254.0
+offset_right = 1028.0
+offset_bottom = 374.0
+theme_override_styles/panel = SubResource("sb_insignia")
+
+[node name="IconField" type="ColorRect" parent="Insignia"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 120.0
+offset_bottom = 104.0
+color = Color(1, 0.784314, 0.341176, 1)
+
+[node name="BurgerIcon" type="TextureRect" parent="Insignia"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 32.0
+offset_top = 20.0
+offset_right = 104.0
+offset_bottom = 92.0
+texture = ExtResource("icon_burger")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 420.0
+offset_right = 1520.0
+offset_bottom = 496.0
+theme_type_variation = &"DisplayLabel"
+theme_override_colors/font_color = Color(1, 0.784314, 0.341176, 1)
+text = "PUSH, POP & PLATE"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="TaglineLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 511.0
+offset_right = 1520.0
+offset_bottom = 551.0
+theme_type_variation = &"H2Label"
+text = "Stack it right, serve it fast!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StatusLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 706.0
+offset_right = 1360.0
+offset_bottom = 746.0
+theme_type_variation = &"H2Label"
+text = "Loading Kitchen... 0%"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ProgressBarFrame" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 552.0
+offset_top = 760.0
+offset_right = 1368.0
+offset_bottom = 814.0
+theme_override_styles/panel = SubResource("sb_bar_frame")
+
+[node name="Segments" type="HBoxContainer" parent="ProgressBarFrame"]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 11.0
+offset_right = 796.0
+offset_bottom = 43.0
+theme_override_constants/separation = 8
+
+[node name="FadeOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 1)

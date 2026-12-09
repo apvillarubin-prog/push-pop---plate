@@ -1,0 +1,226 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/ui/credits_screen.gd" id="script_credits"]
+[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme_menu"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kitchen_bg.png" id="tex_kitchen_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_arrow_left.svg" id="icon_arrow"]
+[ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Bold.ttf" id="font_bold"]
+
+[sub_resource type="StyleBoxFlat" id="sb_rail"]
+bg_color = Color(0.290196, 0.258824, 0.27451, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+anti_aliasing = false
+
+[node name="CreditsScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme = ExtResource("theme_menu")
+script = ExtResource("script_credits")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 1)
+
+[node name="KitchenBg" type="TextureRect" parent="."]
+texture_filter = 1
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+texture = ExtResource("tex_kitchen_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0.88)
+
+[node name="PanelShadow" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 516.0
+offset_top = 144.0
+offset_right = 1412.0
+offset_bottom = 952.0
+mouse_filter = 2
+theme_type_variation = &"MarqueeShadow"
+
+[node name="CreditsPanel" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 512.0
+offset_top = 136.0
+offset_right = 1408.0
+offset_bottom = 944.0
+theme_type_variation = &"MarqueePanel"
+
+[node name="TitleRail" type="Panel" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 880.0
+offset_bottom = 167.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_rail")
+
+[node name="TitleLabel" type="Label" parent="CreditsPanel/TitleRail"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"DisplayLabel"
+theme_override_colors/font_color = Color(1, 0.784314, 0.341176, 1)
+text = "CREDITS"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="GameName" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 208.0
+offset_right = 832.0
+offset_bottom = 256.0
+theme_override_colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 40
+text = "PUSH, POP & PLATE"
+
+[node name="AccentStripe" type="ColorRect" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 269.0
+offset_right = 124.0
+offset_bottom = 277.0
+mouse_filter = 2
+color = Color(0.913725, 0.294118, 0.207843, 1)
+
+[node name="DevHeader" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 315.0
+offset_right = 416.0
+offset_bottom = 335.0
+theme_override_colors/font_color = Color(0.431373, 0.352941, 0.329412, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "DEVELOPER"
+
+[node name="DevValue" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 352.0
+offset_right = 416.0
+offset_bottom = 412.0
+theme_type_variation = &"BodyLabel"
+text = "Team Capscicum
+CMSC 123 Project"
+
+[node name="ArtHeader" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 456.0
+offset_top = 315.0
+offset_right = 832.0
+offset_bottom = 335.0
+theme_override_colors/font_color = Color(0.431373, 0.352941, 0.329412, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "PIXEL ART"
+
+[node name="ArtValue" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 456.0
+offset_top = 352.0
+offset_right = 832.0
+offset_bottom = 384.0
+theme_type_variation = &"BodyLabel"
+text = "Push, Pop & Plate Team"
+
+[node name="Divider" type="ColorRect" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 433.0
+offset_right = 832.0
+offset_bottom = 437.0
+mouse_filter = 2
+color = Color(0.956863, 0.87451, 0.729412, 1)
+
+[node name="AudioHeader" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 470.0
+offset_right = 416.0
+offset_bottom = 490.0
+theme_override_colors/font_color = Color(0.431373, 0.352941, 0.329412, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "AUDIO"
+
+[node name="AudioValue" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 508.0
+offset_right = 416.0
+offset_bottom = 536.0
+theme_type_variation = &"BodyLabel"
+text = "Credits pending"
+
+[node name="EngineHeader" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 456.0
+offset_top = 470.0
+offset_right = 832.0
+offset_bottom = 490.0
+theme_override_colors/font_color = Color(0.431373, 0.352941, 0.329412, 1)
+theme_override_fonts/font = ExtResource("font_bold")
+theme_override_font_sizes/font_size = 16
+text = "GAME ENGINE"
+
+[node name="EngineValue" type="Label" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 456.0
+offset_top = 508.0
+offset_right = 832.0
+offset_bottom = 536.0
+theme_type_variation = &"BodyLabel"
+text = "Built with Godot 4"
+
+[node name="BackButton" type="Button" parent="CreditsPanel"]
+layout_mode = 0
+offset_left = 64.0
+offset_top = 665.0
+offset_right = 216.0
+offset_bottom = 729.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "   BACK"
+
+[node name="ArrowIcon" type="TextureRect" parent="CreditsPanel/BackButton"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 50.0
+offset_bottom = 48.0
+mouse_filter = 2
+texture = ExtResource("icon_arrow")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FadeOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0)

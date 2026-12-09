@@ -1,0 +1,176 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/ui/level_select.gd" id="script_ls"]
+[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme_menu"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/kitchen_bg.png" id="tex_kitchen_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_arrow_left.svg" id="icon_arrow"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_petot_rim.svg" id="icon_petot_rim"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_petot_stamp.svg" id="icon_petot_stamp"]
+
+[sub_resource type="StyleBoxFlat" id="sb_petot"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 0.784314, 0.341176, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+anti_aliasing = false
+
+[node name="LevelSelect" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme = ExtResource("theme_menu")
+script = ExtResource("script_ls")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 1)
+
+[node name="KitchenBg" type="TextureRect" parent="."]
+texture_filter = 1
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+texture = ExtResource("tex_kitchen_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0.8)
+
+[node name="BackButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 80.0
+offset_right = 248.0
+offset_bottom = 144.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "   BACK"
+
+[node name="ArrowIcon" type="TextureRect" parent="BackButton"]
+texture_filter = 1
+layout_mode = 0
+offset_left = 16.0
+offset_top = 14.0
+offset_right = 50.0
+offset_bottom = 48.0
+mouse_filter = 2
+texture = ExtResource("icon_arrow")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 68.0
+offset_right = 1360.0
+offset_bottom = 144.0
+theme_type_variation = &"DisplayLabel"
+theme_override_colors/font_color = Color(1, 0.784314, 0.341176, 1)
+text = "LEVEL SELECT"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 152.0
+offset_right = 1360.0
+offset_bottom = 192.0
+theme_type_variation = &"H2Label"
+text = "Choose your next shift"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PetotPill" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 1608.0
+offset_top = 80.0
+offset_right = 1816.0
+offset_bottom = 140.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_petot")
+
+[node name="HBox" type="HBoxContainer" parent="PetotPill"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="Icon" type="Control" parent="PetotPill/HBox"]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="Rim" type="TextureRect" parent="PetotPill/HBox/Icon"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("icon_petot_rim")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Stamp" type="TextureRect" parent="PetotPill/HBox/Icon"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("icon_petot_stamp")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="PetotPill/HBox"]
+layout_mode = 2
+theme_type_variation = &"BodyLabel"
+text = "PETOT"
+
+[node name="Value" type="Label" parent="PetotPill/HBox"]
+layout_mode = 2
+theme_type_variation = &"BodyLabel"
+text = "000"
+
+[node name="Grid" type="GridContainer" parent="."]
+layout_mode = 0
+offset_left = 248.0
+offset_top = 264.0
+offset_right = 1672.0
+offset_bottom = 824.0
+theme_override_constants/h_separation = 56
+theme_override_constants/v_separation = 56
+columns = 3
+
+[node name="FadeOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+mouse_filter = 2
+color = Color(0.129412, 0.101961, 0.113725, 0)

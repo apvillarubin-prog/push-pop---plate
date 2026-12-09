@@ -1,65 +1,112 @@
 extends "res://game/stations/station.gd"
 
-var lane: Control
+var lane: Panel
 var belt_items: Array[Control] = []
 var ingredients: Array[Button] = []
+var recipe_title: Label
+var recipe_detail: Label
 var bake_button: Button
-var oven: ProgressBar
+var oven_fill: ColorRect
 var oven_label: Label
 
+const OVEN_TRACK_INNER_W := 320.0
+
+
 func build() -> void:
-	UI.label(board,"Topping belt",Rect2(0,0,565,34),21)
-	UI.label(board,"Build the front dough. Click a topping again to remove it.",Rect2(0,35,570,28),15,UI.MUTED)
-	lane = UI.panel(board,Rect2(0,68,575,98),Color("#334743"),UI.TEAL)
+	rule_hint.text = "Match the front pizza's toppings, then send it into the oven."
+
+	# Top Conveyor Belt (FIFO)
+	var belt_panel := _box_panel(board, Rect2(0, 0, 1312, 232), C_PANEL_ALT, C_INK, 4)
+	_text(belt_panel, "CONVEYOR BELT (FIFO)", Rect2(24, 14, 420, 32), FONT_BOLD, 20, C_INK)
+	lane = _box_panel(belt_panel, Rect2(24, 52, 1264, 160), C_BG_DARK, C_INK, 4)
 	lane.clip_contents = true
+
+	# Bottom Left: Target Recipe + Topping Push Tray
+	var left_panel := _box_panel(board, Rect2(0, 256, 868, 340), C_PANEL_ALT, C_INK, 4)
+	recipe_title = _text(left_panel, "TARGET PIZZA ORDER", Rect2(24, 16, 400, 36), FONT_BOLD, 24, C_INK)
+	recipe_detail = _text(left_panel, "", Rect2(24, 56, 820, 44), FONT_SEMIBOLD, 20, C_MUTED)
+	recipe_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	_text(left_panel, "TOPPING TRAY", Rect2(24, 114, 300, 28), FONT_BOLD, 18, C_INK)
 	for i in Job.TOPPINGS.size():
 		var ingredient: String = Job.TOPPINGS[i]
-		ingredients.append(UI.button(board,ingredient,Rect2((i%3)*122,180+(i/3)*43,117,38),toggle.bind(ingredient)))
-	bake_button = UI.button(board,"Bake front",Rect2(385,181,183,50),bake)
-	oven = ProgressBar.new()
-	oven.show_percentage = false
-	oven.add_theme_stylebox_override("fill", UI.box(UI.AMBER, UI.AMBER, 0))
-	oven.max_value = job.bake_seconds
-	UI.place(oven,board,Rect2(385,238,183,10))
-	oven_label = UI.label(board,"",Rect2(0,265,574,34),15,UI.MUTED)
+		var bx := 24.0 + (i % 3) * 280.0
+		var by := 152.0 + int(i / 3) * 86.0
+		var btn := _action_button(left_panel, ingredient, Rect2(bx, by, 260, 68), &"SecondaryButton", toggle.bind(ingredient))
+		ingredients.append(btn)
+
+	# Bottom Right: Oven Panel
+	var oven_panel := _box_panel(board, Rect2(892, 256, 420, 340), C_PANEL_ALT, C_INK, 4)
+	_text(oven_panel, "OVEN", Rect2(24, 16, 372, 36), FONT_BOLD, 26, C_INK)
+	_text(oven_panel, "Bake front dough after topping.", Rect2(24, 56, 372, 32), FONT_REGULAR, 18, C_MUTED)
+
+	var oven_track := _box_panel(oven_panel, Rect2(24, 108, 372, 32), C_RAIL, C_INK, 4)
+	oven_fill = ColorRect.new()
+	oven_fill.position = Vector2(8, 8)
+	oven_fill.size = Vector2(0, 16)
+	oven_fill.color = C_SECONDARY
+	oven_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	oven_track.add_child(oven_fill)
+
+	oven_label = _text(oven_panel, "", Rect2(24, 152, 372, 48), FONT_SEMIBOLD, 20, C_INK)
+	oven_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	bake_button = _action_button(oven_panel, "BAKE FRONT", Rect2(24, 232, 372, 80), &"PrimaryButton", bake)
+
 	rebuild_belt(false)
 	ingredients[0].grab_focus()
 	feedback.text = "Match the front ticket to send it into the oven."
+
 
 func rebuild_belt(advance: bool) -> void:
 	for item in belt_items:
 		item.queue_free()
 	belt_items.clear()
+
 	var doughs := job.belt.snapshot()
 	for i in doughs.size():
 		var pizza: Dictionary = doughs[i]
 		var group := Control.new()
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		UI.place(group,lane,Rect2(i*189,0,189,98))
+		group.position = Vector2(i * 416.0 + 16.0, 8.0)
+		group.size = Vector2(400.0, 144.0)
+		lane.add_child(group)
 		belt_items.append(group)
-		var top := UI.label(group,("FRONT  •  " if i==0 else "")+pizza.recipe,Rect2(0,1,189,23),13,UI.AMBER if i==0 else UI.MUTED)
-		top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UI.texture(group,UI.food("dough"),Rect2(39,23,111,64))
+
+		var tag := _text(group, ("FRONT  •  " if i == 0 else "") + pizza.recipe,
+			Rect2(0, 4, 400, 28), FONT_BOLD if i == 0 else FONT_REGULAR, 18, C_SECONDARY if i == 0 else C_MUTED)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+		_sprite(group, UI.food("dough"), Rect2(110, 34, 180, 102))
 		for ingredient in Job.TOPPINGS:
 			if ingredient in pizza.added:
-				UI.texture(group,UI.food("tomato" if ingredient == "Tomato sauce" else ingredient.to_lower()),Rect2(39,23,111,64))
+				_sprite(group, UI.food("tomato" if ingredient == "Tomato sauce" else ingredient.to_lower()), Rect2(110, 34, 180, 102))
+
 		if advance:
-			group.position.x += 189
-			group.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(group,"position:x",float(i*189),0.28)
+			group.position.x += 416.0
+			group.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(group, "position:x", float(i * 416.0 + 16.0), 0.24)
+
 	if not job.belt.is_empty():
 		var front: Dictionary = job.belt.front()
-		recipe.text = front.recipe
-		detail.text = "Front recipe\n" + "  +  ".join(Job.PIZZAS[front.recipe])
+		recipe_title.text = "TARGET: " + front.recipe.to_upper()
+		recipe_detail.text = "Required: " + "  +  ".join(Job.PIZZAS[front.recipe])
 		for i in ingredients.size():
-			ingredients[i].text = ("✓ " if Job.TOPPINGS[i] in front.added else "")+Job.TOPPINGS[i]
+			var active_top: bool = Job.TOPPINGS[i] in front.added
+			ingredients[i].text = ("✓ " if active_top else "") + Job.TOPPINGS[i]
+			ingredients[i].theme_type_variation = &"PrimaryButton" if active_top else &"SecondaryButton"
 	else:
-		recipe.text = "In the oven"
-		detail.text = "The last pizza is baking."
+		recipe_title.text = "IN THE OVEN"
+		recipe_detail.text = "The last pizza is baking."
+		for i in ingredients.size():
+			ingredients[i].text = Job.TOPPINGS[i]
+			ingredients[i].theme_type_variation = &"SecondaryButton"
+
 
 func toggle(ingredient: String) -> void:
 	job.toggle_topping(ingredient)
 	rebuild_belt(false)
 	say("Toppings updated.")
+
 
 func bake() -> void:
 	if job.bake_front():
@@ -68,9 +115,18 @@ func bake() -> void:
 	else:
 		say("Check the recipe. Add missing toppings or remove extras.", "error")
 
+
 func refresh(_delta: float) -> void:
 	bake_button.disabled = job.oven_left > 0 or job.belt.is_empty()
 	for button in ingredients:
 		button.disabled = job.belt.is_empty()
-	oven.value = job.bake_seconds-job.oven_left if job.oven_left > 0 else 0.0
-	oven_label.text = "%d/%d baked    •    " % [job.baked,job.recipes.size()] + ("Oven ready" if job.oven_left <= 0 else "%s baking  %.1fs" % [job.baking,job.oven_left])
+	var progress := (job.bake_seconds - job.oven_left) / maxf(0.001, job.bake_seconds) if job.oven_left > 0 else 0.0
+	oven_fill.size.x = roundf(356.0 * clampf(progress, 0.0, 1.0))
+	oven_label.text = "%d/%d baked  •  " % [job.baked, job.recipes.size()] + ("Oven ready" if job.oven_left <= 0 else "%s baking (%.1fs)" % [job.baking, job.oven_left])
+
+
+func _input(event: InputEvent) -> void:
+	super._input(event)
+	if event.is_action_pressed("serve_plate") and not bake_button.disabled:
+		bake()
+		get_viewport().set_input_as_handled()

@@ -2,16 +2,16 @@ extends Node2D
 
 const Guest = preload("res://game/world/Customer.tscn")
 const Job = preload("res://game/model/cooking_job.gd")
-const LINE_HEAD := Vector2(482, 377)
-const WAIT_SPOTS := [Vector2(700, 427), Vector2(805, 427), Vector2(910, 427)]
-const REGISTER_REACH := Rect2(408, 449, 188, 67)
-const LINE_STEP := Vector2(45, 72)
+const LINE_HEAD := Vector2(495, 360)
+const WAIT_SPOTS := [Vector2(695, 345), Vector2(745, 420), Vector2(695, 485)]
+const REGISTER_REACH := Rect2(460, 315, 210, 95)
+const LINE_STEP := Vector2(0, 48)
 var line := KitchenQueue.new()
 var guests: Dictionary = {}
 var slots := [-1, -1, -1]
 var arrival_in := 0.5
-const MENU := [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER]
-const TARGET := 5
+var menu: Array = [Job.BURGER, Job.CHICKEN, Job.PIZZA, Job.CHICKEN, Job.PIZZA, Job.BURGER]
+var target := 5
 signal shift_finished
 var correct := 0
 var poor := 0
@@ -22,6 +22,9 @@ func resolved_count() -> int:
 	return correct + poor + expired
 
 func _ready() -> void:
+	var cfg := Session.current_level()
+	menu = cfg.menu.duplicate()
+	target = int(cfg.target)
 	Session.customer_resolved.connect(_on_resolved)
 
 func _process(delta: float) -> void:
@@ -33,7 +36,7 @@ func _process(delta: float) -> void:
 			open = true
 			break
 	$OpenDoor.visible = open
-	if next_guest > MENU.size() or (next_guest > 1 and resolved_count() == 0):
+	if next_guest > menu.size() or (next_guest > 1 and resolved_count() == 0):
 		return
 	arrival_in -= delta
 	if arrival_in <= 0 and line.size() < 4:
@@ -41,7 +44,7 @@ func _process(delta: float) -> void:
 		arrival_in = maxf(2.0, Session.spawn_interval)
 
 func spawn_guest(food := "") -> void:
-	if line.size() >= 4 or next_guest > MENU.size():
+	if line.size() >= 4 or next_guest > menu.size():
 		return
 	var last = line.snapshot().back() if not line.is_empty() else null
 	if last and last.position.y < 179:
@@ -50,7 +53,7 @@ func spawn_guest(food := "") -> void:
 	add_child(guest)
 	guest.position = $Entrance.position
 	guest.modulate.a = 0
-	guest.setup(next_guest, MENU[next_guest - 1] if food.is_empty() else food)
+	guest.setup(next_guest, menu[next_guest - 1] if food.is_empty() else food)
 	guests[next_guest] = guest
 	next_guest += 1
 	line.enqueue(guest)
@@ -116,6 +119,6 @@ func _on_departed(guest) -> void:
 	guests.erase(guest.number)
 
 func check_finished() -> void:
-	if resolved_count() == MENU.size():
+	if resolved_count() == menu.size():
 		Session.running = false
 		shift_finished.emit()

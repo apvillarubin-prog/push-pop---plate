@@ -1,0 +1,239 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://game/ui/pause_menu.gd" id="script_pause"]
+[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme_menu"]
+
+[sub_resource type="StyleBoxFlat" id="sb_title_rail"]
+bg_color = Color(0.290196, 0.258824, 0.27451, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.164706, 0.121569, 0.113725, 1)
+anti_aliasing = false
+
+[node name="PauseMenu" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+theme = ExtResource("theme_menu")
+script = ExtResource("script_pause")
+
+[node name="DimOverlay" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.129412, 0.101961, 0.113725, 0.76)
+
+[node name="DialogShadow" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 620.0
+offset_top = 168.0
+offset_right = 1308.0
+offset_bottom = 928.0
+mouse_filter = 2
+theme_type_variation = &"MarqueeShadow"
+
+[node name="DialogPanel" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 616.0
+offset_top = 160.0
+offset_right = 1304.0
+offset_bottom = 920.0
+theme_type_variation = &"MarqueePanel"
+
+[node name="TitleRail" type="Panel" parent="DialogPanel"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 672.0
+offset_bottom = 180.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("sb_title_rail")
+
+[node name="TitleLabel" type="Label" parent="DialogPanel/TitleRail"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_type_variation = &"DisplayLabel"
+theme_override_colors/font_color = Color(1, 0.784314, 0.341176, 1)
+text = "PAUSED"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MainButtons" type="VBoxContainer" parent="DialogPanel"]
+layout_mode = 0
+offset_left = 68.0
+offset_top = 225.0
+offset_right = 620.0
+offset_bottom = 663.0
+theme_override_constants/separation = 34
+
+[node name="ResumeButton" type="Button" parent="DialogPanel/MainButtons"]
+custom_minimum_size = Vector2(552, 84)
+layout_mode = 2
+focus_neighbor_top = NodePath("../ExitButton")
+focus_neighbor_bottom = NodePath("../RestartButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"PrimaryButton"
+text = "RESUME"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/MainButtons/ResumeButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.35)
+
+[node name="RestartButton" type="Button" parent="DialogPanel/MainButtons"]
+custom_minimum_size = Vector2(552, 84)
+layout_mode = 2
+focus_neighbor_top = NodePath("../ResumeButton")
+focus_neighbor_bottom = NodePath("../SettingsButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "RESTART"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/MainButtons/RestartButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="SettingsButton" type="Button" parent="DialogPanel/MainButtons"]
+custom_minimum_size = Vector2(552, 84)
+layout_mode = 2
+focus_neighbor_top = NodePath("../RestartButton")
+focus_neighbor_bottom = NodePath("../ExitButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "SETTINGS"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/MainButtons/SettingsButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="ExitButton" type="Button" parent="DialogPanel/MainButtons"]
+custom_minimum_size = Vector2(552, 84)
+layout_mode = 2
+focus_neighbor_top = NodePath("../SettingsButton")
+focus_neighbor_bottom = NodePath("../ResumeButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "EXIT TO MENU"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/MainButtons/ExitButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="SettingsButtons" type="VBoxContainer" parent="DialogPanel"]
+visible = false
+layout_mode = 0
+offset_left = 68.0
+offset_top = 225.0
+offset_right = 620.0
+offset_bottom = 663.0
+theme_override_constants/separation = 34
+
+[node name="SoundButton" type="Button" parent="DialogPanel/SettingsButtons"]
+custom_minimum_size = Vector2(552, 84)
+layout_mode = 2
+focus_neighbor_top = NodePath("../BackButton")
+focus_neighbor_bottom = NodePath("../FullscreenButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "SOUND EFFECTS  •  ON"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/SettingsButtons/SoundButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="FullscreenButton" type="Button" parent="DialogPanel/SettingsButtons"]
+custom_minimum_size = Vector2(552, 84)
+layout_mode = 2
+focus_neighbor_top = NodePath("../SoundButton")
+focus_neighbor_bottom = NodePath("../BackButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "FULLSCREEN  •  F11"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/SettingsButtons/FullscreenButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="BackButton" type="Button" parent="DialogPanel/SettingsButtons"]
+custom_minimum_size = Vector2(552, 84)
+layout_mode = 2
+focus_neighbor_top = NodePath("../FullscreenButton")
+focus_neighbor_bottom = NodePath("../SoundButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"PrimaryButton"
+text = "BACK TO PAUSE"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/SettingsButtons/BackButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 0.35)

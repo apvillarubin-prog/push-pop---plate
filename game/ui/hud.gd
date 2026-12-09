@@ -2,6 +2,7 @@ extends Control
 
 const UI = preload("res://game/ui/style.gd")
 const ORDER_TICKET_SCENE = preload("res://game/ui/OrderTicket.tscn")
+const SHIFT_RESULTS_SCENE = preload("res://game/ui/ShiftResults.tscn")
 const ICON_PLATED_BURGER = preload("res://assets/sprites/ui/icon_plated_burger.svg")
 
 const MAX_VISIBLE_TICKETS := 3
@@ -28,10 +29,13 @@ const COLOR_CRITICAL := Color("#e63946")
 @onready var prompt_action_label: Label = $HudRoot/PromptKeycap/HBox/ActionLabel
 @onready var notice_banner: PanelContainer = $HudRoot/NoticeBanner
 @onready var notice_label: Label = $HudRoot/NoticeBanner/NoticeLabel
+@onready var pause_menu: Control = $HudRoot/PauseMenu
+@onready var tutorial_overlay: Control = $HudRoot/TutorialOverlay
 
 var cards: Array[PanelContainer] = []
 var tickets: Array = []
 var banner_time := 0.0
+var _showing_results := false
 var _badge_styles: Dictionary = {}
 
 
@@ -45,15 +49,13 @@ func _ready() -> void:
 	_badge_styles["warning"] = _make_badge_style(COLOR_WARNING)
 	_badge_styles["critical"] = _make_badge_style(COLOR_CRITICAL)
 
-	# Score and Petot have no backing game state yet; show "--" instead of fake values.
-	score_value.text = "--"
-	petot_value.text = "--"
-
 	pause_button.accessibility_name = "Pause"
 	pause_button.pressed.connect(_on_pause_pressed)
 
 	Session.orders_changed.connect(sync)
+	Session.stats_changed.connect(_sync_stats)
 	Session.notice.connect(announce)
+	_sync_stats()
 	sync()
 
 
@@ -71,7 +73,39 @@ func _make_badge_style(color: Color) -> StyleBoxFlat:
 func _on_pause_pressed() -> void:
 	Audio.cue("tap")
 	pause_button.release_focus()
-	announce("Pause menu pending")
+	open_pause()
+
+
+func is_paused() -> bool:
+	return is_instance_valid(pause_menu) and pause_menu.visible
+
+
+func open_tutorial() -> void:
+	if is_instance_valid(tutorial_overlay) and not tutorial_overlay.visible:
+		tutorial_overlay.open()
+
+
+func open_pause() -> void:
+	if not Session.running or is_paused() or (is_instance_valid(tutorial_overlay) and tutorial_overlay.visible):
+		return
+	pause_menu.open()
+
+
+func close_pause() -> void:
+	if is_paused():
+		pause_menu.close()
+
+
+func toggle_pause() -> void:
+	if is_paused():
+		close_pause()
+	else:
+		open_pause()
+
+
+func _sync_stats() -> void:
+	score_value.text = str(Session.score)
+	petot_value.text = "%03d" % Session.petot
 
 
 func sync() -> void:
@@ -95,6 +129,7 @@ func sync() -> void:
 		meta.text = "#%02d  •  %s" % [ticket.id, "NEXT" if i == 0 else ticket.status.to_upper()]
 		dish.text = ticket.dish
 
+	_sync_stats()
 	_sync_held_plate()
 	_update_ticket_patience()
 
@@ -115,8 +150,9 @@ func _sync_held_plate() -> void:
 
 func _process(delta: float) -> void:
 	_update_ticket_patience()
-	var total_sec := maxi(0, int(Session.clock))
+	var total_sec := maxi(0, ceili(Session.time_left))
 	timer_value.text = "%02d:%02d" % [total_sec / 60, total_sec % 60]
+	timer_value.add_theme_color_override("font_color", COLOR_CRITICAL if total_sec <= 30 else Color("#2a1f1d"))
 	banner_time = maxf(0.0, banner_time - delta)
 	notice_banner.modulate.a = minf(1.0, banner_time * 3.0)
 	notice_banner.visible = notice_banner.modulate.a > 0.01
@@ -148,23 +184,23 @@ func _update_ticket_patience() -> void:
 
 
 func update_guide(_diner, _in_kitchen: bool, cooking: bool, _touch: bool) -> void:
+	if _showing_results:
+		hud_root.visible = true
+		return
 	hud_root.visible = Session.running and not cooking
 
 
 func show_results(diner, retry: Callable) -> void:
-	hud_root.visible = false
-	var veil := ColorRect.new()
-	veil.color = Color("#14211fe6")
-	UI.place(veil, self, Display.FRAME)
-	veil.modulate.a = 0
-	veil.create_tween().tween_property(veil, "modulate:a", 1.0, 0.65)
-	var paper := UI.panel(veil, Rect2(Display.FRAME.size / 2 - Vector2(184, 143), Vector2(368, 286)), UI.PAPER, UI.AMBER)
-	UI.label(paper, "Shift complete", Rect2(24, 14, 320, 40), 27, UI.INK)
-	UI.label(paper, "Goal reached!" if diner.correct >= diner.TARGET else "Goal: serve five correctly", Rect2(25, 58, 320, 30), 18, UI.INK)
-	var totals := ["Correct orders     %d" % diner.correct, "Poor quality          %d" % diner.poor, "Expired                 %d" % diner.expired]
-	for i in totals.size():
-		UI.label(paper, totals[i], Rect2(25, 99 + i * 32, 320, 30), 18, UI.INK)
-	UI.button(paper, "Retry Shift", Rect2(25, 216, 318, 46), retry).grab_focus()
+	_showing_results = true
+	hud_root.visible = true
+	$HudRoot/OrderQueueArea.visible = false
+	$HudRoot/StatsHUD.visible = false
+	held_plate_hud.visible = false
+	prompt_keycap.visible = false
+	notice_banner.visible = false
+	var results := SHIFT_RESULTS_SCENE.instantiate()
+	hud_root.add_child(results)
+	results.setup(diner, retry)
 
 
 func hint(value: String, point: Vector2) -> void:

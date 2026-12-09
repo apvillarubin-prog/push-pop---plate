@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://game/ui/hud.gd" id="script_hud"]
 [ext_resource type="Theme" path="res://game/ui/diner_hud_theme.tres" id="theme_hud"]
@@ -6,6 +6,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_petot_stamp.svg" id="icon_petot_stamp"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_clock.svg" id="icon_clock"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_pause.svg" id="icon_pause"]
+[ext_resource type="PackedScene" path="res://game/ui/PauseMenu.tscn" id="scene_pause"]
+[ext_resource type="PackedScene" path="res://game/ui/TutorialOverlay.tscn" id="scene_tutorial"]
 
 [node name="HUD" type="Control"]
 layout_mode = 3
@@ -85,8 +87,7 @@ alignment = 2
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Pending: score system not implemented yet"
-mouse_filter = 0
+mouse_filter = 2
 theme_type_variation = &"StatPill"
 
 [node name="HBox" type="HBoxContainer" parent="HudRoot/StatsHUD/ScorePill"]
@@ -103,15 +104,14 @@ vertical_alignment = 1
 [node name="Value" type="Label" parent="HudRoot/StatsHUD/ScorePill/HBox"]
 layout_mode = 2
 theme_type_variation = &"HudNumberLabel"
-text = "--"
+text = "0"
 vertical_alignment = 1
 
 [node name="PetotCounter" type="PanelContainer" parent="HudRoot/StatsHUD"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Pending: Petot currency not implemented yet"
-mouse_filter = 0
+mouse_filter = 2
 theme_type_variation = &"PetotPill"
 
 [node name="HBox" type="HBoxContainer" parent="HudRoot/StatsHUD/PetotCounter"]
@@ -168,15 +168,14 @@ vertical_alignment = 1
 [node name="Value" type="Label" parent="HudRoot/StatsHUD/PetotCounter/HBox"]
 layout_mode = 2
 theme_type_variation = &"HudNumberLabel"
-text = "--"
+text = "000"
 vertical_alignment = 1
 
 [node name="LevelTimer" type="PanelContainer" parent="HudRoot/StatsHUD"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Elapsed shift time (Session.clock)"
-mouse_filter = 0
+mouse_filter = 2
 theme_type_variation = &"StatPill"
 
 [node name="HBox" type="HBoxContainer" parent="HudRoot/StatsHUD/LevelTimer"]
@@ -210,7 +209,7 @@ vertical_alignment = 1
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Pause (pending)"
+tooltip_text = "Pause (Esc)"
 mouse_default_cursor_shape = 2
 theme_type_variation = &"IconButton"
 
@@ -353,3 +352,7 @@ theme_type_variation = &"NoticeLabel"
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
+
+[node name="PauseMenu" parent="HudRoot" instance=ExtResource("scene_pause")]
+
+[node name="TutorialOverlay" parent="HudRoot" instance=ExtResource("scene_tutorial")]
