@@ -89,6 +89,7 @@ func spawn_guest(food := "") -> void:
 	guests[next_guest] = guest
 	next_guest += 1
 	line.enqueue(guest)
+	Audio.cue("entry_chime")
 	guest.departed.connect(_on_departed)
 	guest.abandoned_line.connect(_on_abandoned_line)
 	_update_line()
