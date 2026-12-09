@@ -109,7 +109,6 @@ The repository includes Windows x86-64 debug and release libraries. Android and 
 | [Prototype status notes](docs/current_status.md) | Earlier implementation and verification notes. |
 | [Project plan](docs/plan.md) | Original design goals, implementation approach, and demo checklist. |
 | [Character reference](assets/CHARACTERS.md) | Character IDs, roles, appearance details, sprite sheets, and Aseprite files. |
-| [Art export guide](tools/README.md) | How source artwork becomes Godot assets. |
 
 <details>
 <summary>Build and test the native extension</summary>
