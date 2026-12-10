@@ -47,6 +47,9 @@ var _score_goal := 0
 var _score_tween: Tween
 var tray_belt: Control
 var star_panel: Panel
+var satisfaction_panel: Panel
+var satisfaction_fill: ColorRect
+var satisfaction_label: Label
 var _hint_key: Panel
 var _hint_key_text: Label
 
@@ -72,6 +75,13 @@ func _ready() -> void:
 	score_value.get_parent().add_child(_rush_badge)
 	_rush_badge.hide()
 	star_panel = UI.panel(hud_root, Rect2(1398, 126, 205, 66), UI.CREAM, UI.INK)
+	satisfaction_panel = UI.panel(hud_root, Rect2(1619, 126, 245, 66), UI.CREAM, UI.INK)
+	satisfaction_label = UI.label(satisfaction_panel, "", Rect2(12, 6, 221, 28), 22, UI.INK)
+	satisfaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var track := UI.panel(satisfaction_panel, Rect2(12, 38, 221, 15), UI.INK, UI.INK)
+	satisfaction_fill = ColorRect.new()
+	satisfaction_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(satisfaction_fill, track, Rect2(3, 3, 215, 9))
 	tray_belt = TrayBelt.new()
 	tray_belt.name = "TrayBelt"
 	hud_root.add_child(tray_belt)
@@ -91,6 +101,8 @@ func _ready() -> void:
 	hint_style.content_margin_top = 7.0
 	hint_style.content_margin_bottom = 7.0
 	hint_panel.add_theme_stylebox_override("panel", hint_style)
+	hint_instruction.custom_minimum_size.x = 515
+	hint_instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var hint_row := HBoxContainer.new()
 	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_row.add_theme_constant_override("separation", 8)
@@ -183,6 +195,10 @@ func toggle_pause() -> void:
 
 
 func _sync_stats() -> void:
+	var satisfaction := Session.satisfaction
+	satisfaction_label.text = "Satisfaction %d%%" % satisfaction
+	satisfaction_fill.size.x = roundf(215.0 * satisfaction / Session.MAX_SATISFACTION)
+	satisfaction_fill.color = COLOR_NORMAL_FILL if satisfaction >= 70 else (COLOR_WARNING if satisfaction >= 35 else COLOR_CRITICAL)
 	if Session.score != _score_goal:
 		var gained := Session.score > _score_goal
 		_score_goal = Session.score
@@ -238,6 +254,13 @@ func sync() -> void:
 			card = ORDER_TICKET_SCENE.instantiate()
 			tickets_row.add_child(card)
 			card.set_meta("ticket_id", ticket.id)
+			var recipe := Label.new()
+			recipe.text = ticket.recipe
+			recipe.theme_type_variation = &"BodyLabel"
+			recipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			recipe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			recipe.add_theme_font_size_override("font_size", 15)
+			card.get_node("VBox").add_child(recipe)
 			card.position = target + Vector2(18, -14)
 			card.modulate.a = 0.0
 			var clip := UI.panel(card.get_node("VBox/SummaryRow/PortraitSlot"), Rect2(0, -21, 62, 17), UI.PAPER, UI.INK)
@@ -333,6 +356,7 @@ func show_results(diner, retry: Callable) -> void:
 	$HudRoot/StatsHUD.visible = false
 	tray_belt.hide()
 	star_panel.hide()
+	satisfaction_panel.hide()
 	hint_panel.visible = false
 	notice_banner.visible = false
 	var results := SHIFT_RESULTS_SCENE.instantiate()

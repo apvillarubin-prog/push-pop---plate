@@ -32,7 +32,7 @@ func build() -> void:
 
 	# Bottom Left: Target Recipe + Topping Push Tray
 	var left_panel := _box_panel(board, Rect2(0, 256, 868, 340), C_PANEL_ALT, C_INK, 4)
-	recipe_title = _text(left_panel, "TARGET PIZZA ORDER", Rect2(24, 16, 400, 36), FONT_BOLD, 24, C_INK)
+	recipe_title = _text(left_panel, "TARGET PIZZA ORDER", Rect2(24, 16, 820, 36), FONT_BOLD, 24, C_INK)
 	recipe_detail = _text(left_panel, "", Rect2(24, 56, 820, 44), FONT_SEMIBOLD, 20, C_MUTED)
 	recipe_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -104,11 +104,12 @@ func rebuild_belt(advance: bool) -> void:
 
 	if not job.belt.is_empty():
 		var front: Dictionary = job.belt.front()
-		recipe_title.text = "TARGET: " + front.recipe.to_upper()
-		recipe_detail.text = "Required: " + "  +  ".join(Job.PIZZAS[front.recipe])
+		recipe_title.text = "Segment %d/%d · %s" % [front.segment + 1, job.recipes.size(), Job.topping_summary(job.pizza_toppings)]
+		recipe_detail.text = ""
 		for i in ingredients.size():
-			var active_top: bool = Job.TOPPINGS[i] in front.added
-			ingredients[i].text = ("✓ " if active_top else "") + Job.TOPPINGS[i]
+			var count: int = front.added.count(Job.TOPPINGS[i])
+			var active_top := count > 0
+			ingredients[i].text = Job.TOPPINGS[i] + (" ×%d" % count if active_top else "")
 			ingredients[i].theme_type_variation = &"PrimaryButton" if active_top else &"SecondaryButton"
 	else:
 		recipe_title.text = "IN THE OVEN"

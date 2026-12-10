@@ -6,9 +6,12 @@ var images: Array[TextureRect] = []
 var oil: Array[Node2D] = []
 var states: Array[Label] = []
 const BAR_WIDTH := 780.0
-const BURNT_TAIL := 1.35
+const METER_SECONDS := 10.0
 
 var cursor: Panel
+var raw_zone: Panel
+var golden_zone: Panel
+var burnt_zone: Panel
 var doneness: Label
 var discard_button: Button
 var coat_button: Button
@@ -62,11 +65,9 @@ func build() -> void:
 
 	var meter := _box_panel(board, Rect2(0, 408, 1312, 78), C_PANEL, C_INK)
 	var track := _box_panel(meter, Rect2(24, 24, BAR_WIDTH + 8, 34), C_INK, C_INK)
-	var golden_x := BAR_WIDTH * job.fry_seconds / _meter_span()
-	var burnt_x := BAR_WIDTH * (job.fry_seconds + job.gold_window) / _meter_span()
-	_box_panel(track, Rect2(4, 4, golden_x, 26), Color.WHITE, Color.WHITE, 0)
-	_box_panel(track, Rect2(4 + golden_x, 4, burnt_x - golden_x, 26), C_SECONDARY, C_SECONDARY, 0)
-	_box_panel(track, Rect2(4 + burnt_x, 4, BAR_WIDTH - burnt_x, 26), Color.BLACK, Color.BLACK, 0)
+	raw_zone = _box_panel(track, Rect2(4, 4, BAR_WIDTH, 26), Color.WHITE, Color.WHITE, 0)
+	golden_zone = _box_panel(track, Rect2(4, 4, 0, 26), C_SECONDARY, C_SECONDARY, 0)
+	burnt_zone = _box_panel(track, Rect2(4, 4, 0, 26), Color.BLACK, Color.BLACK, 0)
 	cursor = _box_panel(track, Rect2(0, -5, 9, 44), Color("e94941"), Color("fef0d0"), 2)
 	cursor.hide()
 	doneness = _text(meter, "FRONT BASKET EMPTY", Rect2(845, 0, 440, 78), FONT_BOLD, 24, C_INK)
@@ -108,11 +109,18 @@ func _discard() -> void:
 
 
 func _meter_span() -> float:
-	return job.fry_seconds + job.gold_window + BURNT_TAIL
+	return METER_SECONDS
 
 
 func refresh(delta: float) -> void:
 	ripple += delta * 8.0
+	var golden_x := BAR_WIDTH * job.fry_seconds / _meter_span()
+	var burnt_x := BAR_WIDTH * (job.fry_seconds + job.gold_window) / _meter_span()
+	raw_zone.size.x = golden_x
+	golden_zone.position.x = 4.0 + golden_x
+	golden_zone.size.x = burnt_x - golden_x
+	burnt_zone.position.x = 4.0 + burnt_x
+	burnt_zone.size.x = BAR_WIDTH - burnt_x
 	var baskets := job.baskets.snapshot()
 	_set_ambience(not baskets.is_empty() and not job.finished)
 	front_handle.visible = not baskets.is_empty()
@@ -128,13 +136,13 @@ func refresh(delta: float) -> void:
 			states[i].add_theme_color_override("font_color", C_MUTED)
 			continue
 		var basket: Dictionary = baskets[i]
-		var age: float = Session.clock - basket.since
+		var age: float = Session.clock - basket.since if basket.since >= 0.0 else 0.0
 		var state := job.cooking_state(basket, Session.clock)
-		var key: String = {"Undercooked": "raw", "Golden": "golden", "Burnt": "burnt"}[state]
+		var key: String = {"Queued": "raw", "Undercooked": "raw", "Golden": "golden", "Burnt": "burnt"}[state]
 		images[i].texture = UI.food(key)
 		images[i].position.y = 22.0 + roundf(sin(ripple + i) * 3.0)
 		var lift_ready := i == 0 and state == "Golden"
-		states[i].text = "%s  •  %.1fs" % ["LIFT" if lift_ready else state, age]
+		states[i].text = "%s  •  %.1fs" % ["LIFT" if lift_ready else state, age] if state != "Queued" else "Queued"
 		if i == 0:
 			front_handle.position.y = images[i].position.y + 17.0
 			front_handle.color = C_SECONDARY if lift_ready else C_ACCENT
@@ -150,7 +158,8 @@ func refresh(delta: float) -> void:
 	load_button.disabled = job.coated == 0
 	lift_button.disabled = job.baskets.is_empty() or not job.rejected_piece.is_empty()
 	discard_button.disabled = not job.can_discard_piece(Session.clock)
-	count_label.text = "%d COATED  •  %d/%d GOLDEN" % [job.coated, job.golden_pieces, job.batch_count]
+	var piece: int = job.batch_count if job.finished else job.current_piece + 1
+	count_label.text = "%d coated  ·  Piece %d/%d  ·  %d golden" % [job.coated, piece, job.batch_count, job.golden_pieces]
 
 
 

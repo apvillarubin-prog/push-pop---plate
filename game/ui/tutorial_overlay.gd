@@ -13,7 +13,7 @@ const STEPS := [
 	},
 	{
 		"title": "SERVE FAST FOR TIPS!",
-		"body": "Press [1], [2], or [3] or tap a tray slot to choose a plate. Press [E] at its customer's table and solve Tray Trail to serve it. One star unlocks the next level.",
+		"body": "Press [2], [3], or [4] or tap a tray slot to choose a plate. Press [E] at its customer's table and solve Tray Trail to serve it. One star unlocks the next level.",
 	},
 ]
 

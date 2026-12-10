@@ -3,6 +3,7 @@ extends Node2D
 const BURGER = preload("res://game/stations/Burger.tscn")
 const CHICKEN = preload("res://game/stations/Chicken.tscn")
 const PIZZA = preload("res://game/stations/Pizza.tscn")
+const CLEANING = preload("res://game/world/cleaning.gd")
 const TRAY_TRAIL = preload("res://game/stations/tray_trail.gd")
 const RUSH_OVERLAY = preload("res://game/ui/rush_overlay.gd")
 const SERVICE_DOOR = preload("res://game/world/service_door.gd")
@@ -18,6 +19,7 @@ const STATION_REACH := 84.0
 @onready var kitchen := $Kitchen
 @onready var chef := $Diner/Chef
 @onready var hud := $Interface/HUD
+@onready var cleaning := CLEANING.new()
 var in_kitchen := false
 var transitioning := false
 var station: Control
@@ -34,6 +36,9 @@ const DAY_LIGHTS := [Color("#fff2dc"), Color("#ffe5d9"), Color("#f4fbff"),
 
 func _ready() -> void:
 	Session.new_shift()
+	cleaning.z_index = 30
+	cleaning.chef = chef
+	diner.add_child(cleaning)
 	Audio.play_shift_music(Session.current_day)
 	Session.rush_began.connect(_start_rush)
 	rush_overlay = RUSH_OVERLAY.new()
@@ -157,6 +162,9 @@ func _process(delta: float) -> void:
 		touch_controls.visible = Session.running and not transitioning and not is_instance_valid(station)
 	if not Session.running or transitioning or station:
 		return
+	if hud.tutorial_overlay.visible or get_tree().paused:
+		return
+	cleaning.tick(delta, in_kitchen)
 	var hint := ""
 	if in_kitchen:
 		var dish := nearby_station()
@@ -186,16 +194,28 @@ func _process(delta: float) -> void:
 			hint = "Choose a dish from the tray belt."
 		elif hint.is_empty():
 			hint = "Take an order at the register."
+	var cleaning_hint := cleaning.hint_at(chef.position, in_kitchen)
+	if cleaning.message_left > 0.0:
+		hint = cleaning_hint
+	elif (not cleaning_hint.is_empty() and not hint.begins_with("E   Serve")
+			and (cleaning_hint.begins_with("E   ") or not hint.begins_with("E   "))):
+		hint = cleaning_hint
 	hud.hint(hint.replace("E   ", "USE   ") if touch_controls else hint)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		var index := [KEY_1, KEY_2, KEY_3].find(event.keycode)
+		if ((event.keycode == KEY_Q or event.physical_keycode == KEY_Q) and Session.running and not station and not transitioning
+				and not get_tree().paused and not hud.tutorial_overlay.visible
+				and Session.selected_slot == Session.SCANNER_SLOT):
+			cleaning.scan(in_kitchen)
+			get_viewport().set_input_as_handled()
+			return
+		var index := [KEY_1, KEY_2, KEY_3, KEY_4].find(event.keycode)
 		if index == -1:
-			index = [KEY_KP_1, KEY_KP_2, KEY_KP_3].find(event.keycode)
+			index = [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(event.keycode)
 		if index != -1:
 			if not transitioning and not station:
-				Session.select_slot(index)
+				Session.select_slot(index - 1)
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("pause_shift") or event.is_action_pressed("pause"):
@@ -225,7 +245,8 @@ func _interact() -> void:
 		else:
 			hud.announce("Next ticket needs the %s station." % Session.next_to_cook().dish)
 	else:
-		diner.interact_at(chef.position)
+		if diner.prompt_at(chef.position).begins_with("E   Serve") or not cleaning.interact(chef.position):
+			diner.interact_at(chef.position)
 
 func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 	if station or not diner.can_deliver(ticket, guest):
@@ -259,6 +280,7 @@ func _finish_shift() -> void:
 	if results_shown:
 		return
 	results_shown = true
+	cleaning.hide()
 	Session.running = false
 	Audio.stop_music()
 	rush_overlay.clear()

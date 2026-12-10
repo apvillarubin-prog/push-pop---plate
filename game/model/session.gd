@@ -14,7 +14,10 @@ const Job = preload("res://game/model/cooking_job.gd")
 const SAVE_PATH := "user://save_data.cfg"
 const CRITICAL_SECONDS := 10.0
 const WARNING_INTERVAL := 2.0
+const MAX_SATISFACTION := 100
 const TRAY_SIZE := 3
+const SCANNER_SLOT := -1
+const INVENTORY_SIZE := TRAY_SIZE + 1
 const SPEED_TIP_TIME := {Job.BURGER: 17.0, Job.CHICKEN: 19.0, Job.PIZZA: 22.5}
 const SPEED_TIP_LEVEL_ALLOWANCE := [0.0, 0.3, 0.8, 1.0, 1.3, 1.5]
 
@@ -77,7 +80,7 @@ const LEVELS := [
 
 @export var patience_seconds := 165.0
 @export var bake_seconds := 2.5
-@export_range(2, 5) var chicken_batches := 3
+@export_range(0, 100) var late_order_penalty := 15
 @export var score_happy := 250
 @export var score_poor := 50
 @export var speed_tip_bonus := 50
@@ -88,6 +91,8 @@ const LEVELS := [
 var orders := KitchenQueue.new()
 var tray: Array[Dictionary] = [{}, {}, {}]
 var selected_slot := -1
+var scanner_cooldown := 0.0
+var scanner_equipped := false
 var delivery_order := 0
 var hand: Dictionary:
 	get:
@@ -101,6 +106,7 @@ var _warning_beat := -1
 var result_recorded := false
 var timed_out := false
 var score := 0
+var satisfaction := MAX_SATISFACTION
 var petot := 0
 var speed_tips := 0
 var combo_bonus := 0
@@ -146,10 +152,13 @@ func new_shift() -> void:
 	result_recorded = false
 	orders = KitchenQueue.new()
 	tray = [{}, {}, {}]
-	selected_slot = -1
+	selected_slot = SCANNER_SLOT
+	scanner_cooldown = 0.0
+	scanner_equipped = false
 	delivery_order = 0
 	clock = 0.0
 	score = 0
+	satisfaction = MAX_SATISFACTION
 	petot = 0
 	speed_tips = 0
 	combo_bonus = 0
@@ -162,7 +171,7 @@ func new_shift() -> void:
 
 
 func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
-	var job := Job.new(food, chicken_batches, bake_seconds, current_day, randi())
+	var job := Job.new(food, randi_range(2, 3), bake_seconds, current_day, randi())
 	var ticket := {
 		"id": next_id,
 		"customer": customer,
@@ -171,13 +180,14 @@ func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
 		"status": "Waiting",
 		"complete": false,
 		"job": job,
+		"recipe": job.recipe_summary(),
 		"front_since": -1.0,
 	}
 	next_id += 1
 	orders.enqueue(ticket)
 	_mark_next_to_cook()
 	orders_changed.emit()
-	notice.emit("Ticket #%02d   •   %s" % [ticket.id, food])
+	notice.emit("#%02d %s · %s" % [ticket.id, food, ticket.recipe])
 	return ticket
 
 
@@ -204,8 +214,9 @@ func tray_full() -> bool:
 
 func select_slot(index: int) -> bool:
 	if (not running or time_left <= 0.0 or delivery_order != 0 or get_tree().paused
-			or index < 0 or index >= tray.size()):
+			or index < SCANNER_SLOT or index >= tray.size()):
 		return false
+	scanner_equipped = index == SCANNER_SLOT
 	if index != selected_slot:
 		selected_slot = index
 		inventory_changed.emit()
@@ -299,10 +310,10 @@ func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
 	var index := tray.find({})
 	if index == -1 or not running or not is_same(ticket, next_to_cook()):
 		return
-	var was_empty := tray.count({}) == TRAY_SIZE
+	var first_plate := tray.count({}) == TRAY_SIZE
 	ticket.status = "Ready"
 	tray[index] = {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality}
-	if was_empty:
+	if first_plate and not scanner_equipped:
 		selected_slot = index
 	_mark_next_to_cook()
 	inventory_changed.emit()
@@ -332,25 +343,50 @@ func deliver(ticket: Dictionary) -> bool:
 	return true
 
 
-func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
+func award_points(base_points: int) -> int:
 	var multiplier := 2 if rush_active() else 1
+	var points := roundi(float(base_points * multiplier * satisfaction) / MAX_SATISFACTION)
+	score += points
+	return points
+
+
+func reduce_satisfaction(amount: int) -> void:
+	var previous := satisfaction
+	satisfaction = clampi(satisfaction - amount, 0, MAX_SATISFACTION)
+	if satisfaction != previous:
+		stats_changed.emit()
+
+
+func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
+	if ticket.status in ["Served", "Disappointed", "Expired"]:
+		return
 	ticket.status = status
 	ticket.complete = happy
 	if status == "Served":
 		streak += 1
 		var deadline: float = SPEED_TIP_TIME.get(ticket.dish, 22.5) + SPEED_TIP_LEVEL_ALLOWANCE[current_day]
+		if ticket.dish == Job.CHICKEN:
+			var fry_time := 0.0
+			for target in ticket.job.fry_targets:
+				fry_time += float(target)
+			# Give each ticket the same handling time after its required frying.
+			deadline += maxf(0.0, fry_time - 4.0)
 		var tip := speed_tip_bonus if clock - float(ticket.front_since) <= deadline else 0
 		var combo := (streak - 1) * combo_step_bonus if streak >= 2 else 0
 		speed_tips += tip
 		combo_bonus += combo
-		score += (score_happy + tip + combo) * multiplier
+		award_points(score_happy + tip + combo)
 		petot += petot_happy + (2 if tip > 0 else 0)
 	elif status == "Disappointed":
 		streak = 0
-		score += score_poor * multiplier
+		award_points(score_poor)
 		petot += petot_poor
 	else:
 		streak = 0
+	if status == "Expired":
+		satisfaction = maxi(0, satisfaction - late_order_penalty)
+	else:
+		satisfaction = MAX_SATISFACTION
 	orders.withdraw(ticket)
 	_mark_next_to_cook()
 	if delivery_order == ticket.id:

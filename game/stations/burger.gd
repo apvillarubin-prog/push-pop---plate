@@ -1,4 +1,4 @@
-﻿extends "res://game/stations/station.gd"
+extends "res://game/stations/station.gd"
 
 const TEXTURES := ["top_bun", "lettuce", "cheese", "tomato", "patty", "base_bun"]
 const TRAY_GAP := 16.0
@@ -31,12 +31,13 @@ func build() -> void:
 	_text(recipe_strip, "Target recipe", Rect2(24, 18, 260, 36), FONT_SEMIBOLD, 26, C_INK)
 	_text(recipe_strip, "Bottom to top", Rect2(24, 58, 260, 28), FONT_REGULAR, 18, C_MUTED)
 
-	var chip_x := 312.0
+	var chip_x := 256.0
+	var chip_width := minf(224.0, 1040.0 / job.goal.size() - 10.0)
 	for layer in job.goal:
-		var chip := _box_panel(recipe_strip, Rect2(chip_x, 26, 224, 60), C_PANEL, C_INK, 4)
-		_sprite(chip, UI.food(TEXTURES[layer]), Rect2(14, 10, 56, 40))
-		_text(chip, Job.LAYERS[layer], Rect2(80, 0, 134, 60), FONT_REGULAR, 20, C_INK)
-		chip_x += 242.0
+		var chip := _box_panel(recipe_strip, Rect2(chip_x, 26, chip_width, 60), C_PANEL, C_INK, 4)
+		_sprite(chip, UI.food(TEXTURES[layer]), Rect2(8, 10, 43, 40))
+		_text(chip, Job.LAYERS[layer], Rect2(56, 0, chip_width - 56, 60), FONT_REGULAR, 20, C_INK)
+		chip_x += chip_width + 10.0
 
 	var tray_count := job.stacks.size()
 	tray_width = (board.size.x - (tray_count - 1) * TRAY_GAP) / tray_count

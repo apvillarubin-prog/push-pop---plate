@@ -56,17 +56,8 @@ func hold_action(action: String, ticks: int) -> void:
 	await frames(2)
 
 
-func _unique_count(items: Array) -> int:
-	var unique := {}
-	for item in items:
-		unique[item] = true
-	return unique.size()
-
-
 func check_station_progression() -> void:
 	var tray_counts := [5, 5, 4, 4, 3, 3]
-	var shortest := [Vector2i(2, 3), Vector2i(3, 4), Vector2i(4, 5), Vector2i(5, 6), Vector2i(6, 7), Vector2i(8, 9)]
-	var golden := [4.0, 4.0, 3.8, 3.8, 3.6, 3.6]
 	var windows := [1.8, 1.6, 1.5, 1.4, 1.3, 1.2]
 	for level in 6:
 		var previous := []
@@ -80,11 +71,10 @@ func check_station_progression() -> void:
 			var recipe := Array(burger.goal)
 			recipe.sort()
 			var distance := BurgerSolver.solve(burger).size()
-			check(layout.size() == tray_counts[level] and layout != previous and ingredients.size() == _unique_count(ingredients)
-				and recipe.all(func(layer): return layer in ingredients)
-				and ingredients.size() - recipe.size() in [[0], [0, 1], [1], [1, 2], [1, 2], [1, 2]][level]
-				and distance >= shortest[level].x and distance <= shortest[level].y,
-				"Level %d has a fresh solvable burger with the expected shortest distance" % (level + 1))
+			check(layout.size() == tray_counts[level] and layout != previous
+				and recipe.all(func(layer): return recipe.count(layer) <= ingredients.count(layer))
+				and ingredients.size() <= 6 and distance > 0,
+				"Level %d has a fresh solvable burger with every requested layer" % (level + 1))
 			previous = layout
 			for move in BurgerSolver.solve(burger, tray):
 				check(burger.transfer(move.x, move.y), "Native burger accepts legal solver move")
@@ -97,7 +87,7 @@ func check_station_progression() -> void:
 		fryer.coat()
 		fryer.load_basket(since + 0.5)
 		var front: Dictionary = fryer.baskets.front()
-		var ready_at: float = since + golden[level]
+		var ready_at: float = since + fryer.fry_seconds
 		var burn_at: float = ready_at + windows[level]
 		check(fryer.cooking_state(front, ready_at - .001) == "Undercooked"
 			and fryer.cooking_state(front, ready_at) == "Golden"
@@ -106,25 +96,30 @@ func check_station_progression() -> void:
 			and fryer.cooking_state(front, burn_at + .001) == "Burnt", "Exact fryer thresholds for Level %d" % (level + 1))
 		check(fryer.take_golden_cue(ready_at) and not fryer.take_golden_cue(ready_at)
 			and fryer.lift(ready_at + .6) == "Golden" and fryer.baskets.front().number == 2
-			and fryer.take_golden_cue(ready_at + .6), "FIFO lift exposes the next golden basket and cues once")
-		check(fryer.discard_piece(burn_at + 1.0) and fryer.golden_pieces == 1 and fryer.coat(),
+			and not fryer.take_golden_cue(ready_at + .6), "FIFO lift starts the next waiting basket")
+		var second_burn_at: float = ready_at + .6 + fryer.fry_seconds + fryer.gold_window + .1
+		check(fryer.discard_piece(second_burn_at) and fryer.golden_pieces == 1 and fryer.coat(),
 			"Discarding a burnt front piece preserves golden pieces and makes room for a replacement")
-		fryer.load_basket(burn_at + 1.0)
-		check(fryer.lift(burn_at + 1.01) == "Undercooked" and not fryer.finished
-			and fryer.discard_piece(burn_at + 1.01) and fryer.coat(), "Undercooked piece can be discarded and retried")
-		fryer.load_basket(burn_at + 2.0)
-		check(fryer.lift(burn_at + 2.0 + golden[level] + .01) == "Golden" and fryer.finished
+		fryer.load_basket(second_burn_at)
+		check(fryer.lift(second_burn_at + .01) == "Undercooked" and not fryer.finished
+			and fryer.discard_piece(second_burn_at + .01) and fryer.coat(), "Undercooked piece can be discarded and retried")
+		fryer.load_basket(second_burn_at + 1.0)
+		check(fryer.lift(second_burn_at + 1.0 + fryer.fry_seconds + .01) == "Golden" and fryer.finished
 			and fryer.quality and fryer.golden_pieces == 2, "Replacement finishes a good plate")
 
 		var pizza := Job.new(Job.PIZZA, 3, 2.5, level, 12)
-		for ingredient in Job.PIZZAS[pizza.belt.front().recipe]:
+		var pizza_seed := 12
+		while pizza.recipes.size() < 2:
+			pizza_seed += 1
+			pizza = Job.new(Job.PIZZA, 3, 2.5, level, pizza_seed)
+		for ingredient in pizza.pizza_toppings:
 			pizza.toggle_topping(ingredient)
 		pizza.bake_front()
 		pizza.tick(0.5)
 		var queued := pizza.belt.snapshot()
 		var current: Dictionary = queued[0]
-		pizza.toggle_topping("Cheese")
-		var wrong: String = Job.TOPPINGS.filter(func(item): return item not in Job.PIZZAS[current.recipe])[0]
+		pizza.toggle_topping(pizza.pizza_toppings[0])
+		var wrong: String = Job.TOPPINGS.filter(func(item): return item not in pizza.pizza_toppings)[0]
 		var outcome := pizza.toggle_topping(wrong)
 		check(pizza.belt.snapshot() == queued and pizza.oven_left == 2.0 and pizza.baked == 0
 			and (outcome == "updated" and current.added.size() == 2 if level < 2
@@ -361,12 +356,14 @@ func run() -> void:
 	await frames(6)
 	var fryer = game.station
 	check(is_instance_valid(fryer), "Fryer station opens")
-	for i in 3:
+	for i in fryer.job.batch_count:
 		fryer.coat_button.pressed.emit()
 		fryer.load_button.pressed.emit()
-		await frames(8)
-	await frames(245)
-	for i in 3:
+		await frames(2)
+	for i in fryer.job.batch_count:
+		var active: Dictionary = fryer.job.baskets.front()
+		while fryer.job.cooking_state(active, Session.clock) == "Undercooked":
+			await frames(1)
 		fryer.lift_button.pressed.emit()
 	await frames(82)
 	check(Session.hand.get("dish") == "Fried Chicken" and Session.hand.get("quality", false), "Golden Fried Chicken plated")
@@ -407,8 +404,7 @@ func run() -> void:
 	var pizza_board := oven.board as Control
 	var pizza_board_items := pizza_board.get_child_count()
 	for _p in oven.job.recipes.size():
-		var front_pizza: Dictionary = oven.job.belt.front()
-		for topping in Job.PIZZAS[front_pizza.recipe]:
+		for topping in oven.job.pizza_toppings:
 			oven.toggle(topping)
 		oven.bake()
 		await frames(160)

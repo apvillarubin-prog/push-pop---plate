@@ -73,6 +73,25 @@ func cross_door(to_kitchen: bool) -> void:
 	Input.action_release("move_down")
 	await wait(.1)
 	check(game.in_kitchen == to_kitchen, "Used the service doorway")
+	var panel: Control = game.hud.satisfaction_panel
+	var stars: Control = game.hud.star_panel
+	var stats: Control = game.hud.get_node("HudRoot/StatsHUD")
+	var window := get_window()
+	var original_size := window.size
+	var original_time := Session.time_left
+	for dimensions in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
+		window.size = dimensions
+		Session.time_left = Session.rush_threshold()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var bounds := screen_rect(panel, Rect2(Vector2.ZERO, panel.size))
+		check(get_viewport().get_visible_rect().encloses(bounds)
+			and not bounds.intersects(screen_rect(stars, Rect2(Vector2.ZERO, stars.size)))
+			and not bounds.intersects(screen_rect(stats, Rect2(Vector2.ZERO, stats.size))),
+			"Satisfaction panel fits in rush at %s" % dimensions)
+	window.size = original_size
+	Session.time_left = original_time
+	await get_tree().process_frame
 	var belt: Control = game.hud.tray_belt
 	var hint: Control = game.hud.hint_panel
 	var belt_rect := screen_rect(belt, Rect2(Vector2.ZERO, belt.size))
@@ -97,14 +116,28 @@ func cook(ticket: Dictionary) -> void:
 		check(false, "Cooking station opened for ticket #%02d" % ticket.id)
 		return
 	check(is_same(station.ticket, ticket), "The station opened this customer's ticket")
+	var timer: float = game.cleaning.until_drain
+	await wait(.1)
+	check(is_equal_approx(game.cleaning.until_drain, timer), "Cooking freezes the existing mess timer")
 	if ticket.dish == Job.BURGER:
-		for move in BurgerSolver.solve(station.job):
+		var moves := BurgerSolver.solve(station.job)
+		if not moves.is_empty():
+			var pick := BurgerInput.pick_point(station, moves[0].x)
+			BurgerInput.button(station, pick, true, false)
+			check(station.source >= 0, "Grabbed a burger layer while the cleaning event is active")
+			var cancel := InputEventKey.new()
+			cancel.physical_keycode = KEY_Q
+			cancel.pressed = true
+			get_viewport().push_input(cancel, true)
+			await wait(.25)
+			check(station.source == -1 and Session.scanner_cooldown == 0.0,
+				"Q still cancels the burger drag without activating the scanner")
+		for move in moves:
 			BurgerInput.transfer(station, move.x, move.y)
 			await wait(.25)
 	else:
 		for _pizza in station.job.recipes.size():
-			var front: Dictionary = station.job.belt.front()
-			for ingredient in Job.PIZZAS[front.recipe]:
+			for ingredient in station.job.pizza_toppings:
 				station.toggle(ingredient)
 			station.bake()
 			await wait(station.job.bake_seconds + .12)
@@ -119,7 +152,7 @@ func approach(ticket: Dictionary) -> void:
 	await get_tree().physics_frame
 
 
-func serve(ticket: Dictionary, index: int, expected_next: int) -> void:
+func serve(ticket: Dictionary, index: int, expected_next: int, expected_award := -1) -> void:
 	await approach(ticket)
 	await interact()
 	var puzzle: Control = game.station
@@ -127,6 +160,8 @@ func serve(ticket: Dictionary, index: int, expected_next: int) -> void:
 		check(false, "Tray Trail opened for #%02d" % ticket.id)
 		return
 	var before := Session.score
+	var satisfaction := Session.satisfaction
+	var multiplier := 2 if Session.rush_active() else 1
 	var tips := Session.speed_tips
 	var combo := Session.combo_bonus
 	var prior_slots := Session.tray.duplicate(true)
@@ -141,8 +176,11 @@ func serve(ticket: Dictionary, index: int, expected_next: int) -> void:
 		and Session.selected_slot == expected_next and Session.delivery_order == 0,
 		"Only slot %d cleared after serving its own customer" % (index + 1))
 	var award := Session.score_happy + Session.speed_tips - tips + Session.combo_bonus - combo
-	check(Session.score == before + award and not Session.deliver(ticket),
-		"Ticket #%02d awarded its normal score exactly once" % ticket.id)
+	var actual := Session.score - before
+	check(actual == roundi(award * multiplier * satisfaction / 100.0)
+		and (expected_award < 0 or actual == expected_award)
+		and Session.satisfaction == 100 and not Session.deliver(ticket),
+		"Ticket #%02d used pre-handoff satisfaction once and refilled the bar" % ticket.id)
 	print("Handoff slot %d, ticket #%02d, customer #%02d, award %d, total %d" %
 		[index + 1, ticket.id, ticket.customer, Session.score - before, Session.score])
 
@@ -150,15 +188,18 @@ func serve(ticket: Dictionary, index: int, expected_next: int) -> void:
 func test_trip() -> void:
 	var belt: Control = game.hud.tray_belt
 	var original_position := belt.position
-	check(belt.captions[0].text.is_empty() and belt.icons[0].texture == null
-		and belt.keys.map(func(key): return key.text) == ["1", "2", "3"], "Empty slots show their numbers only")
+	check(belt.captions[1].text.is_empty() and belt.icons[1].texture == null
+		and belt.keys.map(func(key): return key.text) == ["1", "2", "3", "4"], "Empty slots show their numbers only")
 	var tickets := await accept_orders()
 	check(Audio.stream != null and Audio.stream.resource_path.ends_with("order_received.wav"),
 		"Accepting a ticket plays the new order cue")
 	check(tickets.size() == 3, "Accepted all three customers at the register")
 	if tickets.size() != 3:
 		return
+	game.cleaning.event_in = 0.0
+	await get_tree().process_frame
 	await cross_door(true)
+	check(game.cleaning.tree != null, "Cleaning event stays active while the chef cooks and serves")
 	check(belt.position == original_position, "Belt keeps the same anchor in the kitchen")
 	for i in tickets.size():
 		await cook(tickets[i])
@@ -173,8 +214,13 @@ func test_trip() -> void:
 	await interact()
 	check(game.station == null and game.hud.notice_label.text == "Tray full — deliver a dish first",
 		"A full belt gives a clear message at the station")
+	var carried := Session.tray.duplicate(true)
+	select_key(KEY_1)
+	check(Session.hand.is_empty() and Session.tray == carried, "Selecting the scanner preserves all plates")
 	await cross_door(false)
-	check(game.hud.tray_belt.captions[1].text == "#02" and game.hud.tray_belt.captions[2].text == "#03",
+	check(Session.tray == carried and Session.selected_slot == Session.SCANNER_SLOT, "Changing rooms preserves the scanner and all plates")
+	select_key(KEY_2)
+	check(game.hud.tray_belt.captions[2].text == "#02" and game.hud.tray_belt.captions[3].text == "#03",
 		"Identical icons show different ticket numbers")
 
 	await approach(tickets[1])
@@ -182,30 +228,37 @@ func test_trip() -> void:
 	check(game.station == null and Session.tray_full()
 		and game.hud.notice_label.text == "This plate belongs to customer #01.",
 		"Wrong customer keeps the plate and shows its owner")
-	select_key(KEY_2)
+	select_key(KEY_3)
 	check(Session.selected_slot == 1 and Session.hand.get("order") == tickets[1].id
 		and game.chef.dish_icon.texture == DinerUI.dish_icon(Job.PIZZA),
-		"Key 2 updates the pizza in the chef's hands")
+		"Key 3 updates the pizza in the chef's hands")
 	await interact()
 	check(game.station != null and Session.delivery_order == tickets[1].id, "Second slot opens its own locked delivery")
 	if game.station:
-		select_key(KEY_3)
+		select_key(KEY_4)
 		check(not Session.select_slot(2) and Session.selected_slot == 1, "Cannot switch plates in an open puzzle")
 		await press_action(&"ui_cancel")
 	check(Session.tray_full() and Session.delivery_order == 0 and Session.hand.get("order") == tickets[1].id
 		and Session.score == 0, "Cancel keeps all plates and releases the lock")
-	await serve(tickets[1], 1, 2)
+	Session.satisfaction = 80
+	tickets[1].front_since = Session.clock - 100.0
+	await serve(tickets[1], 1, 2, 200)
 	check(Audio.customer_voice_player.stream != null
 		and Audio.customer_voice_player.stream.resource_path.ends_with("customer_happy.wav"),
 		"Successful service plays the happy voice line")
 	check(Session.tray[2].get("order") == tickets[2].id and Session.tray[1].is_empty(),
-		"Slot 3 remains on key 3 after slot 2 is emptied")
-	select_key(KEY_3)
-	await serve(tickets[2], 2, 0)
-	select_key(KEY_1)
+		"Slot 4 remains on key 4 after slot 3 is emptied")
+	select_key(KEY_4)
+	Session.time_left = Session.rush_threshold() - 1.0
+	Session.streak = 0
+	Session.satisfaction = 80
+	tickets[2].front_since = Session.clock - 100.0
+	await serve(tickets[2], 2, 0, 400)
+	Session.time_left = Session.rush_threshold() + 20.0
+	select_key(KEY_2)
 	await serve(tickets[0], 0, -1)
 	check(game.diner.correct == 3 and Session.orders.is_empty() and not game.chef.plate.visible,
-		"One kitchen trip served all three customers in slot order 2, 3, 1")
+		"One kitchen trip served all three customers in slot order 3, 4, 2")
 
 
 func test_expiration() -> void:
@@ -223,7 +276,7 @@ func test_expiration() -> void:
 		for ticket in tickets:
 			Session._plate_ticket(ticket, true)
 	check(Session.tray_full() and Session.score == 0, "Dev plating uses the belt and awards no points")
-	var button: Button = game.hud.tray_belt.buttons[1]
+	var button: Button = game.hud.tray_belt.buttons[2]
 	var point := button.get_global_transform_with_canvas() * (button.size / 2.0)
 	for pressed in [true, false]:
 		var click := InputEventMouseButton.new()
@@ -232,7 +285,7 @@ func test_expiration() -> void:
 		click.pressed = pressed
 		get_viewport().push_input(click, true)
 	check(Session.selected_slot == 1, "The second tray circle is clickable")
-	button = game.hud.tray_belt.buttons[0]
+	button = game.hud.tray_belt.buttons[1]
 	point = button.get_global_transform_with_canvas() * (button.size / 2.0)
 	for pressed in [true, false]:
 		var touch := InputEventScreenTouch.new()
@@ -242,12 +295,14 @@ func test_expiration() -> void:
 		get_viewport().push_input(touch, true)
 		await get_tree().process_frame
 	check(Session.selected_slot == 0, "A touch tap selects the first tray circle")
-	select_key(KEY_2)
+	select_key(KEY_3)
 	var before := Session.tray.duplicate(true)
 	Audio.customer_voice_player.stop()
 	tickets[1].left = 0.02
 	await wait(.16)
 	before[1] = {}
+	check(Session.satisfaction == 85 and game.hud.satisfaction_label.text == "Satisfaction 85%",
+		"An accepted order expires once and lowers the visible bar by 15 points")
 	check(Session.tray == before and tickets[1].status == "Expired" and game.diner.expired == 1
 		and Session.selected_slot == 2 and Session.hand.get("order") == tickets[2].id,
 		"Expiry clears only the matching duplicate dish and selects the next occupied slot")

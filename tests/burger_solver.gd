@@ -22,7 +22,7 @@ static func solve(job: NativeCookingJob, target := -1) -> Array:
 			if state[source].is_empty():
 				continue
 			for dest in state.size():
-				if source == dest or (not state[dest].is_empty() and state[dest].back() <= state[source].back()):
+				if source == dest or (not state[dest].is_empty() and state[dest].back() < state[source].back()):
 					continue
 				var next := state.duplicate(true)
 				next[dest].append(next[source].pop_back())

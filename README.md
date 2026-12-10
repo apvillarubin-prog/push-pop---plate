@@ -26,7 +26,8 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | --- | --- | --- |
 | Move | **WASD** or arrow keys | Hold the on-screen arrows |
 | Take an order, open a station, or start Tray Trail | **E** | Tap **USE** |
-| Select a carried plate | **1**, **2**, **3**, or click a tray slot | Tap a tray slot |
+| Select a carried plate | **2**, **3**, **4**, or click a tray slot | Tap a tray slot |
+| Scan for dirt | Select slot **1** and press **Q** in the diner | |
 | Use station controls | Click, or select with **Tab** and activate with **Enter** | Tap the controls |
 | Move a burger ingredient | Drag the top ingredient with the mouse | Press and drag with one finger |
 | Slide a Tray Trail tile into the empty space | Click or drag an adjacent tile | Tap or drag an adjacent tile |
@@ -37,13 +38,13 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 1. **Take an order.** Press **E** at the register to take an order. Customers already in line go first. If the line is empty, the next customer can order immediately. You can have up to three active orders.
 2. **Enter the kitchen.** Walk through the south service door. The HUD marks the oldest uncooked ticket **NEXT**. Use the station for that dish.
 3. **Fill the tray belt.** Each finished dish enters the first empty slot, up to three. Ready tickets stay in the queue while you cook the next order. Closing a station saves your progress as the shift, patience, and active cooking timers continue.
-4. **Deliver your plates.** Return through the south service door and choose a plate with **1**, **2**, **3**, or its tray circle. Serve ready orders in any order. Interact at the selected plate's customer to open **Tray Trail**, then connect the arrows from the chef to the table. Canceling keeps the plate while its ticket is active. A handoff or expiration clears just that plate's slot.
+4. **Deliver your plates.** Return through the south service door and choose a plate with **2**, **3**, **4**, or its tray circle. Serve ready orders in any order. Interact at the selected plate's customer to open **Tray Trail**, then connect the arrows from the chef to the table. Canceling keeps the plate while its ticket is active. A handoff or expiration clears just that plate's slot.
 
 | Dish | Station | Minigame |
 | --- | --- | --- |
 | **Burger** | Left grill | Press the top ingredient, drag it to another tray, and release anywhere inside that tray. You can drop onto an empty tray or a larger layer. Follow the bottom-to-top recipe and finish on any tray. |
-| **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket**, then **Lift Front** while the cursor is in gold. Use **Discard & Retry** for an undercooked or burnt piece. Good pieces count toward the plate while you cook replacements. |
-| **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Finish all three pizzas in belt order. You can top the next dough while the current one bakes. |
+| **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket**, then **Lift Front** while the cursor is in gold. Each ticket requests two or three pieces with distinct saved gold zones. The front basket fries while the rest wait. Use **Discard & Retry** for an undercooked or burnt piece. Good pieces count toward the plate while you cook replacements. |
+| **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Bake the ticket's two or three segments in belt order. Each segment uses a different single ingredient from the station's bins. You can top the next dough while the current segment bakes. |
 
 ### Shift Progression
 
@@ -60,21 +61,31 @@ Customers also arrive on their own at the listed intervals when you are away fro
 
 Halfway through each shift, a bell rings and the soundtrack switches to rush music. Deliveries accepted from the **halfway mark until the clock runs out** earn **2× points**, including any speed tips and combo bonuses. Petot and delivery counts are unaffected. At **0:10**, the timer turns red, the whole screen pulses lightly, and a short–long beep pair repeats every two seconds until the shift ends.
 
+### Cleaning Events
+
+Equip the scanner in slot **1** and press **Q** in the diner. The scan reveals spills, aisle interaction markers, and tree connections for three seconds, with a five-second cooldown. Stand near the aisle marker and press **E** to clean. Clear a spill's children before cleaning it, and finish with the source. Each spill is worth 25 base points, with a 75-point completion bonus on the source. Spawn locations are checked against the diner's collision layout using the chef's full collision shape.
+
+### Customer Satisfaction
+
+Every shift starts at 100%. A new mess gets 10 seconds of grace, then drains one percentage point every three seconds until cleanup. The mess timer pauses in tutorials, menus, and station overlays. An accepted order that expires costs 15 percentage points. Customers who leave the register before ordering have no effect.
+
+Food and cleaning points are multiplied by rush and the current satisfaction percentage, then rounded once. Serving a dish refills satisfaction after the score is awarded. Petot earnings use their normal rules.
+
 ### Station Progression
 
 Level numbers match the day numbers shown in the game. The difficulty tiers are Levels 1–2, Levels 3–4, and Levels 5–6. Adjust station difficulty in [station_difficulty.h](native/src/station_difficulty.h).
 
-| Level | Burger trays | Spare ingredients | Chicken turns golden | Time to lift | Pizza rules | Tray Trail slides |
+| Level | Burger trays | Spare ingredients | Gold zone starts | Time to lift | Pizza rules | Tray Trail slides |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
-| 1 | 5 | 0 | 4.0 s | 1.8 s | Fixed bins and normal topping toggles | 2–3 |
-| 2 | 5 | 0–1 | 4.0 s | 1.6 s | Fixed bins and normal topping toggles | 2–3 |
-| 3 | 4 | 1 | 3.8 s | 1.5 s | A wrong topping clears the current dough | 3–5 |
-| 4 | 4 | 1–2 | 3.8 s | 1.4 s | A wrong topping clears the current dough | 3–5 |
-| 5 | 3 | 1–2 | 3.6 s | 1.3 s | Same reset, randomized swaps after 3.0–4.5 s | 4–6 |
-| 6 | 3 | 1–2 | 3.6 s | 1.2 s | Same reset, randomized swaps after 2.5–4.0 s | 4–6 |
+| 1 | 5 | 0 | 1.7 / 4.0 / 7.3 s | 1.8 s | Fixed bins and normal topping toggles | 2–3 |
+| 2 | 5 | 0–1 | 1.7 / 4.0 / 7.3 s | 1.6 s | Fixed bins and normal topping toggles | 2–3 |
+| 3 | 4 | 1 | 1.7 / 4.0 / 7.3 s | 1.5 s | A wrong topping clears the current dough | 3–5 |
+| 4 | 4 | 1–2 | 1.7 / 4.0 / 7.3 s | 1.4 s | A wrong topping clears the current dough | 3–5 |
+| 5 | 3 | 1–2 | 1.7 / 4.0 / 7.3 s | 1.3 s | Same reset, randomized swaps after 3.0–4.5 s | 4–6 |
+| 6 | 3 | 1–2 | 1.7 / 4.0 / 7.3 s | 1.2 s | Same reset, randomized swaps after 2.5–4.0 s | 4–6 |
 
 - **Burger.** Drag the top ingredient onto another tray and build the displayed recipe exactly. Keep spare ingredients on other trays or move them to uncover a recipe layer. An invalid drop or canceled drag returns the ingredient to where it started. Press **Esc** during a drag to cancel it. Difficulty uses the shortest solution to any valid finish.
-- **Fried Chicken.** The front basket's cursor moves through white, gold, and black for undercooked, golden, and burnt. Cooking continues while the station is closed and freezes when the game is paused. Discard a bad piece and load a replacement at the back of the queue.
+- **Fried Chicken.** The front basket's cursor moves through white, gold, and black for undercooked, golden, and burnt. The front basket continues cooking while the station is closed and freezes when the game is paused. Discard a bad piece and load a replacement with that piece's saved target.
 - **Pizza.** From Level 3, a wrong topping clears only the toppings on the current dough. Baked pizzas, oven timers, and queue order are preserved. On Levels 5–6, two bins briefly highlight before swapping positions, with each ingredient's icon, label, and click target moving together.
 
 Each new ticket uses its level's rules and keeps its progress when the station reopens. Pizza bins retain their positions and get a fresh interval before the next swap on reopening.
@@ -90,8 +101,9 @@ The game exposes its C++ data structures to GDScript through [Godot GDExtension]
 | Customer line | FIFO queue | Arrivals join the back. The cashier takes the order from the customer at the front. |
 | Order tickets | FIFO queue | Accepted tickets join the back. Cooking takes the oldest ticket that still needs food. Delivering a selected ready plate removes its own ticket. |
 | Burger trays | Three to five LIFO stacks | A legal move pops the top layer from one tray and pushes it onto another. The puzzle is solved when any tray matches the target stack. |
-| Fryer baskets | FIFO queue | Loading adds a basket and its start time at the back. Lifting takes the front basket and grades it by elapsed cooking time. |
-| Pizza belt | FIFO queue | Each dough stores its recipe and selected toppings. Starting a bake takes the front dough off the belt and exposes the next one. |
+| Fryer baskets | FIFO queue | Loading adds a basket at the back. Its timer starts at the front, where lifting grades it against its own saved gold zone. |
+| Pizza belt | FIFO queue | Each segment keeps a distinct saved recipe and its selected toppings. Baking the final requested segment completes the plate. |
+| Cleaning spills | Tree | Leaves can be cleaned immediately. A parent unlocks after all its children are clean, and cleaning the root completes the event. |
 | Tray Trail serving route | Singly linked list | The chef is the head. Each tile links to its neighbor when its outgoing arrow meets that neighbor's incoming edge. The customer is the tail, with a null next link. |
 
 - **Queue (first in, first out).** `KitchenQueue` uses `std::deque<Variant>`. `enqueue()` adds an item to the back, `front()` reads the oldest item, and `dequeue()` removes it. `withdraw()` lets a customer leave the line or an expired ticket leave the queue without changing the order of the remaining entries.

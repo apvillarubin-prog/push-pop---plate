@@ -116,28 +116,26 @@ func cook(dish: String, practice: bool) -> void:
 			station._coat()
 			station._load()
 			await wait(.14)
-		await wait(station.job.fry_seconds + .06)
 		for i in station.job.batch_count:
+			var basket: Dictionary = station.job.baskets.front()
+			await wait(maxf(.01, basket.since + station.job.fry_seconds - Session.clock + .06))
 			station._lift()
 			await wait(.10)
 	else:
 		var initial_order: PackedInt32Array = station.job.bin_order
 		if practice:
 			var pizza: Dictionary = station.job.belt.front()
-			station.toggle("Cheese")
 			for ingredient in Job.TOPPINGS:
-				if ingredient not in Job.PIZZAS[pizza.recipe]:
+				if ingredient not in station.job.pizza_toppings:
 					station.toggle(ingredient)
 					if Session.current_day < 2:
 						station.toggle(ingredient)
-						station.toggle("Cheese")
 					break
 			check(pizza.added.is_empty(), "pizza correction can recover")
 			mistakes.append("pizza correction")
 			await wait(2.0)
 		for i in station.job.recipes.size():
-			var front: Dictionary = station.job.belt.front()
-			for topping in Job.PIZZAS[front.recipe]:
+			for topping in station.job.pizza_toppings:
 				while station.sliding:
 					await wait(.08)
 				station.toggle(topping)

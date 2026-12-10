@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <deque>
 #include <random>
 
 #include "burger_layout.h"
@@ -21,7 +22,6 @@ class NativeCookingJob : public RefCounted {
     Ref<KitchenQueue> baskets;
     Ref<KitchenQueue> belt;
     Array recipes;
-    Dictionary requirements;
     Array allowed_toppings;
     int64_t batch_count = 2;
     int64_t coated = 0;
@@ -30,7 +30,9 @@ class NativeCookingJob : public RefCounted {
     int64_t golden_pieces = 0;
     String rejected_piece;
     int64_t baked = 0;
-    double fry_seconds = 0.0;
+    std::vector<double> chicken_targets;
+    std::deque<int> pending_pieces;
+    int rejected_index = -1;
     double gold_window = 0.0;
     double bake_seconds = 0.0;
     double oven_left = 0.0;
@@ -48,23 +50,49 @@ class NativeCookingJob : public RefCounted {
     PackedInt32Array bin_order;
     PackedInt32Array pending_swap;
     inline static std::array<int, STATION_DIFFICULTY.size()> previous_deal{};
+    inline static int previous_burger = -1;
+
+    void start_front_basket(double now) {
+        if (!baskets->is_empty()) {
+            Dictionary front = baskets->front();
+            if (static_cast<double>(front["since"]) < 0.0) {
+                front["since"] = now;
+            }
+        }
+    }
+
+    int next_variant(int count, int &previous) {
+        int choice = std::uniform_int_distribution<int>(0, count - 1)(random);
+        if (choice == previous) {
+            choice = (choice + 1 + std::uniform_int_distribution<int>(0, count - 2)(random)) % count;
+        }
+        previous = choice;
+        return choice;
+    }
 
     void deal_burger(int level, const StationDifficulty &settings) {
-        std::vector<int> ingredients{0, 4, 5};
-        std::vector<int> extras{1};
-        if (settings.layers == 4) {
-            ingredients.push_back(1);
-            extras = {2, 3};
-        }
-        std::sort(ingredients.begin(), ingredients.end());
-        std::vector<bool> required;
+        static const std::vector<std::vector<int>> fillings{
+            {1}, {4}, {4, 4}, {1, 2, 4}, {2, 4}, {1, 3, 4}, {1, 2, 3, 4},
+        };
+        const int variant = next_variant(level < 2 ? 3 : (level < 4 ? 6 : 7), previous_burger);
+        std::vector<int> ingredients = fillings[variant];
+        ingredients.insert(ingredients.begin(), 0);
+        ingredients.push_back(5);
         for (auto layer = ingredients.rbegin(); layer != ingredients.rend(); ++layer) {
             goal.append(*layer);
         }
-        int count = std::uniform_int_distribution<int>(settings.min_extras, settings.max_extras)(random);
+        std::vector<int> extras;
+        for (int ingredient = 1; ingredient < 5; ++ingredient) {
+            if (!goal.has(ingredient)) {
+                extras.push_back(ingredient);
+            }
+        }
         std::shuffle(extras.begin(), extras.end(), random);
+        const int count = std::min<int>({static_cast<int>(extras.size()), 6 - static_cast<int>(ingredients.size()),
+                std::uniform_int_distribution<int>(settings.min_extras, settings.max_extras)(random)});
         ingredients.insert(ingredients.end(), extras.begin(), extras.begin() + count);
         std::sort(ingredients.begin(), ingredients.end());
+        std::vector<bool> required;
         for (int ingredient : ingredients) {
             required.push_back(goal.has(ingredient));
         }
@@ -81,8 +109,7 @@ class NativeCookingJob : public RefCounted {
             // The farthest reachable unsolved board works if the target range was edited.
             int best = 0;
             for (int state = 1; state < static_cast<int>(distances.size()); ++state) {
-                if (state != previous_deal[level] && state % uniform_stack != 0 &&
-                        distances[state] > distances[best]) {
+                if (state % uniform_stack != 0 && distances[state] > distances[best]) {
                     best = state;
                 }
             }
@@ -131,6 +158,9 @@ protected:
         BIND_STATE(OBJECT, baskets);
         BIND_STATE(OBJECT, belt);
         BIND_STATE(ARRAY, recipes);
+        BIND_STATE(ARRAY, pizza_toppings);
+        BIND_STATE(ARRAY, fry_targets);
+        BIND_STATE(INT, current_piece);
         BIND_STATE(INT, batch_count);
         BIND_STATE(INT, coated);
         BIND_STATE(INT, loaded);
@@ -159,11 +189,18 @@ public:
         baskets.instantiate();
         belt.instantiate();
         dish = food;
-        batch_count = std::max<int64_t>(2, batch);
+        batch_count = std::clamp<int64_t>(batch, 2, 3);
         const int level = std::clamp<int64_t>(level_index, 0, STATION_DIFFICULTY.size() - 1);
         const auto &settings = STATION_DIFFICULTY[level];
         random.seed(seed);
-        fry_seconds = settings.golden;
+        if (dish == "Fried Chicken") {
+            std::array<double, 3> starts{1.7, 4.0, 7.3};
+            std::shuffle(starts.begin(), starts.end(), random);
+            chicken_targets.assign(starts.begin(), starts.begin() + batch_count);
+            for (int piece = 0; piece < batch_count; ++piece) {
+                pending_pieces.push_back(piece);
+            }
+        }
         gold_window = settings.lift_window;
         reset_toppings = settings.reset_toppings;
         min_bin_interval = settings.min_bin_interval;
@@ -178,20 +215,24 @@ public:
             }
             deal_burger(level, settings);
         } else if (dish == "Pizza") {
-            requirements = pizza_recipes;
+            (void)pizza_recipes;
             allowed_toppings = toppings;
+
+            std::vector<int64_t> ingredients;
             for (int64_t i = 0; i < toppings.size(); ++i) {
+                ingredients.push_back(i);
                 bin_order.append(i);
             }
-            const Array names = requirements.keys();
-            const int64_t rotation = names.is_empty() ? 0 :
-                    std::uniform_int_distribution<int64_t>(0, names.size() - 1)(random);
-            for (int64_t index = 0; index < names.size(); ++index) {
-                const int64_t offset = (index + rotation) % names.size();
-                const Variant recipe = names[(offset + names.size()) % names.size()];
-                recipes.append(recipe);
+            std::shuffle(ingredients.begin(), ingredients.end(), random);
+            const int segment_count = std::min<int64_t>(ingredients.size(),
+                    std::uniform_int_distribution<int>(2, 3)(random));
+            for (int index = 0; index < segment_count; ++index) {
+                Array target;
+                target.append(toppings[ingredients[index]]);
+                recipes.append(target);
                 Dictionary pizza;
-                pizza["recipe"] = recipe;
+                pizza["recipe"] = "Segment " + String::num_int64(index + 1);
+                pizza["segment"] = index;
                 pizza["added"] = Array();
                 belt->enqueue(pizza);
             }
@@ -205,7 +246,7 @@ public:
             return false;
         }
         return !stacks[source]->is_empty() &&
-                (stacks[dest]->is_empty() || stacks[source]->top() < stacks[dest]->top());
+                (stacks[dest]->is_empty() || stacks[source]->top() <= stacks[dest]->top());
     }
 
     bool transfer(int64_t source, int64_t dest) {
@@ -237,20 +278,29 @@ public:
     }
 
     bool load_basket(double now) {
-        if (coated == 0) {
+        if (coated == 0 || pending_pieces.empty()) {
             return false;
         }
         --coated;
         ++loaded;
         Dictionary basket;
         basket["number"] = loaded;
-        basket["since"] = now;
+        basket["since"] = -1.0;
+        basket["piece"] = pending_pieces.front();
+        pending_pieces.pop_front();
         baskets->enqueue(basket);
+        if (rejected_piece.is_empty()) {
+            start_front_basket(now);
+        }
         return true;
     }
 
     String cooking_state(const Dictionary &basket, double now) const {
-        const double golden_at = static_cast<double>(basket["since"]) + fry_seconds;
+        const double since = basket["since"];
+        if (since < 0.0) {
+            return "Queued";
+        }
+        const double golden_at = since + chicken_targets[static_cast<int>(basket["piece"])];
         if (now < golden_at) {
             return "Undercooked";
         }
@@ -274,13 +324,16 @@ public:
         if (!baskets.is_valid() || baskets->is_empty() || !rejected_piece.is_empty()) {
             return {};
         }
-        const String result = cooking_state(baskets->dequeue(), now);
+        const Dictionary basket = baskets->dequeue();
+        const String result = cooking_state(basket, now);
         ++lifted;
         if (result == "Golden") {
             ++golden_pieces;
             finished = golden_pieces == batch_count;
+            start_front_basket(now);
         } else {
             rejected_piece = result;
+            rejected_index = basket["piece"];
         }
         return result;
     }
@@ -296,9 +349,13 @@ public:
         }
         if (!rejected_piece.is_empty()) {
             rejected_piece = String();
+            pending_pieces.push_back(rejected_index);
+            rejected_index = -1;
         } else {
-            baskets->dequeue();
+            const Dictionary basket = baskets->dequeue();
+            pending_pieces.push_back(basket["piece"]);
         }
+        start_front_basket(now);
         return true;
     }
 
@@ -308,14 +365,17 @@ public:
         }
         const Dictionary pizza = belt->front();
         Array added = pizza["added"];
-        if (added.has(ingredient)) {
-            added.erase(ingredient);
-        } else {
-            const Array required = requirements[pizza["recipe"]];
-            if (reset_toppings && !required.has(ingredient)) {
-                added.clear();
-                return "reset";
+        const Array target = recipes[pizza["segment"]];
+        const int64_t needed = target.count(ingredient);
+        if (reset_toppings && needed == 0) {
+            added.clear();
+            return "reset";
+        }
+        if (added.count(ingredient) == std::max<int64_t>(1, needed)) {
+            while (added.has(ingredient)) {
+                added.erase(ingredient);
             }
+        } else {
             added.append(ingredient);
         }
         return "updated";
@@ -366,13 +426,13 @@ public:
             return false;
         }
         const Dictionary pizza = belt->front();
-        const Array required = requirements[pizza["recipe"]];
         const Array added = pizza["added"];
-        if (required.size() != added.size()) {
+        const Array target = recipes[pizza["segment"]];
+        if (target.size() != added.size()) {
             return false;
         }
-        for (int64_t index = 0; index < required.size(); ++index) {
-            if (!added.has(required[index])) {
+        for (int64_t index = 0; index < target.size(); ++index) {
+            if (added.count(target[index]) != target.count(target[index])) {
                 return false;
             }
         }
@@ -407,7 +467,32 @@ public:
     TypedArray<int64_t> get_goal() const { return goal.duplicate(); }
     Ref<KitchenQueue> get_baskets() const { return baskets; }
     Ref<KitchenQueue> get_belt() const { return belt; }
-    Array get_recipes() const { return recipes.duplicate(); }
+    Array get_recipes() const { return recipes.duplicate(true); }
+    Array get_pizza_toppings() const {
+        if (!belt.is_valid() || belt->is_empty()) {
+            return {};
+        }
+        const Dictionary pizza = belt->front();
+        const Array target = recipes[pizza["segment"]];
+        return target.duplicate();
+    }
+    Array get_fry_targets() const {
+        Array result;
+        for (double target : chicken_targets) {
+            result.append(target);
+        }
+        return result;
+    }
+    int64_t get_current_piece() const {
+        if (baskets.is_valid() && !baskets->is_empty()) {
+            const Dictionary basket = baskets->front();
+            return basket["piece"];
+        }
+        if (rejected_index >= 0) {
+            return rejected_index;
+        }
+        return pending_pieces.empty() ? -1 : pending_pieces.front();
+    }
     int64_t get_batch_count() const { return batch_count; }
     int64_t get_coated() const { return coated; }
     int64_t get_loaded() const { return loaded; }
@@ -415,7 +500,10 @@ public:
     int64_t get_golden_pieces() const { return golden_pieces; }
     String get_rejected_piece() const { return rejected_piece; }
     int64_t get_baked() const { return baked; }
-    double get_fry_seconds() const { return fry_seconds; }
+    double get_fry_seconds() const {
+        const int64_t piece = get_current_piece();
+        return piece >= 0 ? chicken_targets[piece] : 0.0;
+    }
     double get_gold_window() const { return gold_window; }
     double get_bake_seconds() const { return bake_seconds; }
     double get_oven_left() const { return oven_left; }
