@@ -615,7 +615,7 @@ func _draw_kitchen() -> void:
 		4:
 			_plate_stacks(Vector2(675, 271))
 		5:
-			for x in [308, 752]:
+			for x in [308, 525, 752]:
 				_lamp(Vector2(x, 151), 56)
 			_steam(Vector2(OVEN_CENTER_X - 12.0, 154))
 
