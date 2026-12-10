@@ -35,7 +35,7 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | Pause or resume during a shift | **P** anywhere, **Esc** outside a station, or the HUD pause button | Tap the HUD pause button |
 | Toggle fullscreen | **F11** | — |
 
-1. **Take an order.** Press **E** at the register to take an order. Customers already in line go first. If the line is empty, the next customer can order immediately. You can have up to three active orders.
+1. **Take an order.** Press **E** at the register to take an order. Up to three customers can wait in line, with the front customer ordering first. If the line is empty, the next customer can order immediately. You can also have up to three active orders.
 2. **Enter the kitchen.** Walk through the south service door. The HUD marks the oldest uncooked ticket **NEXT**. Use the station for that dish.
 3. **Fill the tray belt.** Each finished dish enters the first empty slot, up to three. Ready tickets stay in the queue while you cook the next order. Closing a station saves your progress as the shift, patience, and active cooking timers continue.
 4. **Deliver your plates.** Return through the south service door and choose a plate with **2**, **3**, **4**, or its tray circle. Serve ready orders in any order. Interact at the selected plate's customer to open **Tray Trail**, then connect the arrows from the chef to the table. Canceling keeps the plate while its ticket is active. A handoff or expiration clears just that plate's slot.
@@ -45,6 +45,14 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | **Burger** | Left grill | Press the top ingredient, drag it to another tray, and release anywhere inside that tray. You can drop onto an empty tray or a larger layer. Follow the bottom-to-top recipe and finish on any tray. |
 | **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket**, then **Lift Front** while the cursor is in gold. Each ticket requests two or three pieces with distinct saved gold zones. The front basket fries while the rest wait. Use **Discard & Retry** for an undercooked or burnt piece. Good pieces count toward the plate while you cook replacements. |
 | **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Bake the ticket's two or three segments in belt order. Each segment has a different recipe with two to four ingredients from the station's bins. You can top the next dough while the current segment bakes. |
+
+### Menus and Room Art
+
+- The title screen has animated buttons and a diner scene where the chef carries and serves burgers, pizza, and fried chicken to seated customers. During a shift, **Game Levels** in the pause menu returns to level select.
+- All six dining rooms share the original booth proportions, seating positions, and tabletop layering. Each day has its own finishes, window lighting, and stitched entrance mat. Day 2 uses green booths and alternating gingham runners, Day 3 has turquoise booths and cream tickets on a chrome rail beside the register, and Day 4 has blue booths, walnut tables, and rainy windows. Animated chandeliers, plants, and window details add motion around the edges of the room.
+- **Day 5 · Lamplit Supper Club** has espresso tile, mulberry booth backs, dusty-rose cushions, and two honey-shaded lamps that light the walnut tabletops. Brass fans decorate the register counter, and a wine-colored woven mat marks the entrance.
+- **Day 6 · Midnight Pepper Diner** has a pink neon chili in the right-hand window, charcoal-blue tile, stitched cherry-red vinyl, and smoked-silver tabletops. The brushed-metal counter has a thin teal strip, and the charcoal mat carries a stitched pepper emblem.
+- The kitchen has a spinning wall fan, a hanging pan that rocks when the door opens, flickering oven fire, grill smoke, and bubbling fryer oil. Baking and frying have sound cues and active cooking sounds routed through the **Effects** volume setting. Appliance audio stops on leaving the kitchen.
 
 ### Shift Progression
 
@@ -63,7 +71,7 @@ Halfway through each shift, a bell rings and the soundtrack switches to rush mus
 
 ### Cleaning Events
 
-Equip the scanner in slot **1** and press **Q** in the diner. The scan dims the room and reveals spills and their tree connections for three seconds, with a five-second cooldown. Spills leave faint residue outside a scan. Event timing and locations vary, and late shifts can spawn anywhere from three to six spills. Stand near a spill and press **E** when prompted. Tabletop spills can be cleaned from the aisle. Clear a spill's children before cleaning it, and finish with the source. Each spill is worth 25 base points, with a 75-point completion bonus on the source. Spawn locations are checked against the diner's collision layout using the chef's full collision shape.
+Equip the scanner in slot **1** and press **Q** in the diner. The scan dims the room and reveals spills and their tree connections for three seconds, with a five-second cooldown. Spills leave faint residue outside a scan and draw beneath the chef. Event timing and locations vary, and late shifts can spawn anywhere from three to six spills. Stand near the visible spill and press **E** when prompted. The same interaction range drives the prompt and cleaning, including tabletop spills you can reach from the aisle. Clear a spill's children before cleaning it, and finish with the source. Each spill is worth 25 base points, with a 75-point completion bonus on the source. Spawn locations are checked against the diner's collision layout using the chef's full collision shape.
 
 ### Customer Satisfaction
 
