@@ -1,5 +1,9 @@
 extends "res://game/stations/station.gd"
 
+signal bake_started
+
+var was_baking := false
+
 var lane: Panel
 var belt_items: Array[Control] = []
 var ingredients: Array[Button] = []
@@ -20,7 +24,7 @@ const WRONG_TOPPING := "Wrong topping — retry this pizza."
 
 
 func build() -> void:
-	ambience = Audio.station_ambience(self, "oven_loop")
+	was_baking = job.oven_left > 0.0
 	job.reset_bin_timer()
 	rule_hint.text = "Match the front pizza's toppings, then send it into the oven."
 
@@ -140,11 +144,13 @@ func toggle(ingredient: String) -> void:
 
 func bake() -> void:
 	if job.bake_front():
+		was_baking = true
+		bake_started.emit()
 		rebuild_belt(true)
 		if job.belt.is_empty() and not preview.is_empty():
 			_clear_bin_preview()
 			job.reset_bin_timer()
-		say("Recipe matched. Baking " + job.baking + ".", "oven_door")
+		feedback.text = "Recipe matched. Baking " + job.baking + "."
 	else:
 		say("Check the recipe. Add missing toppings or remove extras.", "error")
 
@@ -193,9 +199,10 @@ func _clear_bin_preview() -> void:
 
 func refresh(delta: float) -> void:
 	_update_bins(delta)
-	if ambience.playing and job.oven_left <= 0 and not job.finished:
+	var baking_now := job.oven_left > 0.0
+	if was_baking and not baking_now and not job.finished:
 		Audio.cue("station_ready")
-	_set_ambience(job.oven_left > 0 and not job.finished)
+	was_baking = baking_now
 	bake_button.disabled = job.oven_left > 0 or job.belt.is_empty()
 	for button in ingredients:
 		button.disabled = sliding or job.belt.is_empty()

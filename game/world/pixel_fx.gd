@@ -30,6 +30,13 @@ func _draw() -> void:
 				var rise := fposmod(elapsed * 1.9 + i * 0.26, 1.0)
 				var p := Vector2(i * 7 - 10, -roundf(rise * 15.0))
 				draw_rect(Rect2(p, Vector2(3, 3)), Color(1.0, 0.80, 0.47, sin(rise * PI) * 0.72), false)
+		"crumbs", "welcome":
+			var warm := Color("#eacba4") if effect == "crumbs" else Color("#ffdc80")
+			for i in 5:
+				var direction := Vector2.from_angle(PI + i * PI / 5.0)
+				var p := (direction * (4.0 + age * 16.0) + Vector2(0, age * age * 9.0)).round()
+				draw_rect(Rect2(p, Vector2(2, 2) if effect == "crumbs" else Vector2(3, 3)),
+					Color(warm, (1.0 - age) * (0.48 if effect == "crumbs" else 0.92)))
 		"glint":
 			var p := Vector2(roundf(age * 5.0), -roundf(age * 7.0))
 			var gold := Color(1.0, 0.84, 0.48, 1.0 - age)

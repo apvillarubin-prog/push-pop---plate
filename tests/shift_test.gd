@@ -56,6 +56,22 @@ func hold_action(action: String, ticks: int) -> void:
 	await frames(2)
 
 
+func check_appliance_sizes(station: Control) -> void:
+	var window := get_window()
+	var original := window.size
+	for resolution in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		window.size = resolution
+		await frames(3)
+		var board: Control = station.board
+		var transform := board.get_global_transform_with_canvas()
+		var start := transform * Vector2.ZERO
+		var end := transform * board.size
+		check(window.get_visible_rect().encloses(Rect2(start, end - start))
+			and game.kitchen_lighting.get_canvas() != board.get_canvas(),
+			"Kitchen board fits at %s and world effects remain behind it" % resolution)
+	window.size = original
+
+
 func check_station_progression() -> void:
 	var tray_counts := [5, 5, 4, 4, 3, 3]
 	var windows := [1.8, 1.6, 1.5, 1.4, 1.3, 1.2]
@@ -296,6 +312,8 @@ func run() -> void:
 	game.diner.spawn_guest("Pizza")
 	await frames(120)
 	check(game.diner.line.size() == 3, "Three customers queued in Diner")
+	check(is_equal_approx(game.diner.LINE_HEAD.x, game.diner.get_node("Solids/RegisterBody").position.x),
+		"The head of the customer line is centered on the register")
 	for food in [Job.BURGER, Job.CHICKEN, Job.PIZZA]:
 		await press_action("interact")
 		check(Session.orders.snapshot().back().dish == food, "Cashier takes %s order into FIFO queue" % food)
@@ -306,6 +324,10 @@ func run() -> void:
 	await hold_action("move_down", 30)
 	await frames(30)
 	check(game.in_kitchen, "Chef enters Kitchen through glowing doorway")
+	var appliances = game.kitchen_lighting
+	check(appliances.pan_motion > 0.0 and not appliances.grill_busy and appliances.active_well == -1
+		and not appliances.oven_baking and appliances.appliance_audio.all(func(player): return not player.playing),
+		"Idle kitchen animates the door draft with the appliance loops quiet")
 
 	# 7. Burger Station (C++ LIFO stack)
 	game.chef.position = Vector2(308, 200)
@@ -313,6 +335,9 @@ func run() -> void:
 	await press_action("interact")
 	await frames(6)
 	check(is_instance_valid(game.station), "Burger station opens at grill")
+	check(appliances.grill_busy and appliances.appliance_audio[0].playing,
+		"Grill starts its world sizzle on the burger ticket")
+	await check_appliance_sizes(game.station)
 	var puzzle = game.station.job
 	var moves := BurgerSolver.solve(puzzle, 4)
 	for move in moves:
@@ -326,6 +351,8 @@ func run() -> void:
 	await hold_action("move_down", 30)
 	await frames(30)
 	check(not game.in_kitchen, "Chef returns to Diner")
+	check(appliances.appliance_audio.all(func(player): return not player.playing),
+		"Leaving kitchen stops all world appliance loops")
 	var front_order := Session.current()
 	var guest1 = game.diner.guests[front_order.customer]
 	game.chef.position = guest1.wait_point + Vector2(-40, 0)
@@ -356,16 +383,28 @@ func run() -> void:
 	await frames(6)
 	var fryer = game.station
 	check(is_instance_valid(fryer), "Fryer station opens")
+	var fryer_board := fryer.board as Control
+	var fryer_board_items := fryer_board.get_child_count()
 	for i in fryer.job.batch_count:
 		fryer.coat_button.pressed.emit()
 		fryer.load_button.pressed.emit()
 		await frames(2)
 	for i in fryer.job.batch_count:
 		var active: Dictionary = fryer.job.baskets.front()
+		check(appliances.active_well == int(active.piece) % 2 and appliances.appliance_audio[2].playing,
+			"The front fryer basket uses its own active well and room audio")
+		check(appliances.active_basket == int(active.number) and appliances.fryer_start.bus == &"Effects",
+			"The fryer onset follows the active basket and uses Effects volume")
 		while fryer.job.cooking_state(active, Session.clock) == "Undercooked":
 			await frames(1)
 		fryer.lift_button.pressed.emit()
-	await frames(82)
+		await frames(1)
+	await frames(12)
+	check(game.station == fryer and game.chef.plate.visible and not game.chef.plate_settle_pending
+		and game.chef.plate.get_canvas() != fryer_board.get_canvas()
+		and fryer_board.get_child_count() == fryer_board_items,
+		"Chicken settles in the world behind the fryer panel")
+	await frames(70)
 	check(Session.hand.get("dish") == "Fried Chicken" and Session.hand.get("quality", false), "Golden Fried Chicken plated")
 
 	# Deliver Fried Chicken
@@ -407,7 +446,13 @@ func run() -> void:
 		for topping in oven.job.pizza_toppings:
 			oven.toggle(topping)
 		oven.bake()
-		await frames(160)
+		check(appliances.oven_start.playing and appliances.oven_start.bus == &"Effects",
+			"The oven door cue starts on Bake through the Effects bus")
+		await frames(2)
+		check(appliances.oven_baking and appliances.oven_flare > 0.0 and appliances.appliance_audio[1].playing,
+			"Each pizza bake flares the world oven and starts its loop")
+		check(appliances.appliance_audio[1].volume_db > 5.0, "The oven crackle swells at the start of baking")
+		await frames(158)
 	check(game.station == oven and game.chef.plate.visible and not game.chef.plate_settle_pending
 		and game.chef.plate.get_canvas() != pizza_board.get_canvas()
 		and pizza_board.get_child_count() == pizza_board_items,

@@ -23,6 +23,7 @@ const STATION_REACH := 84.0
 var in_kitchen := false
 var transitioning := false
 var station: Control
+var kitchen_lighting: Node2D
 var rush_overlay: CanvasLayer
 var touch_controls: Node2D
 var pad_time := 0.0
@@ -36,7 +37,7 @@ const DAY_LIGHTS := [Color("#fff2dc"), Color("#ffe5d9"), Color("#f4fbff"),
 
 func _ready() -> void:
 	Session.new_shift()
-	cleaning.z_index = 30
+	cleaning.z_index = -1
 	cleaning.chef = chef
 	diner.add_child(cleaning)
 	Audio.play_shift_music(Session.current_day)
@@ -66,11 +67,15 @@ func _ready() -> void:
 		lighting.in_kitchen = room == kitchen
 		lighting.z_index = -4
 		room.add_child(lighting)
+		lighting.install_fixtures(room.get_node("Solids"))
 		var door := SERVICE_DOOR.new()
 		door.position = room.get_node("Passage/Shape").position
 		door.scale.x = -1 if room == kitchen else 1
 		door.z_index = -3
 		room.add_child(door)
+		if room == kitchen:
+			kitchen_lighting = lighting
+			door.opened.connect(lighting.swing_pan)
 		doors.append(door)
 	for dish in STATIONS:
 		var marker := STATION_MARKER.new()
@@ -165,6 +170,7 @@ func _process(delta: float) -> void:
 	if hud.tutorial_overlay.visible or get_tree().paused:
 		return
 	cleaning.tick(delta, in_kitchen)
+	diner.tint_table_lips(cleaning.SCAN_DIM.a if cleaning.scan_left > 0.0 else 0.0)
 	var hint := ""
 	if in_kitchen:
 		var dish := nearby_station()
@@ -264,6 +270,12 @@ func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 
 func _show_station() -> void:
 	chef.controls_enabled = false
+	if in_kitchen:
+		kitchen_lighting.panel_open = true
+		if station.has_signal("bake_started"):
+			station.connect("bake_started", kitchen_lighting.stoke_oven)
+		if station.has_signal("golden_piece_lifted"):
+			station.connect("golden_piece_lifted", kitchen_lighting.queue_basket_lift)
 	station.closed.connect(_closed)
 	$Interface.add_child(station)
 
@@ -272,6 +284,7 @@ func _complete_delivery(ticket: Dictionary, guest: Node) -> void:
 	station.dismiss()
 
 func _closed() -> void:
+	kitchen_lighting.panel_open = false
 	Session.unlock_delivery()
 	station = null
 	chef.controls_enabled = Session.running

@@ -37,7 +37,6 @@ var rule_hint: Label
 var close_button: Button
 var done_timer := -1.0
 var active := true
-var ambience: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -232,30 +231,8 @@ func say(message: String, cue := "tap") -> void:
 	Audio.cue(cue)
 
 
-func _set_ambience(playing: bool) -> void:
-	if not ambience:
-		return
-	if playing and Session.sound_on:
-		if not ambience.playing:
-			ambience.play()
-	elif ambience.playing:
-		ambience.stop()
-
-
 func _completion_effect() -> void:
 	var effect := create_tween()
-	if job.dish == Job.CHICKEN:
-		var plated_art := _sprite(board, UI.dish_icon(job.dish), Rect2(594, 228, 124, 124))
-		for i in 3:
-			var particle := ColorRect.new()
-			particle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			particle.color = C_ACCENT
-			particle.position = Vector2(26 + i * 26, 78)
-			particle.size = Vector2(7, 10)
-			plated_art.add_child(particle)
-			var drift := particle.create_tween().set_parallel()
-			drift.tween_property(particle, "position:y", particle.position.y + 34.0, 0.64)
-			drift.tween_property(particle, "modulate:a", 0.0, 0.64)
 	effect.tween_interval(0.28 if job.dish == Job.BURGER else 0.18)
 	effect.tween_callback(Audio.cue.bind("station_ready"))
 
@@ -303,6 +280,5 @@ func _notification(what: int) -> void:
 func dismiss() -> void:
 	if active:
 		active = false
-		_set_ambience(false)
 		closed.emit()
 		queue_free()

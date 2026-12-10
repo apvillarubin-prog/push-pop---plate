@@ -72,11 +72,11 @@ layout_mode = 0
 offset_left = 68.0
 offset_top = 225.0
 offset_right = 620.0
-offset_bottom = 663.0
-theme_override_constants/separation = 34
+offset_bottom = 675.0
+theme_override_constants/separation = 20
 
 [node name="ResumeButton" type="Button" parent="DialogPanel/MainButtons"]
-custom_minimum_size = Vector2(552, 84)
+custom_minimum_size = Vector2(552, 74)
 layout_mode = 2
 focus_neighbor_top = NodePath("../ExitButton")
 focus_neighbor_bottom = NodePath("../RestartButton")
@@ -98,7 +98,7 @@ mouse_filter = 2
 color = Color(1, 1, 1, 0.35)
 
 [node name="RestartButton" type="Button" parent="DialogPanel/MainButtons"]
-custom_minimum_size = Vector2(552, 84)
+custom_minimum_size = Vector2(552, 74)
 layout_mode = 2
 focus_neighbor_top = NodePath("../ResumeButton")
 focus_neighbor_bottom = NodePath("../SettingsButton")
@@ -120,10 +120,10 @@ mouse_filter = 2
 color = Color(1, 0.784314, 0.341176, 0.8)
 
 [node name="SettingsButton" type="Button" parent="DialogPanel/MainButtons"]
-custom_minimum_size = Vector2(552, 84)
+custom_minimum_size = Vector2(552, 74)
 layout_mode = 2
 focus_neighbor_top = NodePath("../RestartButton")
-focus_neighbor_bottom = NodePath("../ExitButton")
+focus_neighbor_bottom = NodePath("../LevelsButton")
 mouse_default_cursor_shape = 2
 theme_type_variation = &"SecondaryButton"
 text = "SETTINGS"
@@ -141,10 +141,32 @@ grow_horizontal = 2
 mouse_filter = 2
 color = Color(1, 0.784314, 0.341176, 0.8)
 
-[node name="ExitButton" type="Button" parent="DialogPanel/MainButtons"]
-custom_minimum_size = Vector2(552, 84)
+[node name="LevelsButton" type="Button" parent="DialogPanel/MainButtons"]
+custom_minimum_size = Vector2(552, 74)
 layout_mode = 2
 focus_neighbor_top = NodePath("../SettingsButton")
+focus_neighbor_bottom = NodePath("../ExitButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "GAME LEVELS"
+
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/MainButtons/LevelsButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="ExitButton" type="Button" parent="DialogPanel/MainButtons"]
+custom_minimum_size = Vector2(552, 74)
+layout_mode = 2
+focus_neighbor_top = NodePath("../LevelsButton")
 focus_neighbor_bottom = NodePath("../ResumeButton")
 mouse_default_cursor_shape = 2
 theme_type_variation = &"SecondaryButton"

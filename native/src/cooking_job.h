@@ -218,17 +218,29 @@ public:
             (void)pizza_recipes;
             allowed_toppings = toppings;
 
-            std::vector<int64_t> ingredients;
+            // Recipes reference the station's topping bins in their original order.
+            static const std::vector<std::vector<int>> combinations{
+                {0, 1}, {1, 2}, {1, 3}, {0, 2, 5}, {1, 4, 5}, {0, 1, 2},
+                {0, 1, 3, 4}, {0, 2, 4, 5},
+            };
+            std::vector<size_t> variants;
+            for (size_t i = 0; i < combinations.size(); ++i) {
+                const auto &combination = combinations[i];
+                if (combination.back() < toppings.size() && (level >= 2 || combination.size() <= 3)) {
+                    variants.push_back(i);
+                }
+            }
             for (int64_t i = 0; i < toppings.size(); ++i) {
-                ingredients.push_back(i);
                 bin_order.append(i);
             }
-            std::shuffle(ingredients.begin(), ingredients.end(), random);
-            const int segment_count = std::min<int64_t>(ingredients.size(),
+            std::shuffle(variants.begin(), variants.end(), random);
+            const int segment_count = std::min<int>(variants.size(),
                     std::uniform_int_distribution<int>(2, 3)(random));
             for (int index = 0; index < segment_count; ++index) {
                 Array target;
-                target.append(toppings[ingredients[index]]);
+                for (int ingredient : combinations[variants[index]]) {
+                    target.append(toppings[ingredient]);
+                }
                 recipes.append(target);
                 Dictionary pizza;
                 pizza["recipe"] = "Segment " + String::num_int64(index + 1);

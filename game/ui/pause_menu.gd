@@ -5,6 +5,7 @@ signal restarted
 signal exited_to_menu
 
 const TITLE_SCENE := "res://game/ui/Title.tscn"
+const LEVELS_SCENE := "res://game/ui/LevelSelect.tscn"
 const HOVER_DURATION := 0.08
 const PRESS_DURATION := 0.05
 const FADE_DURATION := 0.18
@@ -15,6 +16,7 @@ const FADE_DURATION := 0.18
 @onready var resume_button: Button = $DialogPanel/MainButtons/ResumeButton
 @onready var restart_button: Button = $DialogPanel/MainButtons/RestartButton
 @onready var settings_button: Button = $DialogPanel/MainButtons/SettingsButton
+@onready var levels_button: Button = $DialogPanel/MainButtons/LevelsButton
 @onready var exit_button: Button = $DialogPanel/MainButtons/ExitButton
 @onready var sound_button: Button = $DialogPanel/SettingsButtons/SoundButton
 @onready var fullscreen_button: Button = $DialogPanel/SettingsButtons/FullscreenButton
@@ -29,13 +31,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 
-	for btn in [resume_button, restart_button, settings_button, exit_button, sound_button, fullscreen_button, back_button]:
+	for btn in [resume_button, restart_button, settings_button, levels_button, exit_button, sound_button, fullscreen_button, back_button]:
 		_wire_button_motion(btn)
 
 	resume_button.pressed.connect(_on_resume_pressed)
 	restart_button.pressed.connect(_on_restart_pressed)
 	settings_button.pressed.connect(_on_settings_pressed)
-	exit_button.pressed.connect(_on_exit_pressed)
+	levels_button.pressed.connect(_leave_shift.bind(LEVELS_SCENE))
+	exit_button.pressed.connect(_leave_shift.bind(TITLE_SCENE))
 	sound_button.pressed.connect(_on_toggle_sound)
 	fullscreen_button.pressed.connect(_on_toggle_fullscreen)
 	back_button.pressed.connect(_on_back_to_pause)
@@ -117,13 +120,14 @@ func _on_back_to_pause() -> void:
 	settings_button.grab_focus()
 
 
-func _on_exit_pressed() -> void:
+func _leave_shift(destination: String) -> void:
 	Audio.cue("tap")
 	visible = false
 	get_tree().paused = false
 	Session.running = false
-	exited_to_menu.emit()
-	get_tree().change_scene_to_file(TITLE_SCENE)
+	if destination == TITLE_SCENE:
+		exited_to_menu.emit()
+	get_tree().change_scene_to_file(destination)
 
 
 func _on_toggle_sound() -> void:

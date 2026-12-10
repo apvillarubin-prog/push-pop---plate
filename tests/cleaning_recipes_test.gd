@@ -55,14 +55,15 @@ func test_recipes() -> void:
 			var signatures := {}
 			lengths[pizza.recipes.size()] = true
 			for recipe in pizza.recipes:
-				check(recipe.size() == 1, "Each segment requests one ingredient")
+				check(recipe.size() >= 2 and recipe.size() <= (3 if day < 2 else 4),
+					"Each segment requests a multi-ingredient recipe")
 				signatures[JOB.topping_summary(recipe)] = true
 			check(signatures.size() == pizza.recipes.size(), "Pizza segments have distinct saved targets")
 			for topping in pizza.pizza_toppings:
 				pizza.toggle_topping(topping)
 				if pizza.belt.front().added.size() < pizza.pizza_toppings.size():
 					check(not pizza.bake_front(), "Cannot bake with a missing portion")
-			check(pizza.bake_front(), "Accepts the full pizza recipe including repeats")
+			check(pizza.bake_front(), "Accepts the full pizza recipe")
 			var chicken := JOB.new(JOB.CHICKEN, 2, 1.0, day, seed_value)
 			targets[chicken.fry_seconds] = true
 			chicken.coat()
@@ -83,6 +84,12 @@ func test_shift() -> void:
 	shift.set_process(false)
 	shift.diner.arrival_in = INF
 	await get_tree().physics_frame
+	check(shift.cleaning.z_index < shift.chef.z_index, "Spills and scan graphics draw below the chef")
+	check(shift.chef.test_move(Transform2D(0.0, Vector2(295, 265)), Vector2(0, -80)),
+		"The second booth from the left blocks the chef at its front edge")
+	for lip in shift.diner.table_lips:
+		check(lip.z_index == shift.chef.z_index and lip.position.y < 234.0,
+			"Table edges depth-sort behind a chef standing in the aisle")
 	await test_dirt_routes(shift)
 	shift.diner.spawn_guest()
 	var waiting_guest: Node2D = shift.diner.line.front()
@@ -157,6 +164,17 @@ func test_shift() -> void:
 		shift._interact()
 	check(Session.score == rush_start + 240 and Session.satisfaction == 80,
 		"Rush scales cleanup points without refilling satisfaction")
+	Session.select_day(5)
+	seed(1720)
+	var counts := {}
+	var placements := {}
+	for attempt in 32:
+		shift.cleaning._start_event()
+		counts[shift.cleaning.spots.size()] = true
+		placements[str(shift.cleaning.spots)] = true
+	check(counts.size() == 4 and counts.has(3) and counts.has(4) and counts.has(5) and counts.has(6)
+		and placements.size() > 4, "Day 6 generates three to six spills at varied locations")
+	Session.select_day(0)
 	shift.queue_free()
 	await get_tree().process_frame
 
@@ -271,6 +289,9 @@ func test_stations() -> void:
 				and (later.job.recipes if dish == JOB.PIZZA else later.job.fry_targets) == later_targets,
 				"Cooking one ticket preserves the other ticket's saved targets and progress")
 			check(ticket.status == "Ready", "%s order with %d steps plated" % [dish, count])
+			if dish == JOB.CHICKEN:
+				check(shift.kitchen_lighting.basket_lifts.size() == count,
+					"Exactly one world basket lift is queued per finished chicken piece")
 			if shift.station:
 				shift.station.dismiss()
 			shift._interact()

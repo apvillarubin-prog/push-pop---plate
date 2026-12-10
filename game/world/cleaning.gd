@@ -7,6 +7,17 @@ const AISLE := Vector2(495, 267)
 const RETRY_DELAY := 5.0
 const SPOT_POINTS := 25
 const COMPLETION_BONUS := 75
+const CLEAN_REACH := 52.0
+const MIN_SPOTS := 3
+const MAX_SPOTS_BY_DAY := [3, 3, 4, 5, 6, 6]
+const PARENT_LAYOUTS := [
+	[[-1, 0, 0]],
+	[[-1, 0, 0, 1], [-1, 0, 0, 0]],
+	[[-1, 0, 0, 1, 2], [-1, 0, 0, 0, 1]],
+	[[-1, 0, 0, 1, 1, 2], [-1, 0, 0, 0, 2, 3], [-1, 0, 0, 1, 2, 2]],
+]
+const SCAN_DIM := Color(0.02, 0.04, 0.09, 0.72)
+const RESIDUE_OPACITY := 0.22
 
 @export_range(0.0, 60.0) var mess_grace_seconds := 10.0
 @export_range(0.1, 30.0) var mess_drain_interval := 3.0
@@ -57,20 +68,15 @@ func tick(delta: float, in_kitchen := false) -> void:
 
 func _start_event() -> void:
 	var choices := LOCATIONS.filter(location_reachable)
-	choices.shuffle()
-	var shapes: Array = [
-		[[-1, 0, 0]], [[-1, 0, 0]],
-		[[-1, 0, 0, 1], [-1, 0, 0, 0]],
-		[[-1, 0, 0, 1, 2], [-1, 0, 0, 0, 1]],
-		[[-1, 0, 0, 1, 1, 2], [-1, 0, 0, 0, 2, 3]],
-		[[-1, 0, 0, 1, 2, 2], [-1, 0, 0, 0, 1, 1]],
-	]
-	var shape: Array = shapes[Session.current_day].pick_random()
-	if choices.size() < shape.size():
+
+	var limit := mini(choices.size(), MAX_SPOTS_BY_DAY[Session.current_day])
+	if limit < MIN_SPOTS:
 		event_in = RETRY_DELAY
 		return
-	parents = shape
-	spots = choices.slice(0, parents.size())
+	choices.shuffle()
+	var count := randi_range(MIN_SPOTS, limit)
+	parents = PARENT_LAYOUTS[count - MIN_SPOTS].pick_random()
+	spots = choices.slice(0, count)
 	tree = NativeCleaningTree.new()
 	until_drain = mess_grace_seconds + mess_drain_interval
 	for parent in parents:
@@ -170,7 +176,7 @@ func _nearby(point: Vector2) -> int:
 	if not tree:
 		return -1
 	var nearest := -1
-	var limit := 29.0
+	var limit := CLEAN_REACH
 	for id in spots.size():
 		if not tree.is_dirty(id):
 			continue
@@ -188,8 +194,10 @@ func _show(value: String, seconds: float) -> void:
 
 func _draw() -> void:
 	if tree:
-		if scan_left > 0.0:
-			draw_rect(Rect2(Vector2(-24, -24), Vector2(1038, 588)), Color(0.02, 0.04, 0.09, 0.48))
+		var scanning := scan_left > 0.0
+		var opacity := 1.0 if scanning else RESIDUE_OPACITY
+		if scanning:
+			draw_rect(Rect2(Vector2(-24, -24), Vector2(1038, 588)), SCAN_DIM)
 			for id in range(1, spots.size()):
 				if tree.is_dirty(id):
 					draw_line(spots[id][0], spots[parents[id]][0], COLORS[tree.depth(id)], 1.5, true)
@@ -197,17 +205,13 @@ func _draw() -> void:
 			if not tree.is_dirty(id):
 				continue
 			var point: Vector2 = spots[id][0]
-			draw_circle(point, 7, Color("#735148"))
-			draw_circle(point + Vector2(5, -3), 4, Color("#9a694f"))
-			draw_circle(point + Vector2(-7, 4), 2, Color("#735148"))
-			if scan_left > 0.0:
+			draw_circle(point, 7, Color(Color("#735148"), opacity))
+			draw_circle(point + Vector2(5, -3), 4, Color(Color("#9a694f"), opacity))
+			draw_circle(point + Vector2(-7, 4), 2, Color(Color("#735148"), opacity))
+			if scanning:
 				var depth := tree.depth(id)
 				var color: Color = COLORS[depth]
 				draw_arc(point, 13, 0, TAU, 24, color, 2, true)
-				var stand: Vector2 = spots[id][1]
-				if stand != point:
-					draw_line(point, stand, Color(color, 0.4), 1, true)
-					draw_arc(stand, 7, 0, TAU, 16, color, 1.5, true)
 				for mark in range(depth + 1):
 					draw_circle(point + Vector2((mark - depth * 0.5) * 5, -18), 1.75, color)
 	if wipe_left > 0.0:

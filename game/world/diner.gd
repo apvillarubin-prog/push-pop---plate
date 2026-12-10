@@ -1,8 +1,10 @@
 extends Node2D
 
+const PIXEL_FX = preload("res://game/world/pixel_fx.gd")
+const DINING_ROOM = preload("res://game/world/dining_room_art.gd")
 const Guest = preload("res://game/world/Customer.tscn")
 const Job = preload("res://game/model/cooking_job.gd")
-const LINE_HEAD := Vector2(560, 354)
+const LINE_HEAD := Vector2(587, 348)
 const BOOTH_SEATS := [
 	{"position": Vector2(649, 203), "aisle": Vector2(649, 253), "facing": 1},
 	{"position": Vector2(727, 203), "aisle": Vector2(727, 253), "facing": -1},
@@ -10,7 +12,8 @@ const BOOTH_SEATS := [
 ]
 const TABLE_LIPS := [Rect2(912, 287, 78, 9), Rect2(1199, 287, 78, 9)]
 const REGISTER_REACH := Rect2(375, 315, 315, 205)
-const LINE_STEP := Vector2(0, 65)
+const LINE_STEP := Vector2(0, 61)
+const MAX_WAITING_GUESTS := 3
 var line := KitchenQueue.new()
 var guests: Dictionary = {}
 var slots := [-1, -1, -1]
@@ -24,6 +27,7 @@ var poor := 0
 var expired := 0
 var next_guest := 1
 var order_bubble_guest: Node
+var table_lips: Array[Sprite2D] = []
 
 func resolved_count() -> int:
 	return correct + poor + expired
@@ -40,18 +44,37 @@ func _add_table_lips() -> void:
 	var texture_size := background.texture.get_size()
 	var cover := maxf(background.size.x / texture_size.x, background.size.y / texture_size.y)
 	var origin := (background.size - texture_size * cover) / 2.0
-	for region in TABLE_LIPS:
+	for region: Rect2 in TABLE_LIPS:
 		var lip := Sprite2D.new()
 		lip.texture = background.texture
 		lip.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		lip.region_enabled = true
 		lip.region_rect = region
 		lip.centered = false
-		lip.position = origin + region.position * cover
+		if Session.current_day > 0:
+			lip.material = DINING_ROOM.booth_material(Session.current_day)
+		var draw_position := background.position + origin + region.position * cover
+		# Sort at the booth's front edge, where a walking character's feet pass it.
+		var front := $Solids/BoothNE1 as CollisionShape2D
+		var front_y := front.position.y + (front.shape as RectangleShape2D).size.y / 2.0
+		lip.position = Vector2(draw_position.x, front_y)
+		lip.offset.y = (draw_position.y - front_y) / cover
 		lip.scale = Vector2.ONE * cover
-		lip.z_as_relative = false
-		lip.z_index = 2
-		background.add_child(lip)
+		lip.hide()
+		add_child(lip)
+		table_lips.append(lip)
+
+func tint_table_lips(scan_opacity: float) -> void:
+	var tint: Color = $Background.modulate if Session.current_day == 0 else Color.WHITE
+	for lip in table_lips:
+		lip.modulate = tint.darkened(scan_opacity)
+	var first_guest = guests.get(slots[0])
+	var second_guest = guests.get(slots[1])
+	var right_guest = guests.get(slots[2])
+	table_lips[0].visible = (is_instance_valid(first_guest) and first_guest.seated) \
+		or (is_instance_valid(second_guest) and second_guest.seated)
+	table_lips[1].visible = is_instance_valid(right_guest) and right_guest.seated
+
 
 func _process(delta: float) -> void:
 	var front = line.front() if not line.is_empty() else null
@@ -73,14 +96,14 @@ func _process(delta: float) -> void:
 	if next_guest > menu.size():
 		return
 	arrival_in -= delta
-	if arrival_in <= 0 and line.size() < 4:
+	if arrival_in <= 0 and line.size() < MAX_WAITING_GUESTS:
 		var spawned := next_guest
 		spawn_guest()
 		if next_guest != spawned:
 			arrival_in = float(arrival_spacing[(spawned - 1) % arrival_spacing.size()])
 
 func spawn_guest(food := "") -> void:
-	if line.size() >= 4 or next_guest > menu.size():
+	if line.size() >= MAX_WAITING_GUESTS or next_guest > menu.size():
 		return
 	var last = line.snapshot().back() if not line.is_empty() else null
 	if last and last.position.y < 179:
@@ -88,6 +111,8 @@ func spawn_guest(food := "") -> void:
 	var guest = Guest.instantiate()
 	add_child(guest)
 	guest.position = $Entrance.position
+	if visible:
+		PIXEL_FX.attach(self, guest.position - Vector2(0, 6), "welcome").z_index = -2
 	guest.modulate.a = 0
 	guest.setup(next_guest, menu[next_guest - 1] if food.is_empty() else food)
 	guests[next_guest] = guest
@@ -149,6 +174,7 @@ func interact_at(point: Vector2) -> void:
 		slots[slot] = guest.number
 		guest.wait_for_food(Session.take_order(guest.number, guest.desired), slot, BOOTH_SEATS[slot])
 		Audio.cue("order_received")
+		PIXEL_FX.attach(self, Vector2(610, 382), "glint").z_index = -2
 		_update_line()
 
 

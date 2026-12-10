@@ -3,12 +3,11 @@ extends Control
 const LEVEL_SELECT_SCENE := "res://game/ui/LevelSelect.tscn"
 const SETTINGS_SCENE := "res://game/ui/SettingsScreen.tscn"
 const CREDITS_SCENE := "res://game/ui/CreditsScreen.tscn"
-const HOVER_DURATION := 0.08
-const PRESS_DURATION := 0.05
 const FADE_DURATION := 0.18
 
 const COLOR_BG_DARK := Color("#211a1d")
 const TITLE_DINER = preload("res://game/ui/title_diner.gd")
+const SPARK_COLORS := [Color("#ffd36e"), Color("#fff0ca"), Color("#ef9167")]
 
 @onready var play_button: Button = $MarqueePanel/ButtonStack/PlayButton
 @onready var settings_button: Button = $MarqueePanel/ButtonStack/SettingsButton
@@ -18,8 +17,12 @@ const TITLE_DINER = preload("res://game/ui/title_diner.gd")
 
 var buttons: Array[Button] = []
 var starting := false
-var _hover_tweens: Dictionary = {}
-var _press_tweens: Dictionary = {}
+var motion_time := 0.0
+var effects := Node2D.new()
+var dust: Array[Vector2] = []
+var sparks: Array[Dictionary] = []
+
+@onready var accent: ColorRect = $MarqueePanel/TitleBanner/AccentStripe
 
 
 func _ready() -> void:
@@ -33,9 +36,17 @@ func _ready() -> void:
 	add_child(vignette)
 	move_child(vignette, $DimOverlay.get_index())
 
+	add_child(effects)
+	move_child(effects, fade_overlay.get_index())
+	effects.draw.connect(_draw_effects)
+	for index in 28:
+		dust.append(Vector2(randf_range(780.0, 1890.0), randf_range(60.0, 1040.0)))
+
 	buttons = [play_button, settings_button, credits_button, quit_button]
 	for button in buttons:
-		_wire_button_motion(button)
+		button.modulate.a = 0.0
+		button.mouse_entered.connect(_emit_sparks.bind(button, 4))
+		button.button_down.connect(_emit_sparks.bind(button, 9))
 
 	play_button.pressed.connect(_navigate_to.bind(LEVEL_SELECT_SCENE))
 	settings_button.pressed.connect(_navigate_to.bind(SETTINGS_SCENE))
@@ -52,42 +63,75 @@ func _fade_in() -> void:
 	tween.tween_property(fade_overlay, "color:a", 0.0, FADE_DURATION)
 
 
-func _wire_button_motion(button: Button) -> void:
-	DinerUI.press_motion(button)
-	button.mouse_entered.connect(_animate_hover.bind(button, true))
-	button.mouse_exited.connect(_animate_hover.bind(button, false))
-	button.button_down.connect(_animate_press.bind(button, true))
-	button.button_up.connect(_animate_press.bind(button, false))
+
+func _process(delta: float) -> void:
+	motion_time += delta
+	var blend := 1.0 - exp(-19.0 * delta)
+	for index in buttons.size():
+		var button := buttons[index]
+		var entry := clampf((motion_time - 0.045 * index) / 0.28, 0.0, 1.0)
+		var settle := 1.0 - pow(1.0 - entry, 3.0)
+		var wave := sin(motion_time * 2.25 - index * 0.8)
+		var active := not starting and (button.is_hovered() or button.has_focus())
+		var pressed := button.button_pressed
+		var target := Vector2(1.016, 1.055) if active else Vector2.ONE
+		if pressed:
+			target = Vector2(0.98, 0.92)
+		button.pivot_offset = button.size * 0.5
+		button.scale = button.scale.lerp(target * (0.94 + 0.06 * settle), blend)
+		button.rotation = lerpf(button.rotation, wave * (0.009 if active else 0.004), blend)
+		button.modulate.a = settle
+		var highlight := button.get_node("HoverHighlight") as ColorRect
+		var glow := 0.0 if pressed or not active else 0.73 + 0.17 * wave
+		highlight.modulate.a = lerpf(highlight.modulate.a, glow, blend)
+
+	accent.size.x = roundf(74.0 + sin(motion_time * 2.0) * 12.0)
+	for index in range(sparks.size() - 1, -1, -1):
+		var spark := sparks[index]
+		spark.remaining -= delta
+		if spark.remaining <= 0.0:
+			sparks.remove_at(index)
+			continue
+		spark.position += spark.velocity * delta
+		spark.velocity.y += 85.0 * delta
+	effects.queue_redraw()
 
 
-func _animate_hover(button: Button, hovered: bool) -> void:
-	if button.disabled:
+func _emit_sparks(button: Button, count: int) -> void:
+	if starting or button.disabled:
 		return
-	var highlight := button.get_node_or_null("HoverHighlight") as ColorRect
-	if highlight == null:
-		return
-	var prev: Tween = _hover_tweens.get(button)
-	if is_instance_valid(prev):
-		prev.kill()
-	var target_alpha := 1.0 if hovered and not button.button_pressed else 0.0
-	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(highlight, "modulate:a", target_alpha, HOVER_DURATION)
-	_hover_tweens[button] = tween
+	var button_to_effects := effects.global_transform.affine_inverse() * button.get_global_transform()
+	for index in count:
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var edge := Vector2(0.0 if side < 0.0 else button.size.x, randf_range(14.0, button.size.y - 14.0))
+		var lifetime := randf_range(0.22, 0.46)
+		sparks.append({
+			"position": button_to_effects * edge,
+			"velocity": Vector2(side * randf_range(30.0, 100.0), randf_range(-68.0, 28.0)),
+			"remaining": lifetime,
+			"lifetime": lifetime,
+			"color": SPARK_COLORS[index % SPARK_COLORS.size()],
+		})
 
 
-func _animate_press(button: Button, pressed: bool) -> void:
-	if button.disabled:
-		return
-	var highlight := button.get_node_or_null("HoverHighlight") as ColorRect
-	var prev: Tween = _press_tweens.get(button)
-	if is_instance_valid(prev):
-		prev.kill()
-	var tween := create_tween().set_parallel().set_trans(Tween.TRANS_LINEAR).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(button, "modulate", Color(0.95, 0.95, 0.95, 1.0) if pressed else Color.WHITE, PRESS_DURATION)
-	if highlight != null:
-		var target_alpha := 0.0 if pressed else (1.0 if button.is_hovered() else 0.0)
-		tween.tween_property(highlight, "modulate:a", target_alpha, PRESS_DURATION)
-	_press_tweens[button] = tween
+func _draw_effects() -> void:
+	for index in dust.size():
+		var point := dust[index]
+		point.x += sin(motion_time * 0.6 + index * 1.7) * 14.0
+		point.y = 60.0 + fposmod(point.y - 60.0 - motion_time * (7.0 + index % 5), 980.0)
+		var pulse := 0.5 + 0.5 * sin(motion_time * 1.35 + index * 2.4)
+		var fade := minf(1.0, minf(point.y - 60.0, 1040.0 - point.y) / 40.0)
+		var color := Color(SPARK_COLORS[index % SPARK_COLORS.size()], pulse * fade * 0.36)
+		var pixel := point.snapped(Vector2(3, 3))
+		effects.draw_rect(Rect2(pixel, Vector2(3, 3)), color)
+		if index % 6 == 0:
+			effects.draw_rect(Rect2(pixel + Vector2(-3, 0), Vector2(9, 3)), color)
+			effects.draw_rect(Rect2(pixel + Vector2(0, -3), Vector2(3, 9)), color)
+
+	for spark in sparks:
+		var pixel: Vector2 = spark.position.snapped(Vector2(3, 3))
+		var color := Color(spark.color, spark.remaining / spark.lifetime)
+		effects.draw_rect(Rect2(pixel, Vector2(6, 6)), color)
 
 
 func _navigate_to(scene_path: String) -> void:

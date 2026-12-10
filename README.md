@@ -44,7 +44,7 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | --- | --- | --- |
 | **Burger** | Left grill | Press the top ingredient, drag it to another tray, and release anywhere inside that tray. You can drop onto an empty tray or a larger layer. Follow the bottom-to-top recipe and finish on any tray. |
 | **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket**, then **Lift Front** while the cursor is in gold. Each ticket requests two or three pieces with distinct saved gold zones. The front basket fries while the rest wait. Use **Discard & Retry** for an undercooked or burnt piece. Good pieces count toward the plate while you cook replacements. |
-| **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Bake the ticket's two or three segments in belt order. Each segment uses a different single ingredient from the station's bins. You can top the next dough while the current segment bakes. |
+| **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Bake the ticket's two or three segments in belt order. Each segment has a different recipe with two to four ingredients from the station's bins. You can top the next dough while the current segment bakes. |
 
 ### Shift Progression
 
@@ -63,7 +63,7 @@ Halfway through each shift, a bell rings and the soundtrack switches to rush mus
 
 ### Cleaning Events
 
-Equip the scanner in slot **1** and press **Q** in the diner. The scan reveals spills, aisle interaction markers, and tree connections for three seconds, with a five-second cooldown. Stand near the aisle marker and press **E** to clean. Clear a spill's children before cleaning it, and finish with the source. Each spill is worth 25 base points, with a 75-point completion bonus on the source. Spawn locations are checked against the diner's collision layout using the chef's full collision shape.
+Equip the scanner in slot **1** and press **Q** in the diner. The scan dims the room and reveals spills and their tree connections for three seconds, with a five-second cooldown. Spills leave faint residue outside a scan. Event timing and locations vary, and late shifts can spawn anywhere from three to six spills. Stand near a spill and press **E** when prompted. Tabletop spills can be cleaned from the aisle. Clear a spill's children before cleaning it, and finish with the source. Each spill is worth 25 base points, with a 75-point completion bonus on the source. Spawn locations are checked against the diner's collision layout using the chef's full collision shape.
 
 ### Customer Satisfaction
 

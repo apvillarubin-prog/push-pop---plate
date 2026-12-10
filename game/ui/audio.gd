@@ -236,7 +236,8 @@ func customer_voice(happy: bool) -> String:
 func station_ambience(owner: Node, which: String) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.bus = &"Effects"
-	var clip := load(EFFECT_DIR + which + ".wav") as AudioStreamWAV
+	var path: String = SOUNDS.get(which, EFFECT_DIR + which + ".wav")
+	var clip := (load(path) as AudioStreamWAV).duplicate() as AudioStreamWAV
 	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	clip.loop_end = roundi(clip.get_length() * clip.mix_rate)
 	player.stream = clip

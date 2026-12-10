@@ -1,5 +1,7 @@
 extends Node2D
 
+signal opened
+
 const INK := Color("#292324")
 const TRIM := Color("#548373")
 const TRIM_LIGHT := Color("#8eb39a")
@@ -12,12 +14,13 @@ var swing := 0.0:
 		queue_redraw()
 var motion: Tween
 
-func open() -> void:
+func open(hold_seconds := 0.22) -> void:
+	opened.emit()
 	if motion:
 		motion.kill()
 	motion = create_tween()
 	motion.tween_property(self, "swing", 1.0, 0.16)
-	motion.tween_interval(0.22)
+	motion.tween_interval(hold_seconds)
 	motion.tween_property(self, "swing", 0.0, 0.24)
 
 func _draw() -> void:

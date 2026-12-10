@@ -1,5 +1,7 @@
 extends "res://game/stations/station.gd"
 
+signal golden_piece_lifted(piece: int)
+
 const PIXEL_FX = preload("res://game/world/pixel_fx.gd")
 
 var images: Array[TextureRect] = []
@@ -23,7 +25,6 @@ var front_handle: ColorRect
 
 
 func build() -> void:
-	ambience = Audio.station_ambience(self, "fryer_loop")
 	rule_hint.text = "Lift in gold. Discard bad pieces and load a replacement."
 
 	# Summary strip
@@ -92,10 +93,12 @@ func _load() -> void:
 
 
 func _lift() -> void:
+	var piece: int = job.current_piece
 	var result := job.lift(Session.clock)
 	if result != "":
 		PIXEL_FX.attach(images[0].get_parent(), images[0].position + Vector2(60, 58), "steam", 2.8)
 		if result == "Golden":
+			golden_piece_lifted.emit(piece)
 			say("Golden piece saved.", "basket_lift")
 		else:
 			say("%s — discard this piece to retry." % result.to_upper(), "error")
@@ -122,7 +125,6 @@ func refresh(delta: float) -> void:
 	burnt_zone.position.x = 4.0 + burnt_x
 	burnt_zone.size.x = BAR_WIDTH - burnt_x
 	var baskets := job.baskets.snapshot()
-	_set_ambience(not baskets.is_empty() and not job.finished)
 	front_handle.visible = not baskets.is_empty()
 	if job.take_golden_cue(Session.clock):
 		Audio.cue("golden_sizzle")

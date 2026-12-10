@@ -5,6 +5,7 @@ const EXPRESSIONS = preload("res://assets/characters/chef_expressions.png")
 
 @export var speed := 187.0
 var controls_enabled := true
+var footstep_time := 0.0
 var ignore_south_until_released := false
 var facing := Vector2.DOWN
 var plate: Node2D
@@ -17,6 +18,7 @@ var face_random := RandomNumberGenerator.new()
 var expression := 0
 var expression_left := 0.0
 var expression_wait := 2.2
+var idle_bob_time := 0.0
 var grin_left := 0.0
 
 func _ready() -> void:
@@ -77,7 +79,7 @@ func _draw() -> void:
 
 func _physics_process(_delta: float) -> void:
 	# The pizza animation runs in the world even while the station tab is open.
-	if plate_settle_pending and plate.visible and (controls_enabled or Session.hand.dish == "Pizza"):
+	if plate_settle_pending and plate.visible and (controls_enabled or Session.hand.dish in ["Pizza", "Fried Chicken"]):
 		_settle_plate()
 	var direction := Vector2.ZERO
 	if controls_enabled and Session.running:
@@ -92,6 +94,10 @@ func _physics_process(_delta: float) -> void:
 	var step := get_position_delta()
 	# Collision recovery can nudge a stationary body away from a counter.
 	var walking := direction.dot(step) > 0.01
+	footstep_time = maxf(0.0, footstep_time - _delta)
+	if walking and footstep_time <= 0.0:
+		footstep_time = 0.23
+		PIXEL_FX.attach(get_parent(), position - direction * 7.0, "crumbs", 0.7).z_index = -2
 	if walking:
 		facing = Vector2(signf(direction.x), 0) if absf(direction.x) > absf(direction.y) else Vector2(0, signf(direction.y))
 		animate(step)
@@ -106,6 +112,10 @@ func _physics_process(_delta: float) -> void:
 	plate.show_behind_parent = facing == Vector2.UP
 	if facing == Vector2.UP:
 		plate.position = Vector2(11, -32 + bob)
+	var idle_in_kitchen := controls_enabled and direction.is_zero_approx() and get_parent().name == &"Kitchen"
+	idle_bob_time = idle_bob_time + _delta if idle_in_kitchen else 0.0
+	sprite.offset.y = -1.0 if idle_in_kitchen and fposmod(idle_bob_time, 2.9) > 2.5 else 0.0
+	face.offset = sprite.offset
 	_tick_expression(_delta, walking)
 
 func _tick_expression(delta: float, walking: bool) -> void:
