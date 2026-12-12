@@ -37,6 +37,7 @@ func setup(diner, retry: Callable) -> void:
 	var total: int = diner.menu.size()
 	var stars := Session.record_shift_result()
 	var passed: bool = stars > 0
+	Audio.cue("shift_reward" if passed else "shift_closed")
 	var next_quota := Session.next_star_quota()
 	_has_next_level = passed and (Session.current_day + 1 < Session.LEVELS.size())
 
