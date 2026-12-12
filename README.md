@@ -8,7 +8,7 @@
 
 Each dish has its own cooking minigame. Build a burger by moving layers between stacks, fry chicken by timing baskets in loading order, and bake pizzas by matching the recipes on a conveyor belt. All three dishes share a fourth minigame, **Tray Trail**, for delivery. Godot handles controls, scenes, and animation. C++ implements the data structures and puzzle rules.
 
-The current build includes six timed shifts, a first-shift tutorial, and a redesigned diner and kitchen. The 1920 × 1080 interface includes a new main menu, level select, settings, live order tickets, a pause menu, updated cooking stations, and shift results.
+The current build includes six timed shifts, a first-shift tutorial, and a rotating cast of animated customers. The 1920 × 1080 interface includes an animated opening, a main menu, level select, settings, live order tickets, a pause menu, cooking stations, and shift results.
 
 ## Figma Design
 
@@ -20,7 +20,9 @@ The current build includes six timed shifts, a first-shift tutorial, and a redes
 
 ## How to Play the Game
 
-Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project includes the Windows x86-64 native libraries needed to run it in the editor. Click or tap the logo to start loading, then choose **Play** → **Day 1 · Cozy Diner**. The tutorial opens on your first Day 1 shift. On desktop, use **F11** or the fullscreen control in **Settings** to switch display modes.
+Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project includes the Windows x86-64 native libraries needed to run it in the editor.
+
+Wait for **Press Any Key**, then press a key or gamepad button, click, or tap to open the main menu. You can use the same inputs to skip the team intro video or the title animation. Once the prompt appears, press again to continue. Choose **Play** → **Day 1 · Cozy Diner** to start the first shift and its tutorial. On desktop, use **F11** or the fullscreen control in **Settings** to switch display modes.
 
 | Action | Desktop | Android |
 | --- | --- | --- |
@@ -46,17 +48,19 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket**, then **Lift Front** while the cursor is in gold. Each ticket requests two or three pieces with distinct saved gold zones. The front basket fries while the rest wait. Use **Discard & Retry** for an undercooked or burnt piece. Good pieces count toward the plate while you cook replacements. |
 | **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Bake the ticket's two or three segments in belt order. Each segment has a different recipe with two to four ingredients from the station's bins. You can top the next dough while the current segment bakes. |
 
-### Menus and Room Art
+### Presentation and Audio
 
-- The title screen has animated buttons and a diner scene where the chef carries and serves burgers, pizza, and fried chicken to seated customers. During a shift, **Game Levels** in the pause menu returns to level select.
+- The opening animates the chef and title lettering over an illustrated restaurant, with synchronized sound effects and music that carries into the main menu. The main menu has animated buttons and a diner scene where the chef serves burgers, pizza, and fried chicken. During a shift, **Game Levels** in the pause menu returns to level select.
+- Each shift draws from a shuffled cast without repeating a sprite sheet. Customers keep their assigned appearance from arrival to departure. The updated sprite sheets include four-direction walks, idle and seated blinking, and happy or angry reactions. Seated customers step into the aisle before reacting.
+- A chime plays when a customer enters. The results screen plays a reward cue when you earn at least one star and a closing cue when you earn zero stars.
 - All six dining rooms share the original booth proportions, seating positions, and tabletop layering. Each day has its own finishes, window lighting, and stitched entrance mat. Day 2 uses green booths and alternating gingham runners, Day 3 has turquoise booths and cream tickets on a chrome rail beside the register, and Day 4 has blue booths, walnut tables, and rainy windows. Animated chandeliers, plants, and window details add motion around the edges of the room.
 - **Day 5 · Lamplit Supper Club** has espresso tile, mulberry booth backs, dusty-rose cushions, and two honey-shaded lamps that light the walnut tabletops. Brass fans decorate the register counter, and a wine-colored woven mat marks the entrance.
 - **Day 6 · Midnight Pepper Diner** has a pink neon chili in the right-hand window, charcoal-blue tile, stitched cherry-red vinyl, and smoked-silver tabletops. The brushed-metal counter has a thin teal strip, and the charcoal mat carries a stitched pepper emblem.
-- The kitchen has a spinning wall fan, a hanging pan that rocks when the door opens, flickering oven fire, grill smoke, and bubbling fryer oil. Baking and frying have sound cues and active cooking sounds routed through the **Effects** volume setting. Appliance audio stops on leaving the kitchen.
+- The kitchen has a spinning wall fan, a hanging pan that rocks when the door opens, flickering oven fire, grill smoke, and bubbling fryer oil. Day 6 lights the kitchen with three hanging lamps. Baking and frying have sound cues and active cooking sounds routed through the **Effects** volume setting. Appliance audio stops on leaving the kitchen.
 
 ### Shift Progression
 
-| Level | Shift | Time limit | Customers | Arrival gaps | Patience | ★ | ★★ | ★★★ |
+| Level | Shift | Time limit | Regular customers | Arrival gaps | Patience | ★ | ★★ | ★★★ |
 | --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: |
 | 1 | Cozy Diner | 5:00 | 6 | 11 s | 165 s | 500 | 1,250 | 2,100 |
 | 2 | Pizza Bistro | 5:05 | 7 | 10 s | 170 s | 600 | 1,550 | 2,550 |
@@ -65,7 +69,7 @@ Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project
 | 5 | Dinner Crowd | 5:55 | 10 | 7 / 6 / 18 s | 205 s | 900 | 2,350 | 4,050 |
 | 6 | Final Shift | 6:15 | 11 | 7 / 5 / 19 s | 220 s | 1,000 | 2,700 | 4,600 |
 
-Customers also arrive on their own at the listed intervals when you are away from the register. Your final score determines your stars even if the clock runs out with open tickets. One star unlocks the next level. Speed tips use the time from when a ticket is first in line to cook to its handoff. Consecutive correct orders earn combo bonuses. The HUD tracks your score, next star target, and **Petot**. Unlocked levels, best stars, total Petot, and settings are saved locally.
+Customers also arrive on their own at the listed intervals when you are away from the register. Your final score determines your stars even if the clock runs out with open tickets. One star unlocks the next level. Speed tips use the time from when a ticket is first in line to cook to its handoff. Consecutive correct orders earn combo bonuses. The HUD tracks your score, next star target, and **Petot**. Unlocked levels, best stars, total Petot, achievements, and settings are saved locally. **Reset Progress** on the main menu asks for confirmation before clearing levels, stars, Petot, and achievements.
 
 Halfway through each shift, a bell rings and the soundtrack switches to rush music. Deliveries accepted from the **halfway mark until the clock runs out** earn **2× points**, including any speed tips and combo bonuses. Petot and delivery counts are unaffected. At **0:10**, the timer turns red, the whole screen pulses lightly, and a short–long beep pair repeats every two seconds until the shift ends.
 
@@ -128,7 +132,7 @@ The repository includes Windows x86-64 debug and release libraries. Android and 
 | --- | --- |
 | [Prototype status notes](docs/current_status.md) | Earlier implementation and verification notes. |
 | [Project plan](docs/plan.md) | Original design goals, implementation approach, and demo checklist. |
-| [Character reference](assets/CHARACTERS.md) | Character IDs, roles, appearance details, sprite sheets, and Aseprite files. |
+| [Character reference](assets/CHARACTERS.md) | Character IDs, sprite sheets, animation timings, and instructions for adding a customer. |
 
 <details>
 <summary>Build and test the native extension</summary>
@@ -153,12 +157,13 @@ With Godot on PATH, run the following from the project root. Use a separate test
 ```powershell
 godot --headless --editor --import
 godot --headless --max-fps 120 res://tests/ShiftTest.tscn
+godot --headless --fixed-fps 60 res://tests/CustomerTest.tscn
 godot --fixed-fps 60 res://tests/BurgerDragTest.tscn
 godot --fixed-fps 60 res://tests/TrayInventoryTest.tscn
 godot --headless --fixed-fps 60 --time-scale 3 res://tests/RebalanceTest.tscn
 ```
 
-The integration scene checks startup, the Day 1 tutorial, native stacks and queues, all three cooking stations, Tray Trail cancel and reopen, exact score and star thresholds, the final warning, timeout, and retry. The active kitchen is [`game/world/Kitchen.tscn`](game/world/Kitchen.tscn), which loads through the shift. The root-level `kitchen.tscn` is an older prototype.
+The integration scene checks the title transition, the Day 1 tutorial, native stacks and queues, all three cooking stations, Tray Trail cancel and reopen, exact score and star thresholds, the final warning, timeout, and retry. The customer test covers sprite frames, blinking, seating, reactions, and departures. The active kitchen is [`game/world/Kitchen.tscn`](game/world/Kitchen.tscn), which loads through the shift. The root-level `kitchen.tscn` is an older prototype.
 
 </details>
 
