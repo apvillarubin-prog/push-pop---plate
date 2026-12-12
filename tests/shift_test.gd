@@ -238,25 +238,41 @@ func run() -> void:
 	Session.select_day(0)
 	Session.final_seconds_beat.connect(func(_phase): warning_pairs += 1)
 
-	# 1. Boot flow: Splash -> Loading -> Main Menu
+	# 1. The opening preloads the menu. One press skips, a fresh press confirms.
+	Session.screen_shake = true
 	tree.change_scene_to_file("res://game/ui/SplashScreen.tscn")
 	await tree.scene_changed
 	await frames(8)
 	check(tree.current_scene.scene_file_path == "res://game/ui/SplashScreen.tscn", "SplashScreen loads")
+	var splash = tree.current_scene
+	var skip := InputEventJoypadButton.new()
+	skip.button_index = JOY_BUTTON_A
+	skip.pressed = true
+	Input.parse_input_event(skip)
+	await frames(2)
+	check(splash.state == splash.State.IDLE, "Gamepad skips the opening")
+	skip = skip.duplicate()
+	skip.pressed = false
+	Input.parse_input_event(skip)
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	Input.parse_input_event(click)
-	await tree.scene_changed
-	check(tree.current_scene.scene_file_path == "res://game/ui/LoadingScreen.tscn", "Splash transitions to LoadingScreen")
 	var release := InputEventMouseButton.new()
 	release.button_index = MOUSE_BUTTON_LEFT
 	Input.parse_input_event(release)
-	await frames(120)
-	check(tree.current_scene.scene_file_path == "res://game/ui/LoadingScreen.tscn", "Loading remains visible during its minimum display time")
+	await frames(18)
+	check(splash.state == splash.State.IDLE, "Duplicate press after skip is ignored")
+	Input.parse_input_event(click)
+	Input.parse_input_event(release)
+	await frames(2)
+	check(splash.state == splash.State.INPUT_CONFIRMED, "Fresh mouse press starts the confirmation")
+	Input.parse_input_event(click)
+	Input.parse_input_event(release)
 	await tree.scene_changed
+	await frames(32)
 	var title = tree.current_scene
-	check(title != null and title.scene_file_path == "res://game/ui/Title.tscn", "LoadingScreen transitions to Title")
+	check(title != null and title.scene_file_path == "res://game/ui/Title.tscn", "Opening reveals Title once")
 	check(title.buttons.size() == 4, "Main Menu has 4 buttons")
 
 	# 2. Menu navigation: Settings -> Main Menu, Credits -> Main Menu, Level Select -> Day 1

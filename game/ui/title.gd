@@ -20,6 +20,8 @@ const SPARK_COLORS := [Color("#ffd36e"), Color("#fff0ca"), Color("#ef9167")]
 
 var buttons: Array[Button] = []
 var starting := false
+var from_opening := false
+var reduced_opening := false
 var motion_time := 0.0
 var effects := Node2D.new()
 var dust: Array[Vector2] = []
@@ -60,8 +62,27 @@ func _ready() -> void:
 	reset_button.pressed.connect(_open_reset)
 	_build_reset_dialog()
 
+	if from_opening:
+		_reveal_menu()
+	else:
+		play_button.grab_focus()
+		_fade_in()
+
+
+func _reveal_menu() -> void:
+	var sweep := preload("res://game/ui/opening/sweep.gd").new()
+	sweep.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sweep.reduced = reduced_opening
+	add_child(sweep)
+	sweep.seek(1.0)
+	fade_overlay.color.a = 0
+	fade_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var reveal := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	reveal.tween_method(sweep.seek,1.0,2.0,.46)
+	await reveal.finished
+	sweep.queue_free()
+	fade_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	play_button.grab_focus()
-	_fade_in()
 
 
 func _fade_in() -> void:
@@ -159,8 +180,9 @@ func _navigate_to(scene_path: String) -> void:
 func _on_quit_pressed() -> void:
 	if starting or reset_modal.visible:
 		return
+	starting = true
+	$MenuExit.finish()
 	Audio.cue("tap")
-	get_tree().quit()
 
 
 func _build_reset_dialog() -> void:

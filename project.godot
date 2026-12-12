@@ -11,8 +11,10 @@ config_version=5
 [application]
 
 config/name="Push, Pop & Plate"
-run/main_scene="res://game/ui/SplashScreen.tscn"
+run/main_scene="res://game/ui/StartupIntro.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 1)
 config/icon="res://icon.svg"
 
 [autoload]

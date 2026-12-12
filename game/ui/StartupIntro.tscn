@@ -1,0 +1,34 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/ui/startup_intro.gd" id="script_intro"]
+[ext_resource type="VideoStreamTheora" path="res://assets/video/Team-Capsicum-Intro.ogv" id="video_intro"]
+
+[node name="StartupIntro" type="Control"]
+layout_mode = 3
+offset_right = 1920.0
+offset_bottom = 1080.0
+script = ExtResource("script_intro")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Video" type="VideoStreamPlayer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture_filter = 2
+stream = ExtResource("video_intro")
+expand = true
+
+[connection signal="finished" from="Video" to="." method="_show_splash"]

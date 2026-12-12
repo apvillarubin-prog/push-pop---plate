@@ -8,6 +8,7 @@ const SOUNDS := {
 	"fry": "res://assets/audio/fry.wav",
 }
 const MUSIC_DIR := "res://assets/audio/music/"
+const OPENING := "res://assets/title/after_hours.wav"
 const SHIFT_TRACKS := ["cozy_diner", "pizza_bistro", "chicken_rush", "fryer_frenzy",
 	"dinner_crowd", "final_shift"]
 const RUSH_FADE := 0.75
@@ -77,7 +78,13 @@ func _play_countdown_pair(phase: float) -> void:
 
 
 func play_title_music() -> void:
+	if music_key == OPENING and music_players[active_player].playing:
+		return
 	_play_music("title.wav")
+
+
+func play_opening_music() -> void:
+	_play_music(OPENING)
 
 
 func play_shift_music(day: int) -> void:
@@ -121,7 +128,7 @@ func _play_music(file: String) -> void:
 
 
 func _music_stream(file: String) -> AudioStream:
-	var path := MUSIC_DIR + file
+	var path := file if file.begins_with("res://") else MUSIC_DIR + file
 	if not ResourceLoader.exists(path):
 		push_warning("Missing music: " + path)
 		return null
