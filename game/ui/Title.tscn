@@ -187,11 +187,23 @@ grow_horizontal = 2
 mouse_filter = 2
 color = Color(1, 0.784314, 0.341176, 0.8)
 
+[node name="ResetButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1582.0
+offset_top = 980.0
+offset_right = 1872.0
+offset_bottom = 1032.0
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+theme_override_font_sizes/font_size = 24
+text = "RESET PROGRESS"
+
 [node name="ModalHost" type="Control" parent="." unique_id=1118301488]
+visible = false
 anchors_preset = 0
 offset_right = 1920.0
 offset_bottom = 1080.0
-mouse_filter = 2
+mouse_filter = 0
 
 [node name="FadeOverlay" type="ColorRect" parent="." unique_id=2033030588]
 layout_mode = 0

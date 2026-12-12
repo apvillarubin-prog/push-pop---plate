@@ -4,6 +4,7 @@ signal orders_changed
 signal stats_changed
 signal customer_resolved(customer_id: int, happy: bool)
 signal notice(message: String)
+signal achievement_unlocked(title: String)
 signal plated(dish: String, slot: int)
 signal inventory_changed
 signal shift_timed_out
@@ -12,6 +13,8 @@ signal final_seconds_beat(phase: float)
 
 const Job = preload("res://game/model/cooking_job.gd")
 const SAVE_PATH := "user://save_data.cfg"
+const BANANA := "Banana"
+const PUNCH_REWARD := 26
 const CRITICAL_SECONDS := 10.0
 const WARNING_INTERVAL := 2.0
 const MAX_SATISFACTION := 100
@@ -88,6 +91,7 @@ const LEVELS := [
 @export var petot_happy := 5
 @export var petot_poor := 1
 
+var save_path := SAVE_PATH
 var orders := KitchenQueue.new()
 var tray: Array[Dictionary] = [{}, {}, {}]
 var selected_slot := -1
@@ -108,6 +112,7 @@ var timed_out := false
 var score := 0
 var satisfaction := MAX_SATISFACTION
 var petot := 0
+var _banked_petot := 0
 var speed_tips := 0
 var combo_bonus := 0
 var streak := 0
@@ -119,6 +124,8 @@ var unlocked_day := 1
 var level_stars: Array[int] = [0, 0, 0, 0, 0, 0]
 var total_petot := 0
 var tutorial_seen := false
+var punch_seen := false
+var punch_unlocked := false
 var sound_on := true
 var master_volume := 100.0
 var music_volume := 65.0
@@ -160,6 +167,7 @@ func new_shift() -> void:
 	score = 0
 	satisfaction = MAX_SATISFACTION
 	petot = 0
+	_banked_petot = 0
 	speed_tips = 0
 	combo_bonus = 0
 	streak = 0
@@ -171,7 +179,7 @@ func new_shift() -> void:
 
 
 func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
-	var job := Job.new(food, randi_range(2, 3), bake_seconds, current_day, randi())
+	var job := Job.new(food, randi_range(2, 3), bake_seconds, current_day, randi()) if food != BANANA else null
 	var ticket := {
 		"id": next_id,
 		"customer": customer,
@@ -180,14 +188,15 @@ func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
 		"status": "Waiting",
 		"complete": false,
 		"job": job,
-		"recipe": job.recipe_summary(),
+		"recipe": job.recipe_summary() if job else "Pick up in the kitchen",
 		"front_since": -1.0,
 	}
 	next_id += 1
 	orders.enqueue(ticket)
 	_mark_next_to_cook()
 	orders_changed.emit()
-	notice.emit("#%02d %s · %s" % [ticket.id, food, ticket.recipe])
+	if food != BANANA:
+		notice.emit("#%02d %s · %s" % [ticket.id, food, ticket.recipe])
 	return ticket
 
 
@@ -197,9 +206,51 @@ func current() -> Dictionary:
 
 func next_to_cook() -> Dictionary:
 	for ticket in orders.snapshot():
-		if ticket.left > 0.0 and ticket.status in ["Waiting", "Cooking"]:
+		if ticket.dish != BANANA and ticket.left > 0.0 and ticket.status in ["Waiting", "Cooking"]:
 			return ticket
 	return {}
+
+
+func can_spawn_punch() -> bool:
+	return current_day == 0 and not punch_seen and not punch_unlocked
+
+
+func record_punch_appearance() -> void:
+	punch_seen = true
+	save_progress()
+
+
+func banana_order() -> Dictionary:
+	if not running or current_day != 0 or not punch_seen or punch_unlocked or time_left <= 0.0:
+		return {}
+	for ticket in orders.snapshot():
+		if ticket.dish == BANANA and ticket.status == "Waiting" and ticket.left > 0.0:
+			return ticket
+	return {}
+
+
+func pick_up_banana() -> bool:
+	var ticket := banana_order()
+	var index := tray.find({})
+	if ticket.is_empty() or index < 0 or delivery_order != 0 or get_tree().paused:
+		return false
+	scanner_equipped = false
+	selected_slot = index
+	_store_ticket(ticket, true, index)
+	orders_changed.emit()
+	return true
+
+
+func return_banana() -> bool:
+	if not running or delivery_order != 0 or get_tree().paused:
+		return false
+	var ticket := selected_ticket()
+	if ticket.get("dish") != BANANA:
+		return false
+	ticket.status = "Waiting"
+	_remove_plate(ticket.id)
+	orders_changed.emit()
+	return true
 
 
 func _mark_next_to_cook() -> void:
@@ -311,15 +362,19 @@ func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
 	if index == -1 or not running or not is_same(ticket, next_to_cook()):
 		return
 	var first_plate := tray.count({}) == TRAY_SIZE
-	ticket.status = "Ready"
-	tray[index] = {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality}
 	if first_plate and not scanner_equipped:
 		selected_slot = index
-	_mark_next_to_cook()
-	inventory_changed.emit()
+	_store_ticket(ticket, quality, index)
 	plated.emit(ticket.dish, index)
 	orders_changed.emit()
 	notice.emit("%s plated   •   Deliver ticket #%02d" % [ticket.dish, ticket.id])
+
+
+func _store_ticket(ticket: Dictionary, quality: bool, index: int) -> void:
+	ticket.status = "Ready"
+	tray[index] = {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality}
+	_mark_next_to_cook()
+	inventory_changed.emit()
 
 
 # Developer shortcut for the admin command controller.
@@ -362,7 +417,15 @@ func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
 		return
 	ticket.status = status
 	ticket.complete = happy
-	if status == "Served":
+	var is_banana: bool = ticket.dish == BANANA
+	var unlock_punch := is_banana and status == "Served" and not punch_unlocked
+	if unlock_punch:
+		punch_unlocked = true
+		petot += PUNCH_REWARD
+		total_petot += PUNCH_REWARD
+		_banked_petot += PUNCH_REWARD
+		save_progress()
+	elif status == "Served" and not is_banana:
 		streak += 1
 		var deadline: float = SPEED_TIP_TIME.get(ticket.dish, 22.5) + SPEED_TIP_LEVEL_ALLOWANCE[current_day]
 		if ticket.dish == Job.CHICKEN:
@@ -377,11 +440,11 @@ func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
 		combo_bonus += combo
 		award_points(score_happy + tip + combo)
 		petot += petot_happy + (2 if tip > 0 else 0)
-	elif status == "Disappointed":
+	elif status == "Disappointed" and not is_banana:
 		streak = 0
 		award_points(score_poor)
 		petot += petot_poor
-	else:
+	elif status != "Served":
 		streak = 0
 	if status == "Expired":
 		satisfaction = maxi(0, satisfaction - late_order_penalty)
@@ -395,7 +458,10 @@ func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
 	customer_resolved.emit(ticket.customer, happy)
 	stats_changed.emit()
 	orders_changed.emit()
-	notice.emit("Ticket #%02d   •   %s" % [ticket.id, status])
+	if unlock_punch:
+		achievement_unlocked.emit("PUNCH!")
+	elif not is_banana:
+		notice.emit("Ticket #%02d   •   %s" % [ticket.id, status])
 
 
 func _remove_plate(id: int) -> void:
@@ -432,7 +498,7 @@ func record_shift_result() -> int:
 	if result_recorded:
 		return stars
 	result_recorded = true
-	total_petot += petot
+	total_petot += petot - _banked_petot
 	level_stars[current_day] = maxi(level_stars[current_day], stars)
 	if stars > 0 and current_day + 1 < LEVELS.size():
 		unlocked_day = maxi(unlocked_day, current_day + 2)
@@ -446,24 +512,49 @@ func mark_tutorial_seen() -> void:
 		save_progress()
 
 
-func save_progress() -> void:
-	var cfg := ConfigFile.new()
+func save_progress() -> Error:
+	var cfg := _settings_config()
 	cfg.set_value("progress", "unlocked_day", unlocked_day)
 	cfg.set_value("progress", "level_stars", level_stars)
 	cfg.set_value("progress", "total_petot", total_petot)
 	cfg.set_value("progress", "tutorial_seen", tutorial_seen)
+	cfg.set_value("progress", "punch_seen", punch_seen)
+	cfg.set_value("progress", "punch_unlocked", punch_unlocked)
+	return cfg.save(save_path)
+
+
+func reset_progress() -> Error:
+	var cfg := _settings_config()
+	var error := cfg.save(save_path)
+	if error == OK:
+		_read_progress(cfg)
+		select_day(0)
+	return error
+
+
+func _settings_config() -> ConfigFile:
+	var cfg := ConfigFile.new()
 	cfg.set_value("settings", "sound_on", sound_on)
 	cfg.set_value("settings", "master_volume", master_volume)
 	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.set_value("settings", "effects_volume", effects_volume)
 	cfg.set_value("settings", "screen_shake", screen_shake)
-	cfg.save(SAVE_PATH)
+	return cfg
 
 
 func load_progress() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	if cfg.load(save_path) != OK:
 		return
+	_read_progress(cfg)
+	sound_on = bool(cfg.get_value("settings", "sound_on", true))
+	master_volume = clampf(float(cfg.get_value("settings", "master_volume", 100.0)), 0.0, 100.0)
+	music_volume = clampf(float(cfg.get_value("settings", "music_volume", 65.0)), 0.0, 100.0)
+	effects_volume = clampf(float(cfg.get_value("settings", "effects_volume", 100.0)), 0.0, 100.0)
+	screen_shake = bool(cfg.get_value("settings", "screen_shake", true))
+
+
+func _read_progress(cfg: ConfigFile) -> void:
 	unlocked_day = clampi(int(cfg.get_value("progress", "unlocked_day", 1)), 1, LEVELS.size())
 	var saved_stars = cfg.get_value("progress", "level_stars", [0, 0, 0, 0, 0, 0])
 	if saved_stars is Array and saved_stars.size() == LEVELS.size():
@@ -471,8 +562,5 @@ func load_progress() -> void:
 			level_stars[i] = clampi(int(saved_stars[i]), 0, 3)
 	total_petot = maxi(0, int(cfg.get_value("progress", "total_petot", 0)))
 	tutorial_seen = bool(cfg.get_value("progress", "tutorial_seen", false))
-	sound_on = bool(cfg.get_value("settings", "sound_on", true))
-	master_volume = clampf(float(cfg.get_value("settings", "master_volume", 100.0)), 0.0, 100.0)
-	music_volume = clampf(float(cfg.get_value("settings", "music_volume", 65.0)), 0.0, 100.0)
-	effects_volume = clampf(float(cfg.get_value("settings", "effects_volume", 100.0)), 0.0, 100.0)
-	screen_shake = bool(cfg.get_value("settings", "screen_shake", true))
+	punch_unlocked = bool(cfg.get_value("progress", "punch_unlocked", false))
+	punch_seen = punch_unlocked or bool(cfg.get_value("progress", "punch_seen", false))

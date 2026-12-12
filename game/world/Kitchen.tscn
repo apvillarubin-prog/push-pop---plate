@@ -1,6 +1,7 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/kitchen_bg.png" id="bg"]
+[ext_resource type="Texture2D" path="res://assets/food/banana.png" id="banana"]
 
 [sub_resource type="RectangleShape2D" id="North"]
 size = Vector2(990, 184)
@@ -98,6 +99,13 @@ position = Vector2(495, 486)
 
 [node name="Burger" type="Marker2D" parent="."]
 position = Vector2(308, 198)
+
+[node name="Banana" type="Sprite2D" parent="."]
+z_index = -1
+texture_filter = 1
+position = Vector2(228, 247)
+scale = Vector2(0.72, 0.72)
+texture = ExtResource("banana")
 
 [node name="Pizza" type="Marker2D" parent="."]
 position = Vector2(525, 198)

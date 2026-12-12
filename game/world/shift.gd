@@ -13,11 +13,14 @@ const STATION_MARKER = preload("res://game/world/station_marker.gd")
 const STATIONS := {"Burger": ["Burger",BURGER], "Fried Chicken": ["FriedChicken",CHICKEN], "Pizza": ["Pizza",PIZZA]}
 const STATION_NAMES := {"Burger": "grill", "Fried Chicken": "fryer", "Pizza": "oven"}
 const STATION_REACH := 84.0
+const BANANA_REACH := 55.0
+const BANANA_PICKUP_HINT := "E   Pick up Banana"
 
 @export_range(0.05, 1.0, 0.05) var kitchen_entry_delay := 0.12
 @onready var diner_pad: CollisionShape2D = $Diner/Passage/Shape
 @onready var diner := $Diner
 @onready var kitchen := $Kitchen
+@onready var banana: Sprite2D = $Kitchen/Banana
 @onready var chef := $Diner/Chef
 @onready var hud := $Interface/HUD
 @onready var cleaning := CLEANING.new()
@@ -33,6 +36,7 @@ var pad_armed := true
 var results_shown := false
 var doors: Array[Node2D] = []
 var station_markers: Dictionary = {}
+var banana_marker: Node2D
 
 const DAY_LIGHTS := [Color("#fff2dc"), Color("#ffe5d9"), Color("#f4fbff"),
 	Color("#ffe2bc"), Color("#ecdfeb"), Color("#d2dfff")]
@@ -88,6 +92,12 @@ func _ready() -> void:
 		marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		kitchen.add_child(marker)
 		station_markers[dish] = marker
+	banana_marker = STATION_MARKER.new()
+	banana_marker.icon = banana.texture
+	banana_marker.position = banana.position + Vector2(0, -32)
+	banana_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	banana_marker.hide()
+	kitchen.add_child(banana_marker)
 	hud.announce("%s  •  First star at %d points" % [Session.current_level().day, Session.next_star_quota()])
 	if OS.is_debug_build() or OS.has_feature("editor"):
 		admin_commands = ADMIN_COMMANDS.new()
@@ -166,6 +176,9 @@ func nearby_station() -> String:
 			return dish
 	return ""
 
+func _near_available_banana() -> bool:
+	return chef.position.distance_to(banana.position) <= BANANA_REACH and diner.can_pick_up_banana()
+
 func _process(delta: float) -> void:
 	rush_overlay.show_station_stats = is_instance_valid(station)
 	hud.update_guide(is_instance_valid(station), touch_controls != null)
@@ -181,12 +194,20 @@ func _process(delta: float) -> void:
 	if in_kitchen:
 		var dish := nearby_station()
 		var ticket := Session.next_to_cook()
+		var banana_available: bool = diner.can_pick_up_banana()
+		banana_marker.visible = banana_available
+		if banana_available:
+			banana_marker.update_marker(false, true, delta)
 		for key in station_markers:
 			station_markers[key].update_marker(key == dish, Session.can_cook(key), delta)
-		if Session.tray_full():
+		if banana_available and chef.position.distance_to(banana.position) <= BANANA_REACH and not Session.tray_full():
+			hint = BANANA_PICKUP_HINT
+		elif Session.tray_full():
 			hint = "Tray full — deliver a dish first"
 		elif not dish.is_empty() and Session.can_cook(dish):
 			hint = "E   Cook %s #%02d" % [dish, ticket.id]
+		elif banana_available:
+			hint = "Pick up the Banana at the upper-left ingredient bins."
 		elif not ticket.is_empty():
 			var needed: String = ticket.dish
 			hint = "Next order: %s — head to the %s." % [needed, STATION_NAMES[needed]]
@@ -207,21 +228,30 @@ func _process(delta: float) -> void:
 		elif hint.is_empty():
 			hint = "Take an order at the register."
 	var cleaning_hint := cleaning.hint_at(chef.position, in_kitchen)
-	if cleaning.message_left > 0.0:
-		hint = cleaning_hint
-	elif (not cleaning_hint.is_empty() and not hint.begins_with("E   Serve")
-			and (cleaning_hint.begins_with("E   ") or not hint.begins_with("E   "))):
-		hint = cleaning_hint
+	if hint != BANANA_PICKUP_HINT:
+		if cleaning.message_left > 0.0:
+			hint = cleaning_hint
+		elif (not cleaning_hint.is_empty() and not hint.begins_with("E   Serve")
+				and (cleaning_hint.begins_with("E   ") or not hint.begins_with("E   "))):
+			hint = cleaning_hint
+	if (Session.hand.get("dish") == Session.BANANA and cleaning_hint.is_empty()
+			and not hint.begins_with("E   ") and not hint.begins_with("This plate belongs")):
+		hint = "Deliver the Banana"
+		if not touch_controls:
+			hint += "  •  Q returns it to the kitchen"
 	hud.hint(hint.replace("E   ", "USE   ") if touch_controls else hint)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if ((event.keycode == KEY_Q or event.physical_keycode == KEY_Q) and Session.running and not station and not transitioning
-				and not get_tree().paused and not hud.tutorial_overlay.visible
-				and Session.selected_slot == Session.SCANNER_SLOT):
-			cleaning.scan(in_kitchen)
-			get_viewport().set_input_as_handled()
-			return
+				and not get_tree().paused and not hud.tutorial_overlay.visible):
+			if Session.return_banana():
+				get_viewport().set_input_as_handled()
+				return
+			if Session.selected_slot == Session.SCANNER_SLOT:
+				cleaning.scan(in_kitchen)
+				get_viewport().set_input_as_handled()
+				return
 		var index := [KEY_1, KEY_2, KEY_3, KEY_4].find(event.keycode)
 		if index == -1:
 			index = [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(event.keycode)
@@ -244,6 +274,9 @@ func _interact() -> void:
 	if not Session.running or transitioning or station:
 		return
 	if in_kitchen:
+		if _near_available_banana() and Session.pick_up_banana():
+			Audio.cue("tap")
+			return
 		var dish := nearby_station()
 		if dish == "":
 			return
@@ -262,6 +295,11 @@ func _interact() -> void:
 
 func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 	if station or not diner.can_deliver(ticket, guest):
+		return
+	if ticket.dish == Session.BANANA:
+		if Session.lock_delivery(ticket):
+			diner.finish_delivery(ticket, guest)
+			Session.unlock_delivery()
 		return
 	var puzzle := TRAY_TRAIL.new()
 	if not puzzle.setup(ticket, chef.sprite, guest.sprite, diner.can_deliver.bind(ticket, guest), diner.correct == 0):

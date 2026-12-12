@@ -231,6 +231,7 @@ func run() -> void:
 	Session.level_stars = [0, 0, 0, 0, 0, 0]
 	Session.total_petot = 0
 	Session.tutorial_seen = false
+	Session.punch_seen = true
 	check_native_models()
 	check_station_progression()
 	check_star_thresholds()

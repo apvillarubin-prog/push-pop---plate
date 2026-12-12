@@ -6,6 +6,7 @@ const UI = preload("res://game/ui/style.gd")
 const THEME = preload("res://game/ui/diner_hud_theme.tres")
 const BOLD = preload("res://assets/fonts/PixelifySans-Bold.ttf")
 const TRAY_TRAIL = preload("res://game/stations/tray_trail.gd")
+const SPEED_MULTIPLIER := 4.0
 
 var station: Control
 var _widget: Button
@@ -13,7 +14,7 @@ var _menu: Panel
 var _complete: Button
 var _speed: Button
 var _skip: Button
-var _double_speed := false
+var _speed_boosted := false
 var _normal_speed := 1.0
 
 
@@ -51,9 +52,9 @@ func _ready() -> void:
 	var finish := _command("Finish Level", 60, finish_requested.emit)
 	finish.name = "DevFinishLevel"
 	finish.tooltip_text = "Finish with at least one star"
-	_speed = _command("2× Speed", 110, _toggle_speed)
-	_speed.name = "DoubleSpeed"
-	_speed.tooltip_text = "Double gameplay speed, including the shift clock"
+	_speed = _command("4× Speed", 110, _toggle_speed)
+	_speed.name = "SpeedBoost"
+	_speed.tooltip_text = "Quadruple gameplay speed, including the shift clock"
 	_skip = _command("Skip Tray Trail", 160, _skip_tray_trail)
 	_skip.name = "SkipTrayTrail"
 	_skip.tooltip_text = "Deliver the current dish during Tray Trail"
@@ -88,20 +89,20 @@ func _can_use_commands() -> bool:
 func _toggle_speed() -> void:
 	if not _can_use_commands():
 		return
-	if _double_speed:
+	if _speed_boosted:
 		_restore_speed()
 		return
 	_normal_speed = Engine.time_scale
-	Engine.time_scale = _normal_speed * 2.0
-	_double_speed = true
-	_speed.text = "2× Speed (On)"
+	Engine.time_scale = _normal_speed * SPEED_MULTIPLIER
+	_speed_boosted = true
+	_speed.text = "4× Speed (On)"
 
 
 func _restore_speed() -> void:
-	if _double_speed:
+	if _speed_boosted:
 		Engine.time_scale = _normal_speed
-		_double_speed = false
-		_speed.text = "2× Speed"
+		_speed_boosted = false
+		_speed.text = "4× Speed"
 
 
 func _skip_tray_trail() -> void:
@@ -110,5 +111,5 @@ func _skip_tray_trail() -> void:
 
 
 func _exit_tree() -> void:
-	if _double_speed:
+	if _speed_boosted:
 		Engine.time_scale = _normal_speed

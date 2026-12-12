@@ -32,6 +32,7 @@ const COLOR_CRITICAL := Color("#e63946")
 var cards: Array[PanelContainer] = []
 var tickets: Array = []
 var banner_time := 0.0
+var achievement_banner := false
 var _showing_results := false
 var _badge_styles: Dictionary = {}
 var _rush_badge: PanelContainer
@@ -119,6 +120,7 @@ func _ready() -> void:
 	Session.orders_changed.connect(sync)
 	Session.stats_changed.connect(_sync_stats)
 	Session.notice.connect(announce)
+	Session.achievement_unlocked.connect(_announce_achievement)
 	_sync_stats()
 	sync()
 
@@ -286,6 +288,8 @@ func _process(delta: float) -> void:
 	timer_value.add_theme_color_override("font_color", COLOR_CRITICAL if Session.critical_time() else Color("#2a1f1d"))
 	_rush_badge.visible = Session.rush_active()
 	banner_time = maxf(0.0, banner_time - delta)
+	if banner_time == 0.0:
+		achievement_banner = false
 	notice_banner.modulate.a = minf(1.0, banner_time * 3.0)
 	notice_banner.visible = notice_banner.modulate.a > 0.01
 
@@ -317,7 +321,7 @@ func _update_ticket_patience() -> void:
 
 func update_guide(cooking: bool, touch: bool) -> void:
 	_touch_hints = touch
-	if _showing_results:
+	if _showing_results or achievement_banner:
 		hud_root.visible = true
 		return
 	hud_root.visible = Session.running and not cooking
@@ -332,7 +336,7 @@ func show_results(diner, retry: Callable) -> void:
 	star_panel.hide()
 	satisfaction_panel.hide()
 	hint_panel.visible = false
-	notice_banner.visible = false
+	notice_banner.visible = achievement_banner
 	var results := SHIFT_RESULTS_SCENE.instantiate()
 	hud_root.add_child(results)
 	results.setup(diner, retry)
@@ -352,6 +356,16 @@ func hint(value: String) -> void:
 
 
 func announce(message: String) -> void:
+	if not achievement_banner:
+		_show_notice(message)
+
+
+func _announce_achievement(title: String) -> void:
+	achievement_banner = true
+	_show_notice("Achievement unlocked   •   %s" % title)
+
+
+func _show_notice(message: String) -> void:
 	notice_label.text = message
 	banner_time = 3.5
 	notice_banner.visible = true

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SHEETS = preload("res://game/world/customer_sheets.gd").SHEETS
+const PUNCH = preload("res://assets/characters/diner_cast/customer-14.png")
 const ROWS := [
 	[&"idle", 8, 8], [&"walk_up", 8, 10], [&"walk_right", 8, 10],
 	[&"walk_left", 8, 10], [&"walk_down", 8, 10],
@@ -17,6 +18,12 @@ const BLINK_FRAMES := {
 static var frames_by_texture: Dictionary = {}
 static var rest_frames_by_texture: Dictionary = {}
 static var blink_random := RandomNumberGenerator.new()
+
+static func regular_cast() -> Array:
+	var cast := SHEETS.keys()
+	cast.erase(PUNCH)
+	cast.shuffle()
+	return cast
 
 static func assign(sprite: AnimatedSprite2D, atlas: Texture2D) -> void:
 	sprite.sprite_frames = _with_spaced_blinks(atlas)

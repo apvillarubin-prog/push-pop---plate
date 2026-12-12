@@ -66,8 +66,7 @@ func _make_plate(dish: String) -> Node2D:
 
 func _begin_scene() -> void:
 	chef.hide()
-	var cast := CUSTOMER_ART.SHEETS.keys()
-	cast.shuffle()
+	var cast := CUSTOMER_ART.regular_cast()
 	var all_seated_at := 0.0
 	for i in DISHES.size():
 		plates[i].hide()

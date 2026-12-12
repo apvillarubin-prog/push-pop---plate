@@ -202,8 +202,9 @@ func reset_level(level: int) -> void:
 	menu.day_buttons[level].pressed.emit()
 	await tree.scene_changed
 	game = tree.current_scene
-	for control in game.find_children("Dev*", "Button", true, false):
-		control.queue_free()
+	if game.admin_commands:
+		game.admin_commands.queue_free()
+		game.admin_commands = null
 	first_star = -1
 	remaining_at_one = -1
 	cycles.clear()
@@ -226,6 +227,7 @@ func run() -> void:
 	get_tree().current_scene = null
 	Session.screen_shake = false
 	Session.sound_on = false
+	Session.punch_seen = true
 	Audio.set_music_volume(0.0)
 	Session.unlocked_day = 6
 	Session.stats_changed.connect(grade)

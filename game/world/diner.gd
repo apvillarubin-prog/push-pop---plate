@@ -15,6 +15,7 @@ const TABLE_LIPS := [Rect2(912, 287, 78, 9), Rect2(1199, 287, 78, 9)]
 const REGISTER_REACH := Rect2(375, 315, 315, 205)
 const LINE_STEP := Vector2(0, 61)
 const MAX_WAITING_GUESTS := 3
+const AFTER_PUNCH_SPACING := 0.5
 var line := KitchenQueue.new()
 var guests: Dictionary = {}
 var slots := [-1, -1, -1]
@@ -37,8 +38,10 @@ func resolved_count() -> int:
 func _ready() -> void:
 	var cfg := Session.current_level()
 	menu = cfg.menu.duplicate()
-	daily_cast = CUSTOMER_ART.SHEETS.keys()
-	daily_cast.shuffle()
+	daily_cast = CUSTOMER_ART.regular_cast()
+	if Session.can_spawn_punch():
+		daily_cast.push_front(CUSTOMER_ART.PUNCH)
+		menu.push_front(Session.BANANA)
 	assert(menu.size() <= daily_cast.size(), "The shift needs one unique character sheet per customer.")
 	arrival_spacing = cfg.arrival_spacing
 	Session.customer_resolved.connect(_on_resolved)
@@ -105,7 +108,11 @@ func _process(delta: float) -> void:
 		var spawned := next_guest
 		spawn_guest()
 		if next_guest != spawned:
-			arrival_in = float(arrival_spacing[(spawned - 1) % arrival_spacing.size()])
+			if spawned == 1 and menu[0] == Session.BANANA:
+				arrival_in = AFTER_PUNCH_SPACING
+			else:
+				var regular_index := spawned - (2 if menu[0] == Session.BANANA else 1)
+				arrival_in = float(arrival_spacing[regular_index % arrival_spacing.size()])
 
 func spawn_guest(food := "") -> void:
 	if line.size() >= MAX_WAITING_GUESTS or next_guest > menu.size():
@@ -119,7 +126,12 @@ func spawn_guest(food := "") -> void:
 	if visible:
 		PIXEL_FX.attach(self, guest.position - Vector2(0, 6), "welcome").z_index = -2
 	guest.modulate.a = 0
-	guest.setup(next_guest, menu[next_guest - 1] if food.is_empty() else food, daily_cast[next_guest - 1])
+	var atlas: Texture2D = daily_cast[next_guest - 1]
+	var dish: String = menu[next_guest - 1] if food.is_empty() else food
+	if atlas == CUSTOMER_ART.PUNCH:
+		dish = Session.BANANA
+		Session.record_punch_appearance()
+	guest.setup(next_guest, dish, atlas)
 	guests[next_guest] = guest
 	next_guest += 1
 	line.enqueue(guest)
@@ -191,7 +203,15 @@ func interact_at(point: Vector2) -> void:
 func can_deliver(ticket: Dictionary, guest: Node) -> bool:
 	return (Session.running and not ticket.is_empty() and is_same(ticket, Session.selected_ticket())
 		and is_instance_valid(guest) and guests.get(ticket.customer) == guest
-		and guest.state == guest.State.WAIT and guest.seated)
+		and guest.state == guest.State.WAIT and guest.seated and ticket.dish == guest.desired)
+
+
+func can_pick_up_banana() -> bool:
+	var ticket := Session.banana_order()
+	if ticket.is_empty():
+		return false
+	var guest: Node = guests.get(ticket.customer)
+	return is_instance_valid(guest) and guest.state == guest.State.WAIT and guest.desired == Session.BANANA
 
 
 func finish_delivery(ticket: Dictionary, guest: Node) -> void:
@@ -229,7 +249,9 @@ func check_finished() -> void:
 	if Session.running and resolved_count() == menu.size():
 		Session.running = false
 		Audio.stop_music()
-		await get_tree().create_timer(1.75, false).timeout
-		while guests.values().any(func(guest): return guest.reaction_pending()):
-			await get_tree().physics_frame
-		shift_finished.emit()
+		var tree := get_tree()
+		await tree.create_timer(1.75, false).timeout
+		while is_inside_tree() and guests.values().any(func(guest): return guest.reaction_pending()):
+			await tree.physics_frame
+		if is_inside_tree():
+			shift_finished.emit()

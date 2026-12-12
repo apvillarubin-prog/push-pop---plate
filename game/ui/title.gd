@@ -7,12 +7,15 @@ const FADE_DURATION := 0.18
 
 const COLOR_BG_DARK := Color("#211a1d")
 const TITLE_DINER = preload("res://game/ui/title_diner.gd")
+const UI = preload("res://game/ui/style.gd")
 const SPARK_COLORS := [Color("#ffd36e"), Color("#fff0ca"), Color("#ef9167")]
 
 @onready var play_button: Button = $MarqueePanel/ButtonStack/PlayButton
 @onready var settings_button: Button = $MarqueePanel/ButtonStack/SettingsButton
 @onready var credits_button: Button = $MarqueePanel/ButtonStack/CreditsButton
 @onready var quit_button: Button = $MarqueePanel/ButtonStack/QuitButton
+@onready var reset_button: Button = $ResetButton
+@onready var reset_modal: Control = $ModalHost
 @onready var fade_overlay: ColorRect = $FadeOverlay
 
 var buttons: Array[Button] = []
@@ -21,6 +24,8 @@ var motion_time := 0.0
 var effects := Node2D.new()
 var dust: Array[Vector2] = []
 var sparks: Array[Dictionary] = []
+var reset_cancel: Button
+var reset_message: Label
 
 @onready var accent: ColorRect = $MarqueePanel/TitleBanner/AccentStripe
 
@@ -52,6 +57,8 @@ func _ready() -> void:
 	settings_button.pressed.connect(_navigate_to.bind(SETTINGS_SCENE))
 	credits_button.pressed.connect(_navigate_to.bind(CREDITS_SCENE))
 	quit_button.pressed.connect(_on_quit_pressed)
+	reset_button.pressed.connect(_open_reset)
+	_build_reset_dialog()
 
 	play_button.grab_focus()
 	_fade_in()
@@ -135,12 +142,13 @@ func _draw_effects() -> void:
 
 
 func _navigate_to(scene_path: String) -> void:
-	if starting:
+	if starting or reset_modal.visible:
 		return
 	starting = true
 	Audio.cue("tap")
 	for button in buttons:
 		button.disabled = true
+	reset_button.disabled = true
 	fade_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(fade_overlay, "color:a", 1.0, FADE_DURATION)
@@ -149,7 +157,60 @@ func _navigate_to(scene_path: String) -> void:
 
 
 func _on_quit_pressed() -> void:
-	if starting:
+	if starting or reset_modal.visible:
 		return
 	Audio.cue("tap")
 	get_tree().quit()
+
+
+func _build_reset_dialog() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color("#211a1db8")
+	UI.place(shade, reset_modal, Rect2(Vector2.ZERO, Display.DESIGN_SIZE))
+	var panel := UI.panel(reset_modal, Rect2(605, 394, 710, 292), UI.CREAM, UI.INK)
+	var heading := UI.label(panel, "Reset progress?", Rect2(32, 23, 646, 55), 42, UI.INK)
+	heading.theme_type_variation = &"H2Label"
+	reset_message = UI.label(panel, "", Rect2(32, 92, 646, 83), 28, UI.INK)
+	reset_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	reset_cancel = UI.button(panel, "Cancel", Rect2(32, 205, 310, 58), _close_reset)
+	reset_cancel.name = "CancelReset"
+	reset_cancel.add_theme_font_size_override("font_size", 26)
+	var confirm := UI.button(panel, "Reset progress", Rect2(368, 205, 310, 58), _confirm_reset)
+	confirm.name = "ConfirmReset"
+	confirm.add_theme_font_size_override("font_size", 26)
+
+
+func _open_reset() -> void:
+	if starting or reset_modal.visible:
+		return
+	Audio.cue("tap")
+	for button in buttons:
+		button.disabled = true
+	reset_button.disabled = true
+	reset_message.text = "Clear unlocked levels, stars, Petot, and achievements?"
+	reset_modal.show()
+	reset_cancel.grab_focus()
+
+
+func _close_reset() -> void:
+	Audio.cue("tap")
+	reset_modal.hide()
+	for button in buttons:
+		button.disabled = false
+	reset_button.disabled = false
+	reset_button.grab_focus()
+
+
+func _confirm_reset() -> void:
+	if not reset_modal.visible:
+		return
+	if Session.reset_progress() == OK:
+		_close_reset()
+	else:
+		reset_message.text = "The game couldn't save the reset. Your progress is still here."
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if reset_modal.visible and event.is_action_pressed("ui_cancel"):
+		_close_reset()
+		get_viewport().set_input_as_handled()

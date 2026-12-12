@@ -68,7 +68,7 @@ static func food(key: String) -> Texture2D:
 	return _icons[key]
 
 static func dish_icon(dish: String) -> Texture2D:
-	return food({"Burger":"burger", "Fried Chicken":"golden", "Pizza":"pizza"}[dish])
+	return food({"Burger":"burger", "Fried Chicken":"golden", "Pizza":"pizza", "Banana":"banana"}[dish])
 
 static func appear(control: Control) -> void:
 	control.modulate.a = 0

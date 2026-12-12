@@ -332,13 +332,13 @@ func test_expiration() -> void:
 		and Session.tray == before, "Expiration immediately frees an order slot without moving either plate")
 
 	if shortcut:
-		var speed: Button = game.find_child("DoubleSpeed", true, false)
+		var speed: Button = game.find_child("SpeedBoost", true, false)
 		var finish: Button = game.find_child("DevFinishLevel", true, false)
 		var normal_speed := Engine.time_scale
 		click_button(speed)
-		check(is_equal_approx(Engine.time_scale, normal_speed * 2.0), "2× Speed doubles the game time scale")
+		check(is_equal_approx(Engine.time_scale, normal_speed * 4.0), "4× Speed quadruples the game time scale")
 		click_button(speed)
-		check(is_equal_approx(Engine.time_scale, normal_speed), "2× Speed toggles back to normal")
+		check(is_equal_approx(Engine.time_scale, normal_speed), "4× Speed toggles back to normal")
 		click_button(speed)
 		Session.result_recorded = true # Keep the test from writing the player's save.
 		click_button(finish)
@@ -351,6 +351,7 @@ func run() -> void:
 	get_tree().current_scene = null
 	get_tree().root.size = Vector2i(660, 420)
 	Session.tutorial_seen = true
+	Session.punch_seen = true
 	Session.sound_on = true
 	Session.select_day(0)
 	await enter_shift()

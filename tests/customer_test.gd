@@ -61,6 +61,7 @@ func _ready() -> void:
 	print("Checked ", count, " frames and ", sprites.size(), " animations")
 	await verify_rest_cycles()
 	Session.new_shift()
+	Session.punch_seen = true
 	var diner := DINER.instantiate()
 	add_child(diner)
 	diner.set_process(false)

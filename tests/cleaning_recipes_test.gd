@@ -79,6 +79,7 @@ func test_recipes() -> void:
 
 func test_shift() -> void:
 	Session.tutorial_seen = true
+	Session.punch_seen = true
 	var shift = SHIFT.instantiate()
 	add_child(shift)
 	shift.set_process(false)
