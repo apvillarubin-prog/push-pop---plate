@@ -107,6 +107,16 @@ func screen_rect(item: CanvasItem, bounds: Rect2) -> Rect2:
 	return Rect2(start, transform * bounds.end - start).abs()
 
 
+func click_button(button: Button) -> void:
+	var point := button.get_global_transform_with_canvas() * (button.size / 2.0)
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = point
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		get_viewport().push_input(click, true)
+
+
 func cook(ticket: Dictionary) -> void:
 	check(is_same(Session.next_to_cook(), ticket), "Oldest uncooked ticket is next")
 	game.chef.position = Vector2(308 if ticket.dish == Job.BURGER else 525, 200)
@@ -152,7 +162,7 @@ func approach(ticket: Dictionary) -> void:
 	await get_tree().physics_frame
 
 
-func serve(ticket: Dictionary, index: int, expected_next: int, expected_award := -1) -> void:
+func serve(ticket: Dictionary, index: int, expected_next: int, expected_award := -1, skip := false) -> void:
 	await approach(ticket)
 	await interact()
 	var puzzle: Control = game.station
@@ -166,10 +176,18 @@ func serve(ticket: Dictionary, index: int, expected_next: int, expected_award :=
 	var combo := Session.combo_bonus
 	var prior_slots := Session.tray.duplicate(true)
 	Session.set_process(false)
-	for cell in TraySolver.solve(puzzle.puzzle):
-		puzzle._slide(cell)
-		await wait(.22)
-	await wait(1.4)
+	if skip and game.admin_commands:
+		click_button(game.find_child("AdminToggle", true, false))
+		await wait(.04)
+		var shortcut: Button = game.find_child("SkipTrayTrail", true, false)
+		check(shortcut.is_visible_in_tree() and not shortcut.disabled and puzzle.puzzle.solved_route().is_empty(),
+			"Skip Tray Trail is available while the route is unsolved")
+		click_button(shortcut)
+	else:
+		for cell in TraySolver.solve(puzzle.puzzle):
+			puzzle._slide(cell)
+			await wait(.22)
+		await wait(1.4)
 	Session.set_process(true)
 	prior_slots[index] = {}
 	check(game.station == null and ticket.status == "Served" and Session.tray == prior_slots
@@ -256,7 +274,7 @@ func test_trip() -> void:
 	await serve(tickets[2], 2, 0, 400)
 	Session.time_left = Session.rush_threshold() + 20.0
 	select_key(KEY_2)
-	await serve(tickets[0], 0, -1)
+	await serve(tickets[0], 0, -1, -1, true)
 	check(game.diner.correct == 3 and Session.orders.is_empty() and not game.chef.plate.visible,
 		"One kitchen trip served all three customers in slot order 3, 4, 2")
 
@@ -269,24 +287,24 @@ func test_expiration() -> void:
 		return
 	var shortcut: Button = game.find_child("DevCompleteDish", true, false)
 	if shortcut:
+		var widget: Button = game.find_child("AdminToggle", true, false)
+		check(widget.text == "A" and not shortcut.is_visible_in_tree(), "Admin commands start collapsed behind A")
+		click_button(widget)
+		var skip: Button = game.find_child("SkipTrayTrail", true, false)
+		check(shortcut.is_visible_in_tree() and shortcut.get_parent().get_child_count() == 4 and skip.disabled,
+			"A opens four commands and Skip Tray Trail requires an active delivery")
 		for i in 3:
 			await wait(.04)
-			shortcut.pressed.emit()
+			click_button(shortcut)
 	else:
 		for ticket in tickets:
 			Session._plate_ticket(ticket, true)
 	check(Session.tray_full() and Session.score == 0, "Dev plating uses the belt and awards no points")
 	var button: Button = game.hud.tray_belt.buttons[2]
-	var point := button.get_global_transform_with_canvas() * (button.size / 2.0)
-	for pressed in [true, false]:
-		var click := InputEventMouseButton.new()
-		click.button_index = MOUSE_BUTTON_LEFT
-		click.position = point
-		click.pressed = pressed
-		get_viewport().push_input(click, true)
+	click_button(button)
 	check(Session.selected_slot == 1, "The second tray circle is clickable")
 	button = game.hud.tray_belt.buttons[1]
-	point = button.get_global_transform_with_canvas() * (button.size / 2.0)
+	var point := button.get_global_transform_with_canvas() * (button.size / 2.0)
 	for pressed in [true, false]:
 		var touch := InputEventScreenTouch.new()
 		touch.index = 0
@@ -312,6 +330,21 @@ func test_expiration() -> void:
 	await interact()
 	check(Session.orders.size() == 3 and Session.orders.snapshot().back().id == 4
 		and Session.tray == before, "Expiration immediately frees an order slot without moving either plate")
+
+	if shortcut:
+		var speed: Button = game.find_child("DoubleSpeed", true, false)
+		var finish: Button = game.find_child("DevFinishLevel", true, false)
+		var normal_speed := Engine.time_scale
+		click_button(speed)
+		check(is_equal_approx(Engine.time_scale, normal_speed * 2.0), "2× Speed doubles the game time scale")
+		click_button(speed)
+		check(is_equal_approx(Engine.time_scale, normal_speed), "2× Speed toggles back to normal")
+		click_button(speed)
+		Session.result_recorded = true # Keep the test from writing the player's save.
+		click_button(finish)
+		await wait(.04)
+		check(game.results_shown and Session.stars_for_points(Session.score) >= 1
+			and is_equal_approx(Engine.time_scale, normal_speed), "Finish Level shows results and restores the game speed")
 
 
 func run() -> void:

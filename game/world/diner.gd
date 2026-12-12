@@ -3,6 +3,7 @@ extends Node2D
 const PIXEL_FX = preload("res://game/world/pixel_fx.gd")
 const DINING_ROOM = preload("res://game/world/dining_room_art.gd")
 const Guest = preload("res://game/world/Customer.tscn")
+const CUSTOMER_ART = preload("res://game/world/customer_art.gd")
 const Job = preload("res://game/model/cooking_job.gd")
 const LINE_HEAD := Vector2(587, 348)
 const BOOTH_SEATS := [
@@ -26,6 +27,7 @@ var correct := 0
 var poor := 0
 var expired := 0
 var next_guest := 1
+var daily_cast: Array
 var order_bubble_guest: Node
 var table_lips: Array[Sprite2D] = []
 
@@ -35,6 +37,9 @@ func resolved_count() -> int:
 func _ready() -> void:
 	var cfg := Session.current_level()
 	menu = cfg.menu.duplicate()
+	daily_cast = CUSTOMER_ART.SHEETS.keys()
+	daily_cast.shuffle()
+	assert(menu.size() <= daily_cast.size(), "The shift needs one unique character sheet per customer.")
 	arrival_spacing = cfg.arrival_spacing
 	Session.customer_resolved.connect(_on_resolved)
 	_add_table_lips()
@@ -78,7 +83,7 @@ func tint_table_lips(scan_opacity: float) -> void:
 
 func _process(delta: float) -> void:
 	var front = line.front() if not line.is_empty() else null
-	var ready_guest = front if Session.running and slots.has(-1) else null
+	var ready_guest = front if Session.running and slots.has(-1) and front and front.can_order() else null
 	if ready_guest != order_bubble_guest:
 		if is_instance_valid(order_bubble_guest):
 			order_bubble_guest.set_order_bubble(false)
@@ -114,7 +119,7 @@ func spawn_guest(food := "") -> void:
 	if visible:
 		PIXEL_FX.attach(self, guest.position - Vector2(0, 6), "welcome").z_index = -2
 	guest.modulate.a = 0
-	guest.setup(next_guest, menu[next_guest - 1] if food.is_empty() else food)
+	guest.setup(next_guest, menu[next_guest - 1] if food.is_empty() else food, daily_cast[next_guest - 1])
 	guests[next_guest] = guest
 	next_guest += 1
 	line.enqueue(guest)
@@ -138,6 +143,8 @@ func prompt_at(point: Vector2) -> String:
 				return "E   Serve #%02d  •  %s" % [ticket.id, ticket.dish]
 			return "This plate belongs to customer #%02d." % ticket.customer
 	if REGISTER_REACH.has_point(point):
+		if not line.is_empty() and not line.front().can_order():
+			return ""
 		if not slots.has(-1):
 			return "Order queue full. Deliver an order first."
 		if not line.is_empty() or next_guest <= menu.size():
@@ -169,6 +176,8 @@ func interact_at(point: Vector2) -> void:
 	elif action == "E   Take order":
 		if line.is_empty():
 			spawn_guest()
+		if line.is_empty():
+			return
 		var guest = line.dequeue()
 		var slot := slots.find(-1)
 		slots[slot] = guest.number
@@ -220,4 +229,6 @@ func check_finished() -> void:
 		Session.running = false
 		Audio.stop_music()
 		await get_tree().create_timer(1.75, false).timeout
+		while guests.values().any(func(guest): return guest.reaction_pending()):
+			await get_tree().physics_frame
 		shift_finished.emit()

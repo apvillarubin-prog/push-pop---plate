@@ -2,15 +2,13 @@ extends "res://game/world/person.gd"
 
 signal departed(guest)
 signal abandoned_line(guest)
-enum State { LINE, WAIT, REACT, RISING, EXIT }
+enum State { LINE, WAIT, EAT, WALK_TO_REACTION, REACT, EXIT }
 const ART = preload("res://game/world/customer_art.gd")
 const PIXEL_FX = preload("res://game/world/pixel_fx.gd")
 const PIXEL_FONT = preload("res://assets/fonts/PixelifySans-Bold.ttf")
 const INK := Color("#312623")
 const CREAM := Color("#fff0ca")
-const SEAT_FRAME := 0.075
-const SEATED_HEAD_ROWS := 26.0
-const REACTION_SECONDS := 1.75
+const EAT_SECONDS := 0.6
 
 @export var speed := 86.0
 var line_patience := 0.0
@@ -20,21 +18,15 @@ var desired: String
 var ticket: Dictionary = {}
 var slot := -1
 var route: Array[Vector2] = []
-var reaction_left := 0.0
+var eating_left := 0.0
 var reaction_comment := ""
 var release_line_x := -INF
 var wait_point := Vector2.ZERO
-var head_top := 0.0
-var standing_y := 0.0
-var standing_scale := Vector2.ONE
 var seated := false
-var seat_art: Sprite2D
-var seated_head: Sprite2D
+var meal: Sprite2D
 var seat_aisle := Vector2.ZERO
 var seat_facing := 1
-var seat_depth := 0.0
-var seat_elapsed := 0.0
-var rising_left := 0.0
+var reaction_point := Vector2.ZERO
 var pleased := false
 var show_order_bubble := false
 
@@ -42,36 +34,22 @@ func set_order_bubble(value: bool) -> void:
 	show_order_bubble = value
 	queue_redraw()
 
-func setup(id: int, food: String) -> void:
+func setup(id: int, food: String, atlas: Texture2D) -> void:
 	number = id
 	line_patience = Session.patience_seconds
 	desired = food
-	var atlas := ART.atlas_for(id)
-	sprite.sprite_frames = ART.animations(atlas)
-	standing_y = -31.0
-	standing_scale = Vector2.ONE * 1.72
-	var crown := int([5, 5, 3, 2, 7, 2][(id - 1) % ART.ATLASES.size()])
-	head_top = (crown - 20.0) * standing_scale.y
-	seat_depth = 3.0
-	seat_art = Sprite2D.new()
-	seat_art.texture = atlas
-	seat_art.region_enabled = true
-	seat_art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	seat_art.scale = standing_scale
-	add_child(seat_art)
-	# The head stays readable in the aisle while the tabletop still masks the lap.
-	seated_head = Sprite2D.new()
-	seated_head.texture = atlas
-	seated_head.region_enabled = true
-	seated_head.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	seated_head.scale = standing_scale
-	seated_head.z_index = 1
-	add_child(seated_head)
-	_stand()
-	sprite.play("idle")
+	ART.assign(sprite, atlas)
 
 func queue_at(point: Vector2) -> void:
 	route.assign([point])
+
+func can_order() -> bool:
+	return state == State.LINE
+
+func animate(displacement: Vector2) -> void:
+	if displacement.is_zero_approx() and sprite.animation == &"idle_blink":
+		return
+	super.animate(displacement)
 
 func wait_for_food(order: Dictionary, place: int, seat: Dictionary) -> void:
 	ticket = order
@@ -79,66 +57,71 @@ func wait_for_food(order: Dictionary, place: int, seat: Dictionary) -> void:
 	wait_point = seat.position
 	seat_aisle = seat.aisle
 	seat_facing = seat.facing
+	# The floor between booth rows clears both the customer's feet and sprite.
+	reaction_point = Vector2(seat_aisle.x, 284)
 	state = State.WAIT
 	route.assign([Vector2(position.x, 324), Vector2(620, 324),
 		Vector2(620, seat_aisle.y), seat_aisle, wait_point])
 
-func _stand() -> void:
-	seated = false
-	sprite.position.y = standing_y
-	sprite.scale = standing_scale
-	sprite.show()
-	seat_art.hide()
-	seated_head.hide()
-	collision_layer = 4
-
-func _sit(delta: float) -> void:
-	if seat_elapsed == 0.0:
-		collision_layer = 0
-		sprite.play("walk_left" if seat_facing < 0 else "walk_right")
-		sprite.pause()
-		sprite.frame = 0
-	seat_elapsed += delta
-	var frame := mini(2, floori(seat_elapsed / SEAT_FRAME))
-	if frame == 0:
+func _sit() -> void:
+	if seated:
 		return
-	seated = frame == 2
-	var blink := seated and fposmod(seat_elapsed + number * 0.61, 3.6 + float(number % 3) * 0.48) < 0.13
-	var shift_posture := seated and fposmod(seat_elapsed + number * 0.87, 6.1 + number % 3) < 0.22
-	var pose := 24 if frame == 1 or shift_posture else 16
-	_show_seat_pose(seat_depth * frame / 2.0, 18 if blink else pose)
+	seated = true
+	collision_layer = 0
+	sprite.play(&"seat_left" if seat_facing < 0 else &"seat_right")
 
-func _show_seat_pose(depth: float, frame := 16) -> void:
-	sprite.hide()
-	seat_art.show()
-	seat_art.region_rect = ART.cell_rect(frame + int(seat_facing < 0))
-	seat_art.position.y = standing_y + depth
-	var head_rect := seat_art.region_rect
-	head_rect.size.y = SEATED_HEAD_ROWS
-	seated_head.region_rect = head_rect
-	seated_head.position.y = seat_art.position.y + (SEATED_HEAD_ROWS - ART.CELL.y) * standing_scale.y / 2.0
-	seated_head.show()
-
-func _leave_seat() -> void:
+func _start_departure() -> void:
 	state = State.EXIT
-	_stand()
 	if slot >= 0:
-		route.append_array([seat_aisle, Vector2(620, seat_aisle.y), Vector2(495, 245), Vector2(495, 155)])
+		route.assign([Vector2(620, reaction_point.y), Vector2(620, seat_aisle.y),
+			Vector2(495, 245), Vector2(495, 155)])
+	queue_redraw()
+
+func reaction_pending() -> bool:
+	return state in [State.EAT, State.WALK_TO_REACTION, State.REACT]
+
+func _walk_to_reaction() -> void:
+	if meal:
+		meal.queue_free()
+	if seated or route.is_empty():
+		route.assign([seat_aisle])
+	else:
+		# A ticket can expire while its customer is still approaching the booth.
+		route.pop_back()
+	route.append(reaction_point)
+	seated = false
+	collision_layer = 4
+	state = State.WALK_TO_REACTION
+	queue_redraw()
 
 func react(happy: bool) -> void:
-	if state in [State.REACT, State.RISING, State.EXIT]:
+	if state not in [State.LINE, State.WAIT]:
 		return
-	state = State.REACT
-	reaction_left = REACTION_SECONDS
 	pleased = happy
-	if seat_elapsed > 0.0:
-		seated = true
-		_show_seat_pose(seat_depth)
-	else:
-		sprite.play("happy" if happy else "angry")
 	Audio.cue("handoff" if happy else "grumble")
 	reaction_comment = Audio.customer_voice(happy)
-	PIXEL_FX.attach(self, Vector2(24, -48) if happy else Vector2(16, -12), "glint" if happy else "puff")
+	if seated and ticket.get("status") in ["Served", "Disappointed"]:
+		state = State.EAT
+		eating_left = EAT_SECONDS
+		meal = Sprite2D.new()
+		meal.texture = DinerUI.dish_icon(desired)
+		meal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		meal.position = Vector2(14 * seat_facing, -20)
+		meal.scale = Vector2.ONE * 18.0 / maxf(meal.texture.get_width(), meal.texture.get_height())
+		add_child(meal)
+		var bite := create_tween().set_trans(Tween.TRANS_SINE)
+		bite.tween_property(meal, "position", Vector2(8 * seat_facing, -34), EAT_SECONDS * 0.6)
+		bite.tween_property(meal, "scale", Vector2.ZERO, EAT_SECONDS * 0.4)
+		queue_redraw()
+	elif slot >= 0:
+		_walk_to_reaction()
+	else:
+		_start_reaction()
+
+func _start_reaction() -> void:
+	state = State.REACT
+	sprite.play(&"happy" if pleased else &"angry")
+	PIXEL_FX.attach(self, Vector2(24, -48) if pleased else Vector2(16, -12), "glint" if pleased else "puff")
 	queue_redraw()
 
 func _physics_process(delta: float) -> void:
@@ -151,30 +134,14 @@ func _physics_process(delta: float) -> void:
 			release_line_x = position.x - 32
 			react(false)
 		queue_redraw()
-	if state == State.REACT:
-		reaction_left -= delta
-		var bounce := roundf(absf(sin((REACTION_SECONDS - reaction_left) * 9.0)) * (3.0 if pleased else 2.0))
-		if seated:
-			_show_seat_pose(seat_depth, 20 if pleased else 22)
-		else:
-			sprite.position.y = standing_y - bounce
-		queue_redraw()
-		if reaction_left <= 0:
-			if seated:
-				state = State.RISING
-				rising_left = SEAT_FRAME * 2
-			else:
-				_leave_seat()
+	if state == State.EAT:
+		eating_left -= delta
+		if eating_left <= 0.0:
+			_walk_to_reaction()
 		return
-	if state == State.RISING:
-		rising_left -= delta
-		if rising_left <= 0:
-			_leave_seat()
-			animate(Vector2.DOWN)
-		else:
-			_show_seat_pose(seat_depth / 2.0 if rising_left <= SEAT_FRAME else seat_depth,
-				24 if rising_left <= SEAT_FRAME else 16)
-		queue_redraw()
+	if state == State.REACT:
+		if not sprite.is_playing():
+			_start_departure()
 		return
 	if not route.is_empty():
 		var step := position.direction_to(route[0]) * minf(speed * delta, position.distance_to(route[0]))
@@ -183,12 +150,15 @@ func _physics_process(delta: float) -> void:
 		if position.x <= release_line_x:
 			release_line_x = -INF
 			abandoned_line.emit(self)
-		animate(step)
+		if not step.is_zero_approx():
+			animate(step)
 		if position.distance_squared_to(route[0]) < 0.01:
 			route.pop_front()
+			if route.is_empty() and state == State.WALK_TO_REACTION:
+				_start_reaction()
 	else:
 		if state == State.WAIT:
-			_sit(delta)
+			_sit()
 		else:
 			animate(Vector2.ZERO)
 		if state == State.EXIT:
@@ -202,10 +172,9 @@ func _physics_process(delta: float) -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.4))
 	draw_circle(Vector2.ZERO, 9, Color(0.10, 0.07, 0.06, 0.25))
-	if state in [State.EXIT, State.RISING]:
+	if state in [State.EAT, State.WALK_TO_REACTION, State.EXIT]:
 		return
-	var pose_y := seat_art.position.y if seat_art and seat_art.visible else sprite.position.y
-	draw_set_transform(Vector2(0, roundf(pose_y + head_top) + 83))
+	draw_set_transform(Vector2(0, 83 - ART.HEIGHT))
 	if not ticket.is_empty():
 		draw_rect(Rect2(-17, -106, 34, 16), INK)
 		draw_string(PIXEL_FONT, Vector2(-16, -94), "#%02d" % ticket.id, HORIZONTAL_ALIGNMENT_CENTER, 32, 12, CREAM)

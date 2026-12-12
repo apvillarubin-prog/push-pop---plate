@@ -212,14 +212,14 @@ func _slide_finished() -> void:
 	delivery_tween = create_tween()
 	for i in range(1, route.size()):
 		delivery_tween.tween_property(plate, "position", _plate_position(route[i]), 0.16)
-	delivery_tween.finished.connect(_arrived)
+	delivery_tween.finished.connect(finish_delivery)
 
 
 func _plate_position(cell: Vector2) -> Vector2:
 	return cell * CELL + Vector2.ONE * CELL / 2.0 - plate.size / 2.0
 
 
-func _arrived() -> void:
+func finish_delivery() -> void:
 	if active and still_current.call():
 		completed.emit()
 	else:

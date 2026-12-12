@@ -1,10 +1,34 @@
-# Character Reference
+# Character reference
 
-Sprite sheet links open the PNG files used by Godot. Character IDs match the sprite sheet filenames without the `.png` extension.
+| ID | Role | Sprite sheet | Appearance |
+| --- | --- | --- | --- |
+| `new_chef` | Chef | [new_chef.png](characters/new_chef.png) | Red bell pepper, white jacket and red neckerchief |
+| `customer1` | Customer | [customer1.png](characters/diner_cast/customer1.png) | Dark uniform and peaked cap |
+| `customer2` | Customer | [customer2.png](characters/diner_cast/customer2.png) | Blond hair and black suit |
+| `customer3` | Customer | [customer3.png](characters/diner_cast/customer3.png) | Patterned headband and blue shirt |
+| `customer4` | Customer | [customer4.png](characters/diner_cast/customer4.png) | Purple jersey and dark hair |
+| `customer5` | Customer | [customer5.png](characters/diner_cast/customer5.png) | Silver hair, glasses and black jacket |
+| `customer6` | Customer | [customer6.png](characters/diner_cast/customer6.png) | Red hoodie and dark hair |
+| `customer7` | Customer | [customer7.png](characters/diner_cast/customer7.png) | Red shirt with lightning emblem |
+| `customer8` | Customer | [customer8.png](characters/diner_cast/customer8.png) | Curly hair and green cloak |
+| `customer9` | Customer | [customer9.png](characters/diner_cast/customer9.png) | Swept brown hair and dark coat |
+| `customer-10` | Customer | [customer-10.png](characters/diner_cast/customer-10.png) | Dark hair, black suit and red tie |
+| `customer-11` | Customer | [customer-11.png](characters/diner_cast/customer-11.png) | Orange hair and purple jersey |
+| `customer-12` | Customer | [customer-12.png](characters/diner_cast/customer-12.png) | Orange hair and yellow dress |
+| `customer-13` | Customer | [customer-13.png](characters/diner_cast/customer-13.png) | Black hair, glasses and brown vest |
+| `customer-14` | Customer | [customer-14.png](characters/diner_cast/customer-14.png) | Monkey carrying a smaller monkey |
 
-| ID | Role | Sprite sheet file | Aseprite source | Appearance details |
+The chef also uses [chef_expressions.png](characters/chef_expressions.png). Each shift shuffles the customer sheets and uses each sheet at most once. Customers keep their assigned sheet through departure.
+
+## Adding a customer
+
+Place a `customer*.png` file in `assets/characters/diner_cast/` and import it in Godot. From the project root run `godot --headless --script tools/index_customers.gd` to refresh the sheet list. The indexer detects 12 or 16 columns independently for each of nine equal-height rows. Extra cells are ignored.
+
+| Rows | Animation in row order | Frames per row | FPS | Loop |
 | --- | --- | --- | --- | --- |
-| `new_chef` | Protagonist (playable chef) | [`new_chef.png`](characters/new_chef.png) | [`new_chef.aseprite`](../art_source/char/new_chef.aseprite) | Red bell pepper head with a curved green stem, a white chef’s jacket, and a red neckerchief. |
-| `npc1` | Customer (first in the rotation) | [`npc1.png`](characters/npc1.png) | [`npc1.aseprite`](../art_source/char/npc1.aseprite) | Brown side-swept hair and a dark outfit, with a bow at the side and a quiver on the back. |
-| `npc2` | Customer (second in the rotation) | [`npc2.png`](characters/npc2.png) | [`npc2.aseprite`](../art_source/char/npc2.aseprite) | Spiky black hair, a dark headband with a white pattern, a black jacket over a blue shirt, and dark trousers. |
-| `npc3` | Customer (third in the rotation, formerly the playable chef) | [`npc3.png`](characters/npc3.png) | [`npc3.aseprite`](../art_source/char/npc3.aseprite) | Bright orange hair, a blue outfit with gold trim, and brown shoes. |
+| 1 | Idle | 8 | 8 | Yes |
+| 2–5 | Walk up, right, left, down | 8 | 10 | Yes |
+| 6–7 | Happy, angry | 12 | 9 | No |
+| 8–9 | Seat right, left | 4 | 4 | Yes |
+
+Run `godot --headless --fixed-fps 60 res://tests/CustomerTest.tscn` to check the frames and customer lifecycle.

@@ -22,10 +22,7 @@ var service_door := SERVICE_DOOR_ART.new()
 var chef_sprite: AnimatedSprite2D
 var tray := Node2D.new()
 var customers: Array[AnimatedSprite2D] = []
-var seated: Array[bool] = [false, false, false]
 var plates: Array[Node2D] = []
-var elapsed := 0.0
-var cast_offset := 0
 
 
 func _ready() -> void:
@@ -41,8 +38,6 @@ func _ready() -> void:
 	add_child(chef)
 	for dish in DISHES:
 		var guest := AnimatedSprite2D.new()
-		guest.scale = Vector2.ONE * 1.72
-		guest.offset.y = -31.0 / 1.72
 		add_child(guest)
 		customers.append(guest)
 		var plate := _make_plate(dish)
@@ -71,26 +66,16 @@ func _make_plate(dish: String) -> Node2D:
 
 func _begin_scene() -> void:
 	chef.hide()
+	var cast := CUSTOMER_ART.SHEETS.keys()
+	cast.shuffle()
 	var all_seated_at := 0.0
 	for i in DISHES.size():
-		seated[i] = false
 		plates[i].hide()
 		var guest := customers[i]
 		guest.hide()
 		guest.position = ENTRANCE
 		guest.modulate.a = 0.0
-		guest.flip_h = false
-		var atlas := CUSTOMER_ART.atlas_for(1 + (i + cast_offset) % CUSTOMER_ART.ATLASES.size())
-		guest.sprite_frames = CUSTOMER_ART.animations(atlas).duplicate()
-		guest.sprite_frames.add_animation(&"seated")
-		for animation in CUSTOMER_ART.WALK:
-			guest.sprite_frames.set_animation_speed(animation, 6.5)
-		var face := int(i == 1)
-		for cell in [16 + face, 18 + face]:
-			var pose := AtlasTexture.new()
-			pose.atlas = atlas
-			pose.region = CUSTOMER_ART.cell_rect(cell)
-			guest.sprite_frames.add_frame(&"seated", pose)
+		CUSTOMER_ART.assign(guest, cast[i])
 		var arrival := create_tween()
 		var arrival_delay := 0.12 + i * 0.75
 		arrival.tween_interval(arrival_delay)
@@ -103,7 +88,6 @@ func _begin_scene() -> void:
 		arrival.tween_callback(_seat_guest.bind(i))
 		var journey := ENTRANCE.distance_to(ENTRY_AISLE) + ENTRY_AISLE.distance_to(turn) + turn.distance_to(SEATS[i])
 		all_seated_at = maxf(all_seated_at, arrival_delay + journey / GUEST_SPEED)
-
 	var service := create_tween()
 	service.tween_interval(all_seated_at + 0.25)
 	for i in DISHES.size():
@@ -144,15 +128,12 @@ func _walk(motion: Tween, actor: Node2D, sprite: AnimatedSprite2D, from: Vector2
 		animation = &"walk_right" if heading.x > 0.0 else &"walk_left"
 	else:
 		animation = &"walk_down" if heading.y > 0.0 else &"walk_up"
-	motion.tween_callback(sprite.play.bind(animation, 0.75))
+	motion.tween_callback(sprite.play.bind(animation, 0.75 if sprite == chef_sprite else 1.0))
 	motion.tween_property(actor, "position", destination, heading.length() / speed)
 
 
 func _seat_guest(i: int) -> void:
-	seated[i] = true
-	customers[i].animation = &"seated"
-	customers[i].pause()
-	customers[i].frame = 0
+	customers[i].play(&"seat_left" if i == 1 else &"seat_right")
 
 
 func _pick_up(i: int) -> void:
@@ -177,7 +158,6 @@ func _served_effect(i: int) -> void:
 
 
 func _send_guests_home() -> void:
-	cast_offset = (cast_offset + 3) % CUSTOMER_ART.ATLASES.size()
 	for i in DISHES.size():
 		var guest := customers[i]
 		var exit := create_tween()
@@ -194,12 +174,10 @@ func _send_guests_home() -> void:
 
 
 func _clear_place(i: int) -> void:
-	seated[i] = false
 	plates[i].hide()
 
 
-func _process(delta: float) -> void:
-	elapsed += delta
+func _process(_delta: float) -> void:
 	var hand := Vector2(-20, -20)
 	match chef_sprite.animation:
 		&"walk_right":
@@ -207,6 +185,3 @@ func _process(delta: float) -> void:
 		&"walk_up":
 			hand = Vector2(11, -32)
 	tray.position = hand + Vector2(0, chef_sprite.frame % 2 * 2)
-	for i in customers.size():
-		if seated[i]:
-			customers[i].frame = int(fposmod(elapsed + i * 1.1, 4.6) < 0.14)

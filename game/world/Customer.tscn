@@ -11,5 +11,4 @@ script = ExtResource("script")
 rotation = 1.5707963
 shape = SubResource("feet")
 [node name="Sprite" type="AnimatedSprite2D" parent="."]
-position = Vector2(0, -56.6)
-scale = Vector2(1.088, 1.088)
+texture_filter = 1

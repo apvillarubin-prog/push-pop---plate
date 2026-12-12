@@ -5,6 +5,7 @@ const CHICKEN = preload("res://game/stations/Chicken.tscn")
 const PIZZA = preload("res://game/stations/Pizza.tscn")
 const CLEANING = preload("res://game/world/cleaning.gd")
 const TRAY_TRAIL = preload("res://game/stations/tray_trail.gd")
+const ADMIN_COMMANDS = preload("res://game/ui/admin_commands.gd")
 const RUSH_OVERLAY = preload("res://game/ui/rush_overlay.gd")
 const SERVICE_DOOR = preload("res://game/world/service_door.gd")
 const WORLD_LIGHT = preload("res://game/world/world_light.gd")
@@ -23,6 +24,7 @@ const STATION_REACH := 84.0
 var in_kitchen := false
 var transitioning := false
 var station: Control
+var admin_commands: ADMIN_COMMANDS
 var kitchen_lighting: Node2D
 var rush_overlay: CanvasLayer
 var touch_controls: Node2D
@@ -36,6 +38,7 @@ const DAY_LIGHTS := [Color("#fff2dc"), Color("#ffe5d9"), Color("#f4fbff"),
 	Color("#ffe2bc"), Color("#ecdfeb"), Color("#d2dfff")]
 
 func _ready() -> void:
+	hud.guests = diner.guests
 	Session.new_shift()
 	cleaning.z_index = -1
 	cleaning.chef = chef
@@ -86,8 +89,11 @@ func _ready() -> void:
 		kitchen.add_child(marker)
 		station_markers[dish] = marker
 	hud.announce("%s  •  First star at %d points" % [Session.current_level().day, Session.next_star_quota()])
-	# Developer finish shortcut attachment. Remove with the HUD developer controls.
-	hud.dev_finish_requested.connect(_dev_finish_level)
+	if OS.is_debug_build() or OS.has_feature("editor"):
+		admin_commands = ADMIN_COMMANDS.new()
+		admin_commands.name = "AdminCommands"
+		admin_commands.finish_requested.connect(_dev_finish_level)
+		add_child(admin_commands)
 	if Session.current_day == 0 and not Session.tutorial_seen:
 		intro_fade.finished.connect(hud.open_tutorial)
 
@@ -277,6 +283,8 @@ func _show_station() -> void:
 		if station.has_signal("golden_piece_lifted"):
 			station.connect("golden_piece_lifted", kitchen_lighting.queue_basket_lift)
 	station.closed.connect(_closed)
+	if admin_commands:
+		admin_commands.station = station
 	$Interface.add_child(station)
 
 func _complete_delivery(ticket: Dictionary, guest: Node) -> void:
@@ -287,6 +295,8 @@ func _closed() -> void:
 	kitchen_lighting.panel_open = false
 	Session.unlock_delivery()
 	station = null
+	if admin_commands:
+		admin_commands.station = null
 	chef.controls_enabled = Session.running
 
 func _finish_shift() -> void:

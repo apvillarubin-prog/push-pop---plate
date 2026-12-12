@@ -322,7 +322,7 @@ func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
 	notice.emit("%s plated   •   Deliver ticket #%02d" % [ticket.dish, ticket.id])
 
 
-# Developer shortcut. Remove these two functions with dev_complete_dish.gd.
+# Developer shortcut for the admin command controller.
 func can_debug_complete_dish() -> bool:
 	return ((OS.is_debug_build() or OS.has_feature("editor")) and running
 		and time_left > 0.0 and not get_tree().paused and not tray_full()

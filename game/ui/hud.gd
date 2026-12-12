@@ -1,12 +1,10 @@
 extends Control
 
-signal dev_finish_requested
-
 const UI = preload("res://game/ui/style.gd")
 const TrayBelt = preload("res://game/ui/tray_belt.gd")
 const ORDER_TICKET_SCENE = preload("res://game/ui/OrderTicket.tscn")
 const SHIFT_RESULTS_SCENE = preload("res://game/ui/ShiftResults.tscn")
-const ART = preload("res://game/world/customer_art.gd")
+var guests: Dictionary = {}
 const STAR_EMPTY = preload("res://assets/sprites/ui/icon_star_empty.svg")
 const STAR_FILLED = preload("res://assets/sprites/ui/icon_star_filled.svg")
 
@@ -38,7 +36,6 @@ var _showing_results := false
 var _badge_styles: Dictionary = {}
 var _rush_badge: PanelContainer
 var _star_target: Label
-var _dev_complete: Button
 var _touch_hints := false
 var _star_icons: Array[TextureRect] = []
 var _shown_stars := 0
@@ -114,28 +111,6 @@ func _ready() -> void:
 	_hint_key_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_key.hide()
 	hint_instruction.reparent(hint_row, false)
-
-	# Developer shortcut attachment. Remove this block with dev_complete_dish.gd.
-	if OS.is_debug_build() or OS.has_feature("editor"):
-		var dev_script = preload("res://game/ui/dev_complete_dish.gd")
-		var dev_layer := CanvasLayer.new()
-		dev_layer.layer = 3
-		add_child(dev_layer)
-		var dev_root := Control.new()
-		dev_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dev_root.theme = theme
-		dev_root.position = Vector2(56, 48) / Display.ART_SCALE
-		dev_root.scale = Vector2.ONE / Display.ART_SCALE
-		dev_layer.add_child(dev_root)
-		var debug_panel := UI.panel(dev_root, Rect2(187, 0, 386, 40), Color("#3e4b43"), UI.INK)
-		_dev_complete = dev_script.new()
-		dev_root.add_child(_dev_complete)
-		var finish := dev_script.new()
-		finish.finish_level = true
-		finish.finish_requested.connect(dev_finish_requested.emit)
-		dev_root.add_child(finish)
-		finish.visibility_changed.connect(func(): debug_panel.visible = finish.visible)
-		debug_panel.visible = finish.visible
 
 	pause_button.accessibility_name = "Pause"
 	pause_button.pressed.connect(_on_pause_pressed)
@@ -286,8 +261,9 @@ func sync() -> void:
 		var dish_icon := card.get_node("VBox/SummaryRow/DishIcon") as TextureRect
 		dish_icon.texture = UI.dish_icon(ticket.dish)
 		var portrait := card.get_node("VBox/SummaryRow/PortraitSlot/CustomerIcon") as TextureRect
-		if not portrait.texture is AtlasTexture:
-			portrait.texture = ART.animations(ART.atlas_for(ticket.customer)).get_frame_texture(&"idle", 0)
+		if guests.has(ticket.customer):
+			portrait.texture = guests[ticket.customer].sprite.sprite_frames.get_frame_texture(&"idle", 0)
+			portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 	for departing in remaining.values():
 		var previous: Tween = departing.get_meta("motion") if departing.has_meta("motion") else null
@@ -341,8 +317,6 @@ func _update_ticket_patience() -> void:
 
 func update_guide(cooking: bool, touch: bool) -> void:
 	_touch_hints = touch
-	if _dev_complete:
-		_dev_complete.available_in_view = not cooking
 	if _showing_results:
 		hud_root.visible = true
 		return
