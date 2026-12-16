@@ -14,6 +14,12 @@ const BOARD_SIZE := Vector2(512, 512)
 const RAIL := Color("#4a4246")
 const PATH_EDGE := Color("#2d3630")
 const PATH_FILL := Color("#81c5a4")
+const ACTIVE_GLOW := Color("#ffd9663d")
+const ACTIVE_BORDER := Color("#ffe07d")
+const ACTIVE_HALO := Color("#ffe07d55")
+const ACTIVE_EDGE := Color("#2f5745")
+const ACTIVE_FILL := Color("#9cf5c8")
+const ACTIVE_ARROW := Color("#fff4b8")
 const NO_CELL := Vector2i(-1, -1)
 
 var puzzle := NativeTrayTrail.new()
@@ -68,10 +74,10 @@ func _ready() -> void:
 	var header := UI.panel(frame, Rect2(20, 20, 840, 124), RAIL, UI.INK)
 	var title := UI.label(header, "Tray Trail", Rect2(26, 9, 480, 62), 48)
 	title.add_theme_font_override("font", BOLD)
-	UI.label(header, "Match the arrows and edge marks to reach the customer.",
+	UI.label(header, "Slide tiles to link an arrow path from the chef to the table.",
 		Rect2(28, 72, 700, 36), 24)
 	var timer := UI.panel(header, Rect2(533, 18, 216, 48), UI.CREAM, UI.INK)
-	patience = UI.label(timer, "", Rect2(0, 0, 216, 48), 22, UI.INK)
+	patience = UI.apply_numeral_font(UI.label(timer, "", Rect2(0, 0, 216, 48), 22, UI.INK))
 	patience.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	var close := Button.new()
@@ -93,7 +99,7 @@ func _ready() -> void:
 
 	var footer := UI.panel(frame, Rect2(168, 744, 544, 76), UI.PAPER, UI.INK)
 	UI.texture(footer, food_art, Rect2(18, 10, 56, 56))
-	UI.label(footer, "#%02d   •   %s" % [ticket.id, ticket.dish], Rect2(92, 0, 426, 76), 28, UI.INK)
+	UI.apply_numeral_font(UI.label(footer, "#%02d   •   %s" % [ticket.id, ticket.dish], Rect2(92, 0, 426, 76), 28, UI.INK))
 	plate = UI.texture(board, food_art, Rect2(0, 0, 52, 52))
 	plate.hide()
 	_process(0.0)
@@ -203,6 +209,7 @@ func _slide_frame(offset: Vector2) -> void:
 func _slide_finished() -> void:
 	Audio.cue("tile_settle")
 	moving_id = -1
+	board.queue_redraw()
 	var route := puzzle.solved_route()
 	if route.is_empty():
 		busy = false
@@ -230,53 +237,54 @@ func _draw_board() -> void:
 	board.draw_rect(Rect2(Vector2.ZERO, BOARD_SIZE), UI.INK)
 	var hole := Vector2(puzzle.empty_cell()) * CELL
 	board.draw_rect(Rect2(hole + Vector2(8, 8), Vector2(112, 112)), RAIL, false, 4)
+	var connected: Dictionary = {}
+	for cell in puzzle.connected_cells():
+		connected[Vector2i(cell)] = true
 	var moving_tile: Dictionary = {}
 	for tile in tiles:
 		if tile.id == moving_id:
 			moving_tile = tile
 		else:
-			_draw_tile(tile, Vector2.ZERO)
+			_draw_tile(tile, Vector2.ZERO, connected.has(tile.cell))
 	if not moving_tile.is_empty():
-		_draw_tile(moving_tile, slide_offset)
+		_draw_tile(moving_tile, slide_offset, connected.has(moving_tile.cell))
 
 
-func _draw_tile(tile: Dictionary, offset: Vector2) -> void:
+func _draw_tile(tile: Dictionary, offset: Vector2, is_connected: bool) -> void:
 	var origin := Vector2(tile.cell) * CELL + offset
 	var center := origin + Vector2.ONE * CELL / 2.0
 	board.draw_texture_rect(FLOOR, Rect2(origin, Vector2.ONE * CELL), false)
+	if is_connected:
+		board.draw_rect(Rect2(origin + Vector2(3, 3), Vector2.ONE * (CELL - 6)), ACTIVE_GLOW)
+		board.draw_rect(Rect2(origin + Vector2(3, 3), Vector2.ONE * (CELL - 6)), ACTIVE_BORDER, false, 4)
 	var incoming := Vector2(tile.incoming)
 	var outgoing := Vector2(tile.outgoing)
+	if is_connected:
+		for direction in [incoming, outgoing]:
+			if direction != Vector2.ZERO:
+				_draw_path_leg(center, direction, 34, ACTIVE_HALO)
+	var edge_color := ACTIVE_EDGE if is_connected else PATH_EDGE
+	var fill_color := ACTIVE_FILL if is_connected else PATH_FILL
 	for direction in [incoming, outgoing]:
 		if direction != Vector2.ZERO:
-			_draw_path_leg(center, direction, 28, PATH_EDGE)
+			_draw_path_leg(center, direction, 28, edge_color)
 	for direction in [incoming, outgoing]:
 		if direction != Vector2.ZERO:
-			_draw_path_leg(center, direction, 16, PATH_FILL)
+			_draw_path_leg(center, direction, 16, fill_color)
 	if outgoing != Vector2.ZERO:
 		var arrow := center + outgoing * 48
 		var across := outgoing.orthogonal()
+		var arrow_color := ACTIVE_ARROW if is_connected else UI.CREAM
 		for pixel in range(3):
 			var middle := arrow + outgoing * pixel * 4
 			var extent := Vector2.ONE * 2 + across.abs() * (2 - pixel) * 4
-			board.draw_rect(Rect2(middle - extent, extent * 2), UI.CREAM)
-		_draw_edge_mark(center, outgoing, int(tile.id))
-	if incoming != Vector2.ZERO:
-		_draw_edge_mark(center, incoming, int(tile.id) - 1)
+			board.draw_rect(Rect2(middle - extent, extent * 2), arrow_color)
 	match tile.kind:
 		"chef":
 			_draw_actor(chef_art, center, 88)
 		"customer":
 			_draw_actor(TABLE, center + Vector2(0, 11), 90)
 			_draw_actor(guest_art, center - Vector2(0, 18), 84)
-
-
-func _draw_edge_mark(center: Vector2, direction: Vector2, pattern: int) -> void:
-	var edge := center + direction * 61.0
-	var across := direction.orthogonal().abs()
-	for bit in 3:
-		var point := edge + across * (bit - 1) * 10.0
-		var tone := UI.CREAM if (pattern & (1 << bit)) != 0 else PATH_EDGE
-		board.draw_rect(Rect2(point - Vector2(3, 3), Vector2(6, 6)), tone)
 
 
 func _draw_path_leg(center: Vector2, direction: Vector2, width: int, color: Color) -> void:

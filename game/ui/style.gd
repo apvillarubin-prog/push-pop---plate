@@ -8,6 +8,32 @@ const CREAM := Color("#fff0ca")
 const AMBER := Color("#ffc66a")
 const PAPER := Color("#f5dfaf")
 const MUTED := Color("#bad2bc")
+const NUMERAL_FONT = preload("res://assets/fonts/diner_digits.tres")
+const ORDER_ACCENTS := [Color("#3d8f85"), Color("#e09f3e"), Color("#d95d39")]
+
+static func ticket_slot_index(ticket: Dictionary) -> int:
+	var booth_slot := int(ticket.get("slot", -1))
+	return booth_slot if booth_slot >= 0 else maxi(0, int(ticket.get("id", 1)) - 1)
+
+static func order_accent(slot_or_id: int) -> Color:
+	return ORDER_ACCENTS[posmod(slot_or_id, ORDER_ACCENTS.size())]
+
+static func order_accent_text(slot_or_id: int) -> Color:
+	return INK if posmod(slot_or_id, ORDER_ACCENTS.size()) == 1 else Color("#fff8eb")
+
+static func plate_slot_index(plate: Dictionary) -> int:
+	if plate.has("slot"):
+		return int(plate.slot)
+	var order_id := int(plate.get("order", 0))
+	if order_id > 0:
+		for ticket in Session.orders.snapshot():
+			if int(ticket.get("id", 0)) == order_id:
+				return ticket_slot_index(ticket)
+	return maxi(0, order_id - 1)
+
+static func apply_numeral_font(node: Label) -> Label:
+	node.add_theme_font_override("font", NUMERAL_FONT)
+	return node
 
 static func box(fill: Color, edge: Color, border := 2) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

@@ -4,16 +4,8 @@ signal finished
 
 const STEPS := [
 	{
-		"title": "TAKE ORDERS IN LINE",
-		"body": "Move with [W][A][S][D] or Arrow Keys. Approach the front customer and press [E] when prompted. Their order bubble shows the dish to prepare.",
-	},
-	{
-		"title": "PUSH, POP & COOK",
-		"body": "Enter the kitchen through the south service door. Cook the oldest ticket that still needs food. You can carry up to three ready plates on the tray belt.",
-	},
-	{
-		"title": "SERVE FAST FOR TIPS!",
-		"body": "Press [2], [3], or [4] or tap a tray slot to choose a plate. Press [E] at its customer's table and solve Tray Trail to serve it. One star unlocks the next level.",
+		"title": "WELCOME TO SHIFT 1",
+		"body": "Move with [W][A][S][D] or Arrow Keys and press [E] to take orders, cook in the south kitchen, and serve tables.\n\nCarry up to 3 plates on the tray belt ([2]–[4]). Station tips will appear as you go — earn 1 star to unlock the next day!",
 	},
 ]
 
@@ -55,7 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _render_step() -> void:
 	var step: Dictionary = STEPS[_index]
-	step_label.text = "STEP %d / %d" % [_index + 1, STEPS.size()]
+	step_label.text = "QUICK START" if STEPS.size() == 1 else "STEP %d / %d" % [_index + 1, STEPS.size()]
 	title_label.text = step.title
 	instruction_label.text = step.body
 	next_button.text = "GOT IT!" if _index == STEPS.size() - 1 else "NEXT"

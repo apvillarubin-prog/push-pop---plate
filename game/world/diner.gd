@@ -202,7 +202,7 @@ func interact_at(point: Vector2) -> bool:
 		line.dequeue()
 		var slot := slots.find(-1)
 		slots[slot] = guest.number
-		guest.wait_for_food(Session.take_order(guest.number, guest.desired), slot, BOOTH_SEATS[slot])
+		guest.wait_for_food(Session.take_order(guest.number, guest.desired, -1.0, slot), slot, BOOTH_SEATS[slot])
 		Audio.cue("order_received")
 		PIXEL_FX.attach(self, guest.position, "glint").z_index = -2
 		_update_line()
@@ -224,9 +224,9 @@ func can_pick_up_banana() -> bool:
 	return is_instance_valid(guest) and guest.state == guest.State.WAIT and guest.desired == Session.BANANA
 
 
-func finish_delivery(ticket: Dictionary, guest: Node) -> void:
+func finish_delivery(ticket: Dictionary, guest: Node, puzzle_bonus := false) -> void:
 	if can_deliver(ticket, guest):
-		Session.deliver(ticket)
+		Session.deliver(ticket, puzzle_bonus)
 
 
 func _on_resolved(id: int, happy: bool) -> void:

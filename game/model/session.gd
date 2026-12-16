@@ -88,6 +88,7 @@ const LEVELS := [
 @export var score_poor := 50
 @export var speed_tip_bonus := 50
 @export var combo_step_bonus := 25
+@export var tray_trail_bonus := 25
 @export var petot_happy := 5
 @export var petot_poor := 1
 
@@ -118,6 +119,7 @@ var combo_bonus := 0
 var time_bonus := 0
 var streak := 0
 var running := false
+var always_open_tray_trail := false
 
 # Persisted progression & settings
 var current_day := 0
@@ -125,8 +127,10 @@ var unlocked_day := 1
 var level_stars: Array[int] = [0, 0, 0, 0, 0, 0]
 var total_petot := 0
 var tutorial_seen := false
+var first_delivery_done := false
 var punch_seen := false
 var punch_unlocked := false
+var seen_tips: Dictionary = {}
 var sound_on := true
 var master_volume := 100.0
 var music_volume := 65.0
@@ -180,7 +184,7 @@ func new_shift() -> void:
 	orders_changed.emit()
 
 
-func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
+func take_order(customer: int, food: String, remaining := -1.0, slot := -1) -> Dictionary:
 	var job := Job.new(food, randi_range(2, 3), bake_seconds, current_day, randi()) if food != BANANA else null
 	var ticket := {
 		"id": next_id,
@@ -192,6 +196,7 @@ func take_order(customer: int, food: String, remaining := -1.0) -> Dictionary:
 		"job": job,
 		"recipe": job.recipe_summary() if job else "Pick up in the kitchen",
 		"front_since": -1.0,
+		"slot": slot,
 	}
 	next_id += 1
 	orders.enqueue(ticket)
@@ -263,6 +268,16 @@ func _mark_next_to_cook() -> void:
 
 func tray_full() -> bool:
 	return tray.find({}) == -1
+
+
+func carried_plate_count() -> int:
+	return TRAY_SIZE - tray.count({})
+
+
+func mark_first_delivery_done() -> void:
+	if not first_delivery_done:
+		first_delivery_done = true
+		save_progress()
 
 
 func select_slot(index: int) -> bool:
@@ -391,12 +406,12 @@ func debug_complete_dish() -> void:
 		_plate_ticket(next_to_cook(), true)
 
 
-func deliver(ticket: Dictionary) -> bool:
+func deliver(ticket: Dictionary, puzzle_bonus := false) -> bool:
 	if (not running or time_left <= 0.0 or get_tree().paused or ticket.is_empty()
 			or delivery_order != ticket.id or not is_same(ticket, selected_ticket())):
 		return false
 	var happy: bool = hand.quality
-	_resolve(ticket, happy, "Served" if happy else "Disappointed")
+	_resolve(ticket, happy, "Served" if happy else "Disappointed", puzzle_bonus)
 	return true
 
 
@@ -426,7 +441,7 @@ func reduce_satisfaction(amount: int) -> void:
 		stats_changed.emit()
 
 
-func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
+func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := false) -> void:
 	if ticket.status in ["Served", "Disappointed", "Expired"]:
 		return
 	ticket.status = status
@@ -450,13 +465,14 @@ func _resolve(ticket: Dictionary, happy: bool, status: String) -> void:
 			deadline += maxf(0.0, fry_time - 4.0)
 		var tip := speed_tip_bonus if clock - float(ticket.front_since) <= deadline else 0
 		var combo := (streak - 1) * combo_step_bonus if streak >= 2 else 0
+		var trail_bonus := tray_trail_bonus if puzzle_bonus else 0
 		speed_tips += tip
 		combo_bonus += combo
-		award_points(score_happy + tip + combo)
+		award_points(score_happy + tip + combo + trail_bonus)
 		petot += petot_happy + (2 if tip > 0 else 0)
 	elif status == "Disappointed" and not is_banana:
 		streak = 0
-		award_points(score_poor)
+		award_points(score_poor + (tray_trail_bonus if puzzle_bonus else 0))
 		petot += petot_poor
 	elif status != "Served":
 		streak = 0
@@ -526,14 +542,28 @@ func mark_tutorial_seen() -> void:
 		save_progress()
 
 
+func has_seen_tip(tip_id: String) -> bool:
+	return bool(seen_tips.get(tip_id, false))
+
+
+func mark_tip_seen(tip_id: String) -> bool:
+	if has_seen_tip(tip_id):
+		return false
+	seen_tips[tip_id] = true
+	save_progress()
+	return true
+
+
 func save_progress() -> Error:
 	var cfg := _settings_config()
 	cfg.set_value("progress", "unlocked_day", unlocked_day)
 	cfg.set_value("progress", "level_stars", level_stars)
 	cfg.set_value("progress", "total_petot", total_petot)
 	cfg.set_value("progress", "tutorial_seen", tutorial_seen)
+	cfg.set_value("progress", "first_delivery_done", first_delivery_done)
 	cfg.set_value("progress", "punch_seen", punch_seen)
 	cfg.set_value("progress", "punch_unlocked", punch_unlocked)
+	cfg.set_value("progress", "seen_tips", seen_tips)
 	return cfg.save(save_path)
 
 
@@ -576,5 +606,15 @@ func _read_progress(cfg: ConfigFile) -> void:
 			level_stars[i] = clampi(int(saved_stars[i]), 0, 3)
 	total_petot = maxi(0, int(cfg.get_value("progress", "total_petot", 0)))
 	tutorial_seen = bool(cfg.get_value("progress", "tutorial_seen", false))
+	first_delivery_done = bool(cfg.get_value("progress", "first_delivery_done", false))
 	punch_unlocked = bool(cfg.get_value("progress", "punch_unlocked", false))
 	punch_seen = punch_unlocked or bool(cfg.get_value("progress", "punch_seen", false))
+	seen_tips = {}
+	var saved_tips = cfg.get_value("progress", "seen_tips", {})
+	if saved_tips is Dictionary:
+		for tip_id in saved_tips:
+			if bool(saved_tips[tip_id]):
+				seen_tips[String(tip_id)] = true
+	elif saved_tips is PackedStringArray or saved_tips is Array:
+		for tip_id in saved_tips:
+			seen_tips[String(tip_id)] = true

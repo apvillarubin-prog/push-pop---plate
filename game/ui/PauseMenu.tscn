@@ -189,21 +189,110 @@ color = Color(1, 0.784314, 0.341176, 0.8)
 visible = false
 layout_mode = 0
 offset_left = 68.0
-offset_top = 225.0
+offset_top = 215.0
 offset_right = 620.0
-offset_bottom = 663.0
-theme_override_constants/separation = 34
+offset_bottom = 720.0
+theme_override_constants/separation = 12
 
-[node name="SoundButton" type="Button" parent="DialogPanel/SettingsButtons"]
-custom_minimum_size = Vector2(552, 84)
+[node name="MasterRow" type="HBoxContainer" parent="DialogPanel/SettingsButtons"]
+custom_minimum_size = Vector2(552, 46)
 layout_mode = 2
-focus_neighbor_top = NodePath("../BackButton")
+theme_override_constants/separation = 12
+
+[node name="MasterLabel" type="Label" parent="DialogPanel/SettingsButtons/MasterRow"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "MASTER"
+vertical_alignment = 1
+
+[node name="MasterSlider" type="HSlider" parent="DialogPanel/SettingsButtons/MasterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_neighbor_top = NodePath("../../BackButton")
+focus_neighbor_bottom = NodePath("../../MusicRow/MusicSlider")
+max_value = 100.0
+step = 5.0
+value = 100.0
+
+[node name="MasterValue" type="Label" parent="DialogPanel/SettingsButtons/MasterRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="MusicRow" type="HBoxContainer" parent="DialogPanel/SettingsButtons"]
+custom_minimum_size = Vector2(552, 46)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MusicLabel" type="Label" parent="DialogPanel/SettingsButtons/MusicRow"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "MUSIC"
+vertical_alignment = 1
+
+[node name="MusicSlider" type="HSlider" parent="DialogPanel/SettingsButtons/MusicRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_neighbor_top = NodePath("../../MasterRow/MasterSlider")
+focus_neighbor_bottom = NodePath("../../SfxRow/SfxSlider")
+max_value = 100.0
+step = 5.0
+value = 100.0
+
+[node name="MusicValue" type="Label" parent="DialogPanel/SettingsButtons/MusicRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="SfxRow" type="HBoxContainer" parent="DialogPanel/SettingsButtons"]
+custom_minimum_size = Vector2(552, 46)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SfxToggle" type="Button" parent="DialogPanel/SettingsButtons/SfxRow"]
+custom_minimum_size = Vector2(160, 44)
+layout_mode = 2
+focus_neighbor_top = NodePath("../../MasterRow/MasterSlider")
+focus_neighbor_right = NodePath("../SfxSlider")
+focus_neighbor_bottom = NodePath("../../ScreenShakeButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "SFX  •  ON"
+
+[node name="SfxSlider" type="HSlider" parent="DialogPanel/SettingsButtons/SfxRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_neighbor_left = NodePath("../SfxToggle")
+focus_neighbor_top = NodePath("../../MusicRow/MusicSlider")
+focus_neighbor_bottom = NodePath("../../ScreenShakeButton")
+max_value = 100.0
+step = 5.0
+value = 100.0
+
+[node name="SfxValue" type="Label" parent="DialogPanel/SettingsButtons/SfxRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ScreenShakeButton" type="Button" parent="DialogPanel/SettingsButtons"]
+custom_minimum_size = Vector2(552, 58)
+layout_mode = 2
+focus_neighbor_top = NodePath("../SfxRow/SfxSlider")
 focus_neighbor_bottom = NodePath("../FullscreenButton")
 mouse_default_cursor_shape = 2
 theme_type_variation = &"SecondaryButton"
-text = "SOUND EFFECTS  •  ON"
+text = "SCREEN SHAKE  •  ON"
 
-[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/SettingsButtons/SoundButton"]
+[node name="HoverHighlight" type="ColorRect" parent="DialogPanel/SettingsButtons/ScreenShakeButton"]
 modulate = Color(1, 1, 1, 0)
 layout_mode = 1
 anchors_preset = 10
@@ -217,9 +306,9 @@ mouse_filter = 2
 color = Color(1, 0.784314, 0.341176, 0.8)
 
 [node name="FullscreenButton" type="Button" parent="DialogPanel/SettingsButtons"]
-custom_minimum_size = Vector2(552, 84)
+custom_minimum_size = Vector2(552, 58)
 layout_mode = 2
-focus_neighbor_top = NodePath("../SoundButton")
+focus_neighbor_top = NodePath("../ScreenShakeButton")
 focus_neighbor_bottom = NodePath("../BackButton")
 mouse_default_cursor_shape = 2
 theme_type_variation = &"SecondaryButton"
@@ -239,10 +328,10 @@ mouse_filter = 2
 color = Color(1, 0.784314, 0.341176, 0.8)
 
 [node name="BackButton" type="Button" parent="DialogPanel/SettingsButtons"]
-custom_minimum_size = Vector2(552, 84)
+custom_minimum_size = Vector2(552, 62)
 layout_mode = 2
 focus_neighbor_top = NodePath("../FullscreenButton")
-focus_neighbor_bottom = NodePath("../SoundButton")
+focus_neighbor_bottom = NodePath("../MasterRow/MasterSlider")
 mouse_default_cursor_shape = 2
 theme_type_variation = &"PrimaryButton"
 text = "BACK TO PAUSE"

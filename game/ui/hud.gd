@@ -7,9 +7,12 @@ const SHIFT_RESULTS_SCENE = preload("res://game/ui/ShiftResults.tscn")
 var guests: Dictionary = {}
 const STAR_EMPTY = preload("res://assets/sprites/ui/icon_star_empty.svg")
 const STAR_FILLED = preload("res://assets/sprites/ui/icon_star_filled.svg")
+const FONT_BOLD = preload("res://assets/fonts/PixelifySans-Bold.ttf")
+const FONT_SEMIBOLD = preload("res://assets/fonts/PixelifySans-SemiBold.ttf")
 
 const MAX_VISIBLE_TICKETS := 3
 const PATIENCE_TRACK_INNER_WIDTH := 172.0
+const TIP_DURATION := 5.0
 const COLOR_NORMAL_FILL := Color("#4caf50")
 const COLOR_NORMAL_BADGE := Color("#4ca58b")
 const COLOR_WARNING := Color("#ffb703")
@@ -50,6 +53,11 @@ var satisfaction_fill: ColorRect
 var satisfaction_label: Label
 var _hint_key: Panel
 var _hint_key_text: Label
+var _tip_layer: CanvasLayer
+var tip_banner: PanelContainer
+var tip_label: Label
+var tip_time := 0.0
+var _tip_tween: Tween
 
 
 func _ready() -> void:
@@ -64,7 +72,7 @@ func _ready() -> void:
 	_rush_badge = PanelContainer.new()
 	_rush_badge.add_theme_stylebox_override("panel", _make_badge_style(UI.AMBER))
 	_rush_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var multiplier := Label.new()
+	var multiplier := UI.apply_numeral_font(Label.new())
 	multiplier.text = "2×"
 	multiplier.theme_type_variation = &"PromptLabel"
 	multiplier.add_theme_color_override("font_color", UI.INK)
@@ -74,7 +82,7 @@ func _ready() -> void:
 	_rush_badge.hide()
 	star_panel = UI.panel(hud_root, Rect2(1398, 126, 205, 66), UI.CREAM, UI.INK)
 	satisfaction_panel = UI.panel(hud_root, Rect2(1619, 126, 245, 66), UI.CREAM, UI.INK)
-	satisfaction_label = UI.label(satisfaction_panel, "", Rect2(12, 6, 221, 28), 22, UI.INK)
+	satisfaction_label = UI.apply_numeral_font(UI.label(satisfaction_panel, "", Rect2(12, 6, 221, 28), 22, UI.INK))
 	satisfaction_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var track := UI.panel(satisfaction_panel, Rect2(12, 38, 221, 15), UI.INK, UI.INK)
 	satisfaction_fill = ColorRect.new()
@@ -83,7 +91,7 @@ func _ready() -> void:
 	tray_belt = TrayBelt.new()
 	tray_belt.name = "TrayBelt"
 	hud_root.add_child(tray_belt)
-	_star_target = UI.label(star_panel, "", Rect2(0, 24, 205, 40), 22, UI.INK)
+	_star_target = UI.apply_numeral_font(UI.label(star_panel, "", Rect2(0, 24, 205, 40), 22, UI.INK))
 	_star_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_star_target.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for i in 3:
@@ -112,6 +120,7 @@ func _ready() -> void:
 	_hint_key_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_key.hide()
 	hint_instruction.reparent(hint_row, false)
+	_build_tip_banner()
 
 	pause_button.accessibility_name = "Pause"
 	pause_button.pressed.connect(_on_pause_pressed)
@@ -242,9 +251,19 @@ func sync() -> void:
 			card.modulate.a = 0.0
 			var clip := UI.panel(card.get_node("VBox/SummaryRow/PortraitSlot"), Rect2(0, -21, 62, 17), UI.PAPER, UI.INK)
 			clip.name = "TicketClip"
+			var clip_label := UI.apply_numeral_font(UI.label(clip, "", Rect2(0, 0, 62, 17), 11, UI.INK))
+			clip_label.name = "ClipLabel"
+			clip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cards.append(card)
+		var slot_idx := UI.ticket_slot_index(ticket)
+		var accent := UI.order_accent(slot_idx)
+		var accent_text := UI.order_accent_text(slot_idx)
+		var is_next := is_same(ticket, next)
 		var clip_panel: Panel = card.get_node("VBox/SummaryRow/PortraitSlot/TicketClip")
-		clip_panel.add_theme_stylebox_override("panel", UI.box(UI.AMBER if is_same(ticket, next) else Color("#aab0a1"), UI.INK))
+		clip_panel.add_theme_stylebox_override("panel", UI.box(accent, UI.INK))
+		var clip_label: Label = clip_panel.get_node("ClipLabel")
+		clip_label.text = "NEXT" if is_next else "#%02d" % ticket.id
+		clip_label.add_theme_color_override("font_color", accent_text)
 		if card.position != target or card.modulate.a < 1.0:
 			var motion: Tween = card.get_meta("motion") if card.has_meta("motion") else null
 			if motion and motion.is_running() and card.get_meta("target", Vector2.INF) != target:
@@ -292,6 +311,12 @@ func _process(delta: float) -> void:
 		achievement_banner = false
 	notice_banner.modulate.a = minf(1.0, banner_time * 3.0)
 	notice_banner.visible = notice_banner.modulate.a > 0.01
+	if tip_time > 0.0:
+		tip_time = maxf(0.0, tip_time - delta)
+		if tip_time < 0.35:
+			tip_banner.modulate.a = clampf(tip_time / 0.35, 0.0, 1.0)
+		if tip_time <= 0.0:
+			tip_banner.visible = false
 
 
 func _update_ticket_patience() -> void:
@@ -337,6 +362,9 @@ func show_results(diner, retry: Callable) -> void:
 	satisfaction_panel.hide()
 	hint_panel.visible = false
 	notice_banner.visible = achievement_banner
+	tip_time = 0.0
+	if is_instance_valid(tip_banner):
+		tip_banner.visible = false
 	var results := SHIFT_RESULTS_SCENE.instantiate()
 	hud_root.add_child(results)
 	results.setup(diner, retry)
@@ -371,3 +399,85 @@ func _show_notice(message: String) -> void:
 	notice_banner.visible = true
 	notice_banner.modulate.a = 0.0
 	notice_banner.create_tween().tween_property(notice_banner, "modulate:a", 1.0, 0.16)
+
+
+func _build_tip_banner() -> void:
+	_tip_layer = CanvasLayer.new()
+	_tip_layer.name = "TipLayer"
+	_tip_layer.layer = 5
+	add_child(_tip_layer)
+
+	var tip_canvas := Control.new()
+	tip_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_canvas.theme = hud_root.theme
+	tip_canvas.position = Vector2.ZERO
+	tip_canvas.scale = Vector2.ONE / Display.ART_SCALE
+	tip_canvas.size = Display.DESIGN_SIZE
+	_tip_layer.add_child(tip_canvas)
+
+	tip_banner = PanelContainer.new()
+	tip_banner.name = "TipBanner"
+	tip_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_banner.position = Vector2(264, 16)
+	tip_banner.custom_minimum_size = Vector2(936, 68)
+	var banner_style := UI.box(Color("#fff3cc"), UI.INK, 4)
+	banner_style.anti_aliasing = false
+	banner_style.set_corner_radius_all(6)
+	banner_style.content_margin_left = 16.0
+	banner_style.content_margin_right = 20.0
+	banner_style.content_margin_top = 10.0
+	banner_style.content_margin_bottom = 10.0
+	tip_banner.add_theme_stylebox_override("panel", banner_style)
+	tip_banner.visible = false
+	tip_canvas.add_child(tip_banner)
+
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	tip_banner.add_child(row)
+
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var badge_style := UI.box(UI.TEAL, UI.INK, 3)
+	badge_style.anti_aliasing = false
+	badge_style.set_corner_radius_all(4)
+	badge_style.content_margin_left = 10.0
+	badge_style.content_margin_right = 10.0
+	badge_style.content_margin_top = 4.0
+	badge_style.content_margin_bottom = 4.0
+	badge.add_theme_stylebox_override("panel", badge_style)
+	row.add_child(badge)
+
+	var badge_label := Label.new()
+	badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge_label.text = "TIP"
+	badge_label.add_theme_font_override("font", FONT_BOLD)
+	badge_label.add_theme_font_size_override("font_size", 20)
+	badge_label.add_theme_color_override("font_color", Color("#fff8eb"))
+	badge.add_child(badge_label)
+
+	tip_label = Label.new()
+	tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tip_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip_label.add_theme_font_override("font", FONT_SEMIBOLD)
+	tip_label.add_theme_font_size_override("font_size", 21)
+	tip_label.add_theme_color_override("font_color", UI.INK)
+	row.add_child(tip_label)
+
+
+func show_tip_once(tip_id: String, message: String) -> bool:
+	if not Session.mark_tip_seen(tip_id):
+		return false
+	tip_label.text = message
+	tip_time = TIP_DURATION
+	tip_banner.visible = true
+	tip_banner.modulate.a = 0.0
+	if _tip_tween:
+		_tip_tween.kill()
+	_tip_tween = tip_banner.create_tween()
+	_tip_tween.tween_property(tip_banner, "modulate:a", 1.0, 0.18)
+	return true

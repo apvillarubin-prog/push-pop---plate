@@ -226,6 +226,7 @@ func grade() -> void:
 func run() -> void:
 	get_tree().current_scene = null
 	Session.screen_shake = false
+	Session.always_open_tray_trail = true
 	Session.sound_on = false
 	Session.punch_seen = true
 	Session.punch_unlocked = true
@@ -240,7 +241,7 @@ func run() -> void:
 			Session.tutorial_seen = level != 0
 			await reset_level(level)
 			if level == 0:
-				for page in 3:
+				for page in game.hud.tutorial_overlay.STEPS.size():
 					await wait(4.0)
 					game.hud.tutorial_overlay.next_button.pressed.emit()
 			var practiced := []

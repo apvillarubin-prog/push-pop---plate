@@ -393,6 +393,7 @@ func run() -> void:
 	get_tree().current_scene = null
 	get_tree().root.size = Vector2i(660, 420)
 	Session.tutorial_seen = true
+	Session.always_open_tray_trail = true
 	Session.punch_seen = true
 	Session.sound_on = true
 	Session.select_day(0)

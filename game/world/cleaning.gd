@@ -1,5 +1,7 @@
 extends Node2D
 
+signal spill_spawned
+
 const ALERT := "The restaurant is starting to get dirty! Equip your scanner [1] and press [Q] to find the source."
 const COLORS := [Color("#ff626e"), Color("#ffc45f"), Color("#62e9ff")]
 # Visible spill, interaction point, and optional bend from the center aisle.
@@ -82,6 +84,7 @@ func _start_event() -> void:
 	for parent in parents:
 		tree.add_spot(parent)
 	_show(ALERT, 7.0)
+	spill_spawned.emit()
 
 
 func route_to(location: Array) -> PackedVector2Array:

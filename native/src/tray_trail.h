@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <vector>
 
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -26,24 +27,39 @@ struct Node {
 constexpr int ROUTE_SIZE = 9;
 constexpr int TILE_COUNT = 15;
 
-using Route = std::array<const Node *, ROUTE_SIZE>;
+using Route = std::vector<const Node *>;
 
 inline Route trace_route(const Node *head, const Node *customer) {
     std::bitset<TILE_COUNT> visited;
-    Route path{};
-    int step = 0;
+    Route path;
+    path.reserve(TILE_COUNT);
     for (const Node *node = head; node != nullptr; node = node->next) {
         if (node->id < 0 || node->id >= TILE_COUNT || visited.test(node->id)
-                || step >= ROUTE_SIZE || node->id != step) {
+                || static_cast<int>(path.size()) >= TILE_COUNT) {
             return {};
         }
         visited.set(node->id);
-        path[step++] = node;
+        path.push_back(node);
         if (node == customer) {
-            return step == ROUTE_SIZE && !node->next ? path : Route{};
+            return !node->next ? path : Route{};
         }
     }
     return {};
+}
+
+inline Route trace_connected(const Node *head) {
+    std::bitset<TILE_COUNT> visited;
+    Route path;
+    path.reserve(TILE_COUNT);
+    for (const Node *node = head; node != nullptr; node = node->next) {
+        if (node->id < 0 || node->id >= TILE_COUNT || visited.test(node->id)
+                || static_cast<int>(path.size()) >= TILE_COUNT) {
+            break;
+        }
+        visited.set(node->id);
+        path.push_back(node);
+    }
+    return path;
 }
 
 inline bool edges_connect(const Node &from, const Node &to) {
@@ -87,6 +103,7 @@ protected:
         ClassDB::bind_method(D_METHOD("tiles"), &NativeTrayTrail::tiles);
         ClassDB::bind_method(D_METHOD("empty_cell"), &NativeTrayTrail::empty_cell);
         ClassDB::bind_method(D_METHOD("solved_route"), &NativeTrayTrail::solved_route);
+        ClassDB::bind_method(D_METHOD("connected_cells"), &NativeTrayTrail::connected_cells);
     }
 
 public:
@@ -165,10 +182,19 @@ public:
         PackedVector2Array cells;
         if (ready) {
             const auto path = tray_trail::trace_route(&nodes.front(), &nodes[tray_trail::ROUTE_SIZE - 1]);
-            if (path.front()) {
-                for (const auto *node : path) {
-                    cells.append(Vector2(node->cell));
-                }
+            for (const auto *node : path) {
+                cells.append(Vector2(node->cell));
+            }
+        }
+        return cells;
+    }
+
+    PackedVector2Array connected_cells() const {
+        PackedVector2Array cells;
+        if (ready) {
+            const auto path = tray_trail::trace_connected(&nodes.front());
+            for (const auto *node : path) {
+                cells.append(Vector2(node->cell));
             }
         }
         return cells;

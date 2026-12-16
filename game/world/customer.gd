@@ -6,6 +6,7 @@ enum State { LINE, WAIT, EAT, WALK_TO_REACTION, REACT, EXIT }
 const ART = preload("res://game/world/customer_art.gd")
 const PIXEL_FX = preload("res://game/world/pixel_fx.gd")
 const PIXEL_FONT = preload("res://assets/fonts/PixelifySans-Bold.ttf")
+const NUMERAL_FONT = preload("res://assets/fonts/diner_digits.tres")
 const INK := Color("#312623")
 const CREAM := Color("#fff0ca")
 const EAT_SECONDS := 0.6
@@ -182,8 +183,12 @@ func _draw() -> void:
 		return
 	draw_set_transform(Vector2(0, 83 - ART.HEIGHT))
 	if not ticket.is_empty():
-		draw_rect(Rect2(-17, -106, 34, 16), INK)
-		draw_string(PIXEL_FONT, Vector2(-16, -94), "#%02d" % ticket.id, HORIZONTAL_ALIGNMENT_CENTER, 32, 12, CREAM)
+		var slot_idx := slot if slot >= 0 else DinerUI.ticket_slot_index(ticket)
+		var tag_bg := DinerUI.order_accent(slot_idx)
+		var tag_fg := DinerUI.order_accent_text(slot_idx)
+		draw_rect(Rect2(-18, -108, 36, 17), INK)
+		draw_rect(Rect2(-17, -107, 34, 15), tag_bg)
+		draw_string(NUMERAL_FONT, Vector2(-16, -95), "#%02d" % ticket.id, HORIZONTAL_ALIGNMENT_CENTER, 32, 12, tag_fg)
 	if state == State.WAIT or state == State.REACT:
 		var x := -45.0 if ticket.is_empty() else (20.0 if seat_facing < 0 else -48.0)
 		_draw_bubble(Vector2(x, -115))

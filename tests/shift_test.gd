@@ -179,6 +179,7 @@ func check_native_models() -> void:
 		"Native FIFO queue retains order after removing an expired entry")
 	var path := NativeTrayTrail.new()
 	check(path.setup(0) and path.solved_route().is_empty(), "Native route rejects the broken starting chain")
+	check(path.connected_cells().has(Vector2(0, 0)), "Connected cells start from the chef tile")
 	check(not path.slide(Vector2i(0, 0)) and not path.slide(Vector2i(3, 3)), "Chef and customer are fixed tiles")
 	check(not path.slide(path.empty_cell() + Vector2i(1, 1)), "Native board rejects a diagonal slide")
 	var solution := TraySolver.solve(path)
@@ -193,14 +194,18 @@ func check_native_models() -> void:
 			check(moves.size() == expected, "Preset meets its exact shortest slide count")
 			for cell in moves:
 				check(path.slide(cell), "Native puzzle accepts shortest solution slide")
-			check(path.solved_route().size() == 9, "Native next pointers accept solved preset")
+			var solved := path.solved_route()
+			check(solved.size() >= 2 and solved.size() <= 15 and path.connected_cells() == solved,
+				"Native next pointers accept solved preset and match connected_cells")
 	var route_ids: Array[int] = []
 	for cell in path.solved_route():
 		for tile in path.tiles():
 			if tile.cell == Vector2i(cell):
+				check(not route_ids.has(tile.id), "Solved route is cycle-free")
 				route_ids.append(tile.id)
 				break
-	check(route_ids == [0, 1, 2, 3, 4, 5, 6, 7, 8], "Native traversal yields required node IDs in order")
+	check(route_ids.size() >= 2 and route_ids.front() == 0 and route_ids.back() == 8,
+		"Native traversal links chef (0) to customer (8) without cycles")
 
 
 func check_star_thresholds() -> void:
@@ -269,6 +274,9 @@ func run() -> void:
 	Session.level_stars = [0, 0, 0, 0, 0, 0]
 	Session.total_petot = 0
 	Session.tutorial_seen = false
+	Session.first_delivery_done = false
+	Session.seen_tips = {}
+	Session.always_open_tray_trail = true
 	Session.punch_seen = true
 	check_native_models()
 	check_station_progression()
@@ -347,6 +355,7 @@ func run() -> void:
 
 	# 3. Tutorial auto-opens on Day 1 and resumes cleanly
 	var tut = game.hud.tutorial_overlay
+	check(tut.STEPS.size() == 1, "Day 1 TutorialOverlay is a streamlined single card")
 	check(tut.visible and tree.paused, "TutorialOverlay opens on first Day 1 shift")
 	tut.skip_button.pressed.emit()
 	await frames(4)
@@ -375,6 +384,18 @@ func run() -> void:
 		await press_action("interact")
 		check(Session.orders.snapshot().back().dish == food, "Cashier takes %s order into FIFO queue" % food)
 	check(Session.orders.size() == 3 and game.hud.cards.size() == 3, "Three live FIFO order tickets on HUD")
+	var hud_theme: Theme = preload("res://game/ui/diner_hud_theme.tres")
+	check(hud_theme.get_font("font", "HudNumberLabel") == DinerUI.NUMERAL_FONT
+		and hud_theme.get_font("font", "TicketMetaLabel") == DinerUI.NUMERAL_FONT
+		and hud_theme.get_font("font", "PromptLabel").resource_path.ends_with("PixelifySans-Bold.ttf"),
+		"HUD numbers and ticket meta use crisp tabular numerals while prompts keep PixelifySans")
+	var expected_accents := [Color("#3d8f85"), Color("#e09f3e"), Color("#d95d39")]
+	for i in 3:
+		var t: Dictionary = Session.orders.snapshot()[i]
+		var clip_sb: StyleBoxFlat = game.hud.cards[i].get_node("VBox/SummaryRow/PortraitSlot/TicketClip").get_theme_stylebox("panel")
+		var guest_node: Node = game.diner.guests[t.customer]
+		check(clip_sb.bg_color == expected_accents[i] and DinerUI.order_accent(guest_node.slot) == expected_accents[i],
+			"Ticket #%02d clip and seated customer #%02d share deterministic 3-color badge" % [t.id, t.customer])
 
 	# 6. Diner -> Kitchen transition
 	game.chef.position = Vector2(674, 488)
@@ -392,9 +413,34 @@ func run() -> void:
 	await press_action("interact")
 	await frames(6)
 	check(is_instance_valid(game.station), "Burger station opens at grill")
+	check(Session.has_seen_tip("station_burger") and game.hud.tip_banner.visible
+		and game.hud.tip_label.text == "Stack smaller layers onto wider ones — leave spare ingredients off your finished tray"
+		and not game.hud.show_tip_once("station_burger", "duplicate"),
+		"First Burger station open shows one-time contextual tip")
 	check(appliances.grill_busy and appliances.appliance_audio[0].playing,
 		"Grill starts its world sizzle on the burger ticket")
 	await check_appliance_sizes(game.station)
+	check(game.rush_overlay.show_station_stats and game.rush_overlay.overlay.visible
+		and game.rush_overlay.station_stats.visible and not game.rush_overlay.message.visible
+		and not game.rush_overlay.warning_tint.visible
+		and not game.rush_overlay.station_score.text.contains("2×"),
+		"Station status strip stays visible before Halfway Rush without warning tint or 2x")
+	check(game.rush_overlay.ticket_bars.filter(func(b): return b.root.visible).size() == 3
+		and not game.rush_overlay.critical_badge.visible and not game.rush_overlay.spill_badge.visible,
+		"Station strip shows active ticket mini-bars cleanly")
+	var third_ticket: Dictionary = Session.orders.snapshot()[2]
+	var saved_left: float = third_ticket.left
+	third_ticket.left = Session.patience_seconds * 0.2
+	game.cleaning.tree = NativeCleaningTree.new()
+	await frames(2)
+	check(game.rush_overlay.critical_badge.visible and game.rush_overlay.spill_badge.visible
+		and not game.rush_overlay.warning_tint.visible,
+		"Station strip shows ! CRITICAL and spill indicator without affecting warning_tint")
+	third_ticket.left = saved_left
+	game.cleaning.tree = null
+	await frames(2)
+	check(not game.rush_overlay.critical_badge.visible and not game.rush_overlay.spill_badge.visible,
+		"Station strip clears ! CRITICAL and spill indicator when resolved")
 	var puzzle = game.station.job
 	var moves := BurgerSolver.solve(puzzle, 4)
 	for move in moves:
@@ -402,6 +448,9 @@ func run() -> void:
 		await frames(17)
 	await frames(76)
 	check(Session.hand.get("dish") == "Burger" and Session.hand.get("quality", false), "Solved Burger tower goes to hand")
+	var tray_badge_sb: StyleBoxFlat = game.hud.tray_belt.caption_badges[1].get_theme_stylebox("panel")
+	check(game.hud.tray_belt.caption_badges[1].visible and tray_badge_sb.bg_color == expected_accents[0],
+		"TrayBelt slot caption badge matches ticket #01 accent")
 
 	# Kitchen -> Diner & deliver Burger
 	game.chef.position = Vector2(495, 480)
@@ -440,6 +489,9 @@ func run() -> void:
 	await frames(6)
 	var fryer = game.station
 	check(is_instance_valid(fryer), "Fryer station opens")
+	check(Session.has_seen_tip("station_fryer") and game.hud.tip_banner.visible
+		and game.hud.tip_label.text == "Coat & Load baskets in order, then Lift Front when the cursor enters GOLD",
+		"First Fryer open shows one-time contextual tip")
 	var fryer_board := fryer.board as Control
 	var fryer_board_items := fryer_board.get_child_count()
 	for i in fryer.job.batch_count:
@@ -497,6 +549,9 @@ func run() -> void:
 	await frames(6)
 	var oven = game.station
 	check(is_instance_valid(oven), "Pizza station opens")
+	check(Session.has_seen_tip("station_pizza") and game.hud.tip_banner.visible
+		and game.hud.tip_label.text == "Toggle toppings to match the front dough, then Bake while prepping the next",
+		"First Pizza open shows one-time contextual tip")
 	var pizza_board := oven.board as Control
 	var pizza_board_items := pizza_board.get_child_count()
 	for _p in oven.job.recipes.size():
@@ -587,6 +642,52 @@ func run() -> void:
 		await frames(10)
 		check(expiring.status == "Expired" and game.station == null and Session.hand.is_empty()
 			and Session.score == 0 and game.chef.controls_enabled, "An expired Tray Trail closes without a handoff")
+
+	# Smart tray pacing triggers on first delivery, rush, >=2 plates, or active spills, and skips clean single-plate outside rush.
+	Session.always_open_tray_trail = false
+	Session.first_delivery_done = false
+	Session.time_left = Session.rush_threshold() + 20.0
+	Session.tray = [{"order": 1}, {}, {}]
+	game.cleaning.tree = null
+	check(game._should_open_tray_trail(), "Smart pacing opens Tray Trail on first-ever delivery")
+	Session.first_delivery_done = true
+	check(not game._should_open_tray_trail(), "Smart pacing skips Tray Trail on clean single-plate delivery outside rush")
+	Session.tray = [{"order": 1}, {"order": 2}, {}]
+	check(game._should_open_tray_trail(), "Smart pacing opens Tray Trail when carrying 2+ plates")
+	Session.tray = [{"order": 1}, {}, {}]
+	Session.time_left = Session.rush_threshold()
+	check(game._should_open_tray_trail(), "Smart pacing opens Tray Trail during Halfway Rush")
+	Session.time_left = Session.rush_threshold() + 20.0
+	game.cleaning.tree = NativeCleaningTree.new()
+	check(game._should_open_tray_trail(), "Smart pacing opens Tray Trail when diner spills are active")
+	game.cleaning.tree = null
+	Session.tray = [{}, {}, {}]
+
+	# Contextual spill & Day 3/5 Pizza rule tips + seen_tips persistence and reset_progress clearing.
+	game.cleaning.spill_spawned.emit()
+	check(Session.has_seen_tip("diner_spill") and game.hud.tip_banner.visible
+		and game.hud.tip_label.text == "Tap Slot [1] or press [Q] to scan! Clean outer leaf spills before the source",
+		"First diner spill spawn shows one-time contextual tip")
+	var saved_day := Session.current_day
+	Session.current_day = 2
+	game._show_station_tip("Pizza")
+	check(Session.has_seen_tip("pizza_day3_reset")
+		and game.hud.tip_label.text == "New Rule: Wrong toppings reset the current dough!",
+		"Day 3 first Pizza open shows wrong-topping reset rule tip")
+	Session.current_day = 4
+	game._show_station_tip("Pizza")
+	check(Session.has_seen_tip("pizza_day5_swap")
+		and game.hud.tip_label.text == "New Rule: Highlighted topping bins swap positions!",
+		"Day 5 first Pizza open shows swapping-bins rule tip")
+	Session.current_day = saved_day
+	Session.seen_tips = {}
+	Session.load_progress()
+	check(Session.has_seen_tip("station_burger") and Session.has_seen_tip("station_fryer")
+		and Session.has_seen_tip("station_pizza") and Session.has_seen_tip("diner_spill")
+		and Session.has_seen_tip("pizza_day3_reset") and Session.has_seen_tip("pizza_day5_swap"),
+		"seen_tips persists in save_data.cfg across load_progress")
+	Session.reset_progress()
+	check(Session.seen_tips.is_empty(), "reset_progress clears seen_tips")
 
 	# Clean up test save file
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Session.SAVE_PATH))

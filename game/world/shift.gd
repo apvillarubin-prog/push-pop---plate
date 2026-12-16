@@ -4,6 +4,7 @@ const BURGER = preload("res://game/stations/Burger.tscn")
 const CHICKEN = preload("res://game/stations/Chicken.tscn")
 const PIZZA = preload("res://game/stations/Pizza.tscn")
 const CLEANING = preload("res://game/world/cleaning.gd")
+const PIXEL_FX = preload("res://game/world/pixel_fx.gd")
 const TRAY_TRAIL = preload("res://game/stations/tray_trail.gd")
 const ADMIN_COMMANDS = preload("res://game/ui/admin_commands.gd")
 const RUSH_OVERLAY = preload("res://game/ui/rush_overlay.gd")
@@ -17,6 +18,7 @@ const BANANA_REACH := 55.0
 const BANANA_PICKUP_HINT := "E   Pick up Banana"
 
 @export_range(0.05, 1.0, 0.05) var kitchen_entry_delay := 0.12
+@export var smart_tray_pacing := true
 @onready var diner_pad: CollisionShape2D = $Diner/Passage/Shape
 @onready var diner := $Diner
 @onready var kitchen := $Kitchen
@@ -46,6 +48,7 @@ func _ready() -> void:
 	Session.new_shift()
 	cleaning.z_index = -1
 	cleaning.chef = chef
+	cleaning.spill_spawned.connect(_on_spill_spawned)
 	diner.add_child(cleaning)
 	Audio.play_shift_music(Session.current_day)
 	Session.rush_began.connect(_start_rush)
@@ -186,6 +189,7 @@ func _can_interact() -> bool:
 
 func _process(delta: float) -> void:
 	rush_overlay.show_station_stats = is_instance_valid(station)
+	rush_overlay.has_active_spills = cleaning.tree != null
 	hud.update_guide(is_instance_valid(station), touch_controls != null)
 	if touch_controls:
 		touch_controls.visible = Session.running and not transitioning and not is_instance_valid(station)
@@ -295,6 +299,7 @@ func _interact() -> void:
 		if Session.begin(dish):
 			station = STATIONS[dish][1].instantiate()
 			_show_station()
+			_show_station_tip(dish)
 		elif Session.tray_full():
 			hud.announce("Tray full — deliver a dish first")
 		elif Session.next_to_cook().is_empty():
@@ -309,11 +314,29 @@ func _interact() -> void:
 			elif Session.selected_slot == Session.SCANNER_SLOT:
 				cleaning.scan(in_kitchen)
 
+func _use_smart_tray_pacing() -> bool:
+	return smart_tray_pacing and not Session.always_open_tray_trail
+
+
+func _should_open_tray_trail() -> bool:
+	if not _use_smart_tray_pacing():
+		return true
+	return (not Session.first_delivery_done or Session.rush_active()
+		or Session.carried_plate_count() >= 2 or cleaning.tree != null)
+
+
 func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 	if station or not diner.can_deliver(ticket, guest):
 		return
 	if ticket.dish == Session.BANANA:
 		if Session.lock_delivery(ticket):
+			diner.finish_delivery(ticket, guest)
+			Session.unlock_delivery()
+		return
+	if not _should_open_tray_trail():
+		if Session.lock_delivery(ticket):
+			PIXEL_FX.attach(diner, guest.position + Vector2(0, -18), "glint")
+			Audio.cue("handoff")
 			diner.finish_delivery(ticket, guest)
 			Session.unlock_delivery()
 		return
@@ -327,6 +350,24 @@ func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 	puzzle.completed.connect(_complete_delivery.bind(ticket, guest), CONNECT_ONE_SHOT)
 	station = puzzle
 	_show_station()
+
+func _on_spill_spawned() -> void:
+	hud.show_tip_once("diner_spill", "Tap Slot [1] or press [Q] to scan! Clean outer leaf spills before the source")
+
+
+func _show_station_tip(dish: String) -> void:
+	match dish:
+		"Burger":
+			hud.show_tip_once("station_burger", "Stack smaller layers onto wider ones — leave spare ingredients off your finished tray")
+		"Fried Chicken":
+			hud.show_tip_once("station_fryer", "Coat & Load baskets in order, then Lift Front when the cursor enters GOLD")
+		"Pizza":
+			if Session.current_day >= 4 and hud.show_tip_once("pizza_day5_swap", "New Rule: Highlighted topping bins swap positions!"):
+				return
+			if Session.current_day >= 2 and hud.show_tip_once("pizza_day3_reset", "New Rule: Wrong toppings reset the current dough!"):
+				return
+			hud.show_tip_once("station_pizza", "Toggle toppings to match the front dough, then Bake while prepping the next")
+
 
 func _show_station() -> void:
 	chef.controls_enabled = false
@@ -342,7 +383,10 @@ func _show_station() -> void:
 	$Interface.add_child(station)
 
 func _complete_delivery(ticket: Dictionary, guest: Node) -> void:
-	diner.finish_delivery(ticket, guest)
+	var puzzle_bonus := _use_smart_tray_pacing()
+	if puzzle_bonus:
+		Session.mark_first_delivery_done()
+	diner.finish_delivery(ticket, guest, puzzle_bonus)
 	station.dismiss()
 
 func _closed() -> void:

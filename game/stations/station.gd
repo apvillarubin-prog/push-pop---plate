@@ -83,12 +83,12 @@ func _ready() -> void:
 	rail.add_child(header_accent)
 
 	kicker_label = _text(rail, "%s  •  ORDER #%02d" % [_kicker_for_dish(job.dish), ticket.id],
-		Rect2(88, 16, 720, 24), FONT_BOLD, 16, C_INVERSE)
+		Rect2(88, 16, 720, 24), UI.NUMERAL_FONT, 16, C_INVERSE)
 	title_label = _text(rail, _title_for_dish(job.dish),
 		Rect2(28, 48, 760, 60), FONT_BOLD, 44, C_INVERSE)
 
 	patience_pill = _box_panel(rail, Rect2(1012, 32, 244, 64), C_PANEL, C_INK, 4)
-	patience = _text(patience_pill, "PATIENCE  --s", Rect2(12, 0, 220, 64), FONT_BOLD, 20, C_INK)
+	patience = _text(patience_pill, "PATIENCE  --s", Rect2(12, 0, 220, 64), UI.NUMERAL_FONT, 20, C_INK)
 	patience.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	close_button = Button.new()

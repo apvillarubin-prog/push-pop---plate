@@ -2,10 +2,14 @@ extends "res://game/stations/station.gd"
 
 const TEXTURES := ["top_bun", "lettuce", "cheese", "tomato", "patty", "base_bun"]
 const TRAY_GAP := 16.0
-const TRAY_TOP := 136.0
-const TRAY_HEIGHT := 392.0
+const TRAY_TOP := 96.0
+const TRAY_HEIGHT := 404.0
+const TARGET_WIDTH := 220.0
+const TARGET_GAP := 24.0
+const TRAY_ORIGIN_X := TARGET_WIDTH + TARGET_GAP
 const LIFT := Vector2(0, -12)
 const MOUSE_POINTER := -1
+const INVALID_HOVER_HINT := "Too wide for that layer — drop onto a wider ingredient or empty tray."
 
 var trays: Array[Panel] = []
 var highlights: Array[Panel] = []
@@ -20,6 +24,7 @@ var hovered := -1
 var carried_layer := -1
 var start_rect := Rect2()
 var grab_offset := Vector2.ZERO
+var pre_drag_feedback := ""
 var held_picture: TextureRect
 var shadow: TextureRect
 
@@ -27,20 +32,10 @@ var shadow: TextureRect
 func build() -> void:
 	rule_hint.text = "Drag the top ingredient onto another tray."
 
-	var recipe_strip := _box_panel(board, Rect2(0, 0, 1312, 112), C_PANEL_ALT, C_INK, 4)
-	_text(recipe_strip, "Target recipe", Rect2(24, 18, 260, 36), FONT_SEMIBOLD, 26, C_INK)
-	_text(recipe_strip, "Bottom to top", Rect2(24, 58, 260, 28), FONT_REGULAR, 18, C_MUTED)
-
-	var chip_x := 256.0
-	var chip_width := minf(224.0, 1040.0 / job.goal.size() - 10.0)
-	for layer in job.goal:
-		var chip := _box_panel(recipe_strip, Rect2(chip_x, 26, chip_width, 60), C_PANEL, C_INK, 4)
-		_sprite(chip, UI.food(TEXTURES[layer]), Rect2(8, 10, 43, 40))
-		_text(chip, Job.LAYERS[layer], Rect2(56, 0, chip_width - 56, 60), FONT_REGULAR, 20, C_INK)
-		chip_x += chip_width + 10.0
+	_build_target_stack()
 
 	var tray_count := job.stacks.size()
-	tray_width = (board.size.x - (tray_count - 1) * TRAY_GAP) / tray_count
+	tray_width = (board.size.x - TRAY_ORIGIN_X - (tray_count - 1) * TRAY_GAP) / tray_count
 	for i in tray_count:
 		var column := _box_panel(board, _tray_rect(i), C_PANEL_ALT, C_INK, 4)
 		trays.append(column)
@@ -63,7 +58,7 @@ func build() -> void:
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_labels.append(empty)
 
-		var outline := _box_panel(column, Rect2(Vector2.ZERO, column.size), Color.TRANSPARENT, C_SECONDARY, 6)
+		var outline := _box_panel(column, Rect2(Vector2.ZERO, column.size), Color.TRANSPARENT, C_SECONDARY, 4)
 		outline.z_index = 1
 		outline.hide()
 		highlights.append(outline)
@@ -72,8 +67,41 @@ func build() -> void:
 	feedback.text = "Build the burger on any tray. Leave spare ingredients off the recipe."
 
 
+func _build_target_stack() -> void:
+	var target_panel := _box_panel(board, Rect2(0, 24, TARGET_WIDTH, 548), C_PANEL_ALT, C_INK, 4)
+	var header := _box_panel(target_panel, Rect2(16, 16, TARGET_WIDTH - 32.0, 52), C_PANEL, C_INK, 4)
+	var title := _text(header, "TARGET STACK", Rect2(0, 0, TARGET_WIDTH - 32.0, 52),
+		FONT_SEMIBOLD, 22, C_INK)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var subtitle := _text(target_panel, "Bottom to top · 1–6", Rect2(16, 72, TARGET_WIDTH - 32.0, 24),
+		FONT_REGULAR, 15, C_MUTED)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var stage := _box_panel(target_panel, Rect2(16, 100, TARGET_WIDTH - 32.0, 432), C_BG_DARK, C_INK, 4)
+	var base_line := ColorRect.new()
+	base_line.position = Vector2(20, 396)
+	base_line.size = Vector2(TARGET_WIDTH - 72.0, 6)
+	base_line.color = C_MUTED
+	base_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(base_line)
+
+	var slot_left := 36.0
+	var slot_width := stage.size.x - slot_left - 8.0
+	for level in job.goal.size():
+		var layer: int = job.goal[level]
+		var layer_y := 338.0 - level * 52.0
+		var badge := _box_panel(stage, Rect2(8, layer_y + 16.0, 24, 24), C_PANEL, C_INK, 2)
+		var rank := _text(badge, str(layer + 1), Rect2(0, 0, 24, 24), UI.NUMERAL_FONT, 14, C_INK)
+		rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+		var sprite_w := minf(136.0, slot_width - 8.0) * (0.52 + layer * 0.096)
+		var sprite_x := slot_left + (slot_width - sprite_w) * 0.5
+		_ingredient_picture(stage, layer, Rect2(sprite_x, layer_y, sprite_w, 56))
+
+
 func _tray_rect(index: int) -> Rect2:
-	return Rect2(index * (tray_width + TRAY_GAP), TRAY_TOP, tray_width, TRAY_HEIGHT)
+	return Rect2(TRAY_ORIGIN_X + index * (tray_width + TRAY_GAP), TRAY_TOP, tray_width, TRAY_HEIGHT)
 
 
 func layer_rect(tray: int, level: int, layer: int) -> Rect2:
@@ -152,6 +180,7 @@ func _pick_up(point: Vector2, id: int) -> bool:
 	carried_layer = job.stacks[tray].top()
 	start_rect = layer_rect(tray, level, carried_layer)
 	grab_offset = start_rect.position - point
+	pre_drag_feedback = feedback.text
 	picture.hide()
 	shadow = _ingredient_picture(board, carried_layer, start_rect)
 	shadow.modulate = Color(0.10, 0.07, 0.05, 0.32)
@@ -159,6 +188,7 @@ func _pick_up(point: Vector2, id: int) -> bool:
 	held_picture = _ingredient_picture(board, carried_layer, start_rect)
 	held_picture.z_index = 11
 	_move_drag(point)
+	_update_highlights()
 	Audio.cue("layer_pop", 0.82 if carried_layer == 4 else 1.06)
 	return true
 
@@ -169,16 +199,51 @@ func _move_drag(point: Vector2) -> void:
 	var next := _tray_at(point)
 	if next == hovered:
 		return
-	_clear_highlight()
 	hovered = next
-	if hovered != -1:
-		highlights[hovered].show()
+	_update_highlights()
+	if hovered != -1 and hovered != source and not job.can_move(source, hovered):
+		feedback.text = INVALID_HOVER_HINT
+	elif feedback.text == INVALID_HOVER_HINT:
+		feedback.text = pre_drag_feedback
 
 
 func _clear_highlight() -> void:
-	if hovered != -1:
-		highlights[hovered].hide()
 	hovered = -1
+	_update_highlights()
+
+
+func _update_highlights() -> void:
+	if source < 0:
+		for outline in highlights:
+			outline.hide()
+		return
+	for i in highlights.size():
+		if i == source:
+			highlights[i].hide()
+		elif job.can_move(source, i):
+			if i == hovered:
+				_style_highlight(highlights[i], Color(C_SECONDARY.r, C_SECONDARY.g, C_SECONDARY.b, 0.14), C_SECONDARY, 6)
+			else:
+				_style_highlight(highlights[i], Color.TRANSPARENT, Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, 0.78), 4)
+			highlights[i].show()
+		elif i == hovered:
+			_style_highlight(highlights[i], Color(C_DANGER.r, C_DANGER.g, C_DANGER.b, 0.10),
+				Color(C_DANGER.r, C_DANGER.g, C_DANGER.b, 0.72), 5)
+			highlights[i].show()
+		else:
+			highlights[i].hide()
+
+
+func _style_highlight(outline: Panel, fill: Color, border: Color, bw: int) -> void:
+	var sb := outline.get_theme_stylebox("panel") as StyleBoxFlat
+	if not sb:
+		return
+	sb.bg_color = fill
+	sb.border_color = border
+	sb.border_width_left = bw
+	sb.border_width_top = bw
+	sb.border_width_right = bw
+	sb.border_width_bottom = bw
 
 
 func _wiggle(item: Control, rest_x: float, distance: float) -> void:
@@ -199,9 +264,13 @@ func _release(point: Vector2, canceled: bool) -> void:
 	shadow = null
 	var to := _tray_at(point) if not canceled else -1
 	if to < 0 or to == from:
+		if feedback.text == INVALID_HOVER_HINT:
+			feedback.text = pre_drag_feedback
 		_return_layer(from, false)
 		return
 	if not Session.running or Session.time_left <= 0 or not is_same(Session.next_to_cook(), ticket) or ticket.left <= 0:
+		if feedback.text == INVALID_HOVER_HINT:
+			feedback.text = pre_drag_feedback
 		_return_layer(from, false)
 		return
 

@@ -18,7 +18,14 @@ const FADE_DURATION := 0.18
 @onready var settings_button: Button = $DialogPanel/MainButtons/SettingsButton
 @onready var levels_button: Button = $DialogPanel/MainButtons/LevelsButton
 @onready var exit_button: Button = $DialogPanel/MainButtons/ExitButton
-@onready var sound_button: Button = $DialogPanel/SettingsButtons/SoundButton
+@onready var master_slider: HSlider = $DialogPanel/SettingsButtons/MasterRow/MasterSlider
+@onready var master_value: Label = $DialogPanel/SettingsButtons/MasterRow/MasterValue
+@onready var music_slider: HSlider = $DialogPanel/SettingsButtons/MusicRow/MusicSlider
+@onready var music_value: Label = $DialogPanel/SettingsButtons/MusicRow/MusicValue
+@onready var sfx_toggle: Button = $DialogPanel/SettingsButtons/SfxRow/SfxToggle
+@onready var sfx_slider: HSlider = $DialogPanel/SettingsButtons/SfxRow/SfxSlider
+@onready var sfx_value: Label = $DialogPanel/SettingsButtons/SfxRow/SfxValue
+@onready var screen_shake_button: Button = $DialogPanel/SettingsButtons/ScreenShakeButton
 @onready var fullscreen_button: Button = $DialogPanel/SettingsButtons/FullscreenButton
 @onready var back_button: Button = $DialogPanel/SettingsButtons/BackButton
 
@@ -31,7 +38,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 
-	for btn in [resume_button, restart_button, settings_button, levels_button, exit_button, sound_button, fullscreen_button, back_button]:
+	for btn in [resume_button, restart_button, settings_button, levels_button, exit_button, sfx_toggle, screen_shake_button, fullscreen_button, back_button]:
 		_wire_button_motion(btn)
 
 	resume_button.pressed.connect(_on_resume_pressed)
@@ -39,14 +46,18 @@ func _ready() -> void:
 	settings_button.pressed.connect(_on_settings_pressed)
 	levels_button.pressed.connect(_leave_shift.bind(LEVELS_SCENE))
 	exit_button.pressed.connect(_leave_shift.bind(TITLE_SCENE))
-	sound_button.pressed.connect(_on_toggle_sound)
+	master_slider.value_changed.connect(_on_master_changed)
+	music_slider.value_changed.connect(_on_music_changed)
+	sfx_toggle.pressed.connect(_on_toggle_sfx)
+	sfx_slider.value_changed.connect(_on_effects_changed)
+	screen_shake_button.pressed.connect(_on_toggle_shake)
 	fullscreen_button.pressed.connect(_on_toggle_fullscreen)
 	back_button.pressed.connect(_on_back_to_pause)
 
 	if OS.has_feature("mobile"):
 		fullscreen_button.visible = false
-		sound_button.focus_neighbor_bottom = sound_button.get_path_to(back_button)
-		back_button.focus_neighbor_top = back_button.get_path_to(sound_button)
+		screen_shake_button.focus_neighbor_bottom = screen_shake_button.get_path_to(back_button)
+		back_button.focus_neighbor_top = back_button.get_path_to(screen_shake_button)
 
 
 func open() -> void:
@@ -65,6 +76,7 @@ func open() -> void:
 func close() -> void:
 	if not visible:
 		return
+	Session.save_progress()
 	visible = false
 	get_tree().paused = false
 	resumed.emit()
@@ -107,13 +119,14 @@ func _on_settings_pressed() -> void:
 	Audio.cue("tap")
 	_in_settings = true
 	title_label.text = "SETTINGS"
-	sound_button.text = _sound_label()
+	_sync_settings()
 	main_buttons.visible = false
 	settings_buttons.visible = true
-	sound_button.grab_focus()
+	master_slider.grab_focus()
 
 
 func _on_back_to_pause() -> void:
+	Session.save_progress()
 	Audio.cue("tap")
 	_in_settings = false
 	_show_main_view()
@@ -130,19 +143,55 @@ func _leave_shift(destination: String) -> void:
 	get_tree().change_scene_to_file(destination)
 
 
-func _on_toggle_sound() -> void:
+func _sync_settings() -> void:
+	master_slider.set_value_no_signal(Session.master_volume)
+	master_value.text = "%d%%" % int(Session.master_volume)
+	music_slider.set_value_no_signal(Session.music_volume)
+	music_value.text = "%d%%" % int(Session.music_volume)
+	sfx_slider.set_value_no_signal(Session.effects_volume)
+	sfx_value.text = "%d%%" % int(Session.effects_volume)
+	_sync_sfx()
+	_sync_shake()
+
+
+func _on_master_changed(val: float) -> void:
+	master_value.text = "%d%%" % int(val)
+	Audio.set_master_volume(val)
+
+
+func _on_music_changed(val: float) -> void:
+	music_value.text = "%d%%" % int(val)
+	Audio.set_music_volume(val)
+
+
+func _sync_sfx() -> void:
+	sfx_toggle.text = "SFX  •  " + ("ON" if Session.sound_on else "OFF")
+
+
+func _on_toggle_sfx() -> void:
 	Audio.set_effects_enabled(not Session.sound_on)
-	sound_button.text = _sound_label()
+	_sync_sfx()
+	Audio.cue("tap")
+
+
+func _on_effects_changed(value: float) -> void:
+	sfx_value.text = "%d%%" % int(value)
+	Audio.set_effects_volume(value)
+
+
+func _sync_shake() -> void:
+	screen_shake_button.text = "SCREEN SHAKE  •  " + ("ON" if Session.screen_shake else "OFF")
+
+
+func _on_toggle_shake() -> void:
+	Session.screen_shake = not Session.screen_shake
+	_sync_shake()
 	Audio.cue("tap")
 
 
 func _on_toggle_fullscreen() -> void:
 	Audio.cue("tap")
 	Display.toggle_fullscreen()
-
-
-func _sound_label() -> String:
-	return "SOUND EFFECTS  •  " + ("ON" if Session.sound_on else "OFF")
 
 
 func _wire_button_motion(button: Button) -> void:

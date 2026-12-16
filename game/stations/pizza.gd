@@ -68,7 +68,7 @@ func build() -> void:
 	oven_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	oven_track.add_child(oven_fill)
 
-	oven_label = _text(oven_panel, "", Rect2(24, 152, 372, 48), FONT_SEMIBOLD, 20, C_INK)
+	oven_label = _text(oven_panel, "", Rect2(24, 152, 372, 48), UI.NUMERAL_FONT, 20, C_INK)
 	oven_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	bake_button = _action_button(oven_panel, "BAKE FRONT", Rect2(24, 232, 372, 80), &"PrimaryButton", bake)

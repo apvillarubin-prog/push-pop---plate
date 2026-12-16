@@ -1,7 +1,8 @@
-[gd_resource type="Theme" load_steps=18 format=3]
+[gd_resource type="Theme" load_steps=19 format=3]
 
 [ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Regular.ttf" id="font_regular"]
 [ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Bold.ttf" id="font_bold"]
+[ext_resource type="FontVariation" path="res://assets/fonts/diner_digits.tres" id="font_numbers"]
 
 [sub_resource type="StyleBoxFlat" id="sb_queue_badge"]
 content_margin_left = 12.0
@@ -203,7 +204,7 @@ BodyLabel/fonts/font = ExtResource("font_regular")
 HudNumberLabel/base_type = &"Label"
 HudNumberLabel/colors/font_color = Color(0.164706, 0.121569, 0.113725, 1)
 HudNumberLabel/font_sizes/font_size = 24
-HudNumberLabel/fonts/font = ExtResource("font_bold")
+HudNumberLabel/fonts/font = ExtResource("font_numbers")
 IconButton/base_type = &"Button"
 IconButton/styles/focus = SubResource("sb_icon_btn_focus")
 IconButton/styles/hover = SubResource("sb_icon_btn_hover")
@@ -241,5 +242,9 @@ StatPill/base_type = &"PanelContainer"
 StatPill/styles/panel = SubResource("sb_stat_pill")
 TicketCard/base_type = &"PanelContainer"
 TicketCard/styles/panel = SubResource("sb_ticket_card")
+TicketMetaLabel/base_type = &"Label"
+TicketMetaLabel/colors/font_color = Color(0.431373, 0.352941, 0.329412, 1)
+TicketMetaLabel/font_sizes/font_size = 16
+TicketMetaLabel/fonts/font = ExtResource("font_numbers")
 UrgencyBadge/base_type = &"PanelContainer"
 UrgencyBadge/styles/panel = SubResource("sb_urgency_normal")
