@@ -330,12 +330,15 @@ func run() -> void:
 	Session.final_seconds_beat.connect(func(_phase): warning_pairs += 1)
 
 	# 1. The opening preloads the menu. One press skips, a fresh press confirms.
-	Session.screen_shake = true
+	var previous_screen_shake := Session.screen_shake
+	Session.screen_shake = false
 	tree.change_scene_to_file("res://game/ui/SplashScreen.tscn")
 	await tree.scene_changed
 	await frames(8)
 	check(tree.current_scene.scene_file_path == "res://game/ui/SplashScreen.tscn", "SplashScreen loads")
 	var splash = tree.current_scene
+	check(splash.state == splash.State.INTRO, "Opening plays with screen shake disabled")
+	Session.screen_shake = previous_screen_shake
 	var skip := InputEventJoypadButton.new()
 	skip.button_index = JOY_BUTTON_A
 	skip.pressed = true

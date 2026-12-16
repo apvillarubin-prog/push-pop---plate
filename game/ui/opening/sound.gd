@@ -47,8 +47,6 @@ func pause_audio(paused: bool) -> void:
 func cue_intro(before: float, now: float) -> void:
 	if before < 1.0 and now >= 1.0:
 		start_music()
-	if before < 2.88 and now >= 2.88:
-		_play(SWEEP,-7.0,1.35)
 	for i in 3:
 		var beat := 3.5 + i*.5
 		if before < beat and now >= beat:

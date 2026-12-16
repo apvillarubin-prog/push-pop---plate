@@ -2,7 +2,8 @@ extends Node2D
 
 signal snapped
 
-enum Pose { REST, SNAP, HIPS, SCARF, WATCH, SERVE, DOUGH, KISS }
+const SNAP_SECONDS := .63
+const SNAP_ANGLE := Vector4(-.17,-.08,.46,-.066)
 const ATLAS := preload("res://assets/title/chef.png")
 const GOLD := Color("#f9ca4b")
 const INK := Color("#080607")
@@ -19,27 +20,12 @@ const TUNIC := Rect2(0,620,490,470)
 const SLEEVE := Rect2(490,680,240,260)
 const CUFF := Rect2(730,680,200,260)
 const FINGERS := Rect2(490,940,180,210)
-const PALM := Rect2(670,940,200,160)
 const PINCH := Rect2(870,940,150,200)
-const WEIGHTS := [0,23,16,13,9,14,10,15]
-# Absolute angles of upper arm, forearm, hand and head in the drawing.
-const ANGLES := [
-	Vector4.ZERO, Vector4(-.17,-.08,.46,-.066), Vector4(-.12,-3.04,-2.6,.105),
-	Vector4(.25,-1.38,-.72,.115), Vector4(.36,-1.83,-1.48,.18),
-	Vector4(-.13,.42,.06,.055), Vector4(-.29,.24,.05,-.10),
-	Vector4(.05,-1.08,-.87,.09)
-]
-var rng := RandomNumberGenerator.new()
-var pose := Pose.REST
 var time := 0.0
-var age := 0.0
-var duration := 1.0
-var wait := 3.0
-var weight := 0.0
-var confirm := false
+var snap_age := SNAP_SECONDS
+var snap_weight := 0.0
 var angles := Vector4.ZERO
 var from_angles := Vector4.ZERO
-var previous_pose := Pose.REST
 var burst := 0.0
 var breath := 0.0
 var ink := false
@@ -47,68 +33,36 @@ var hand := Vector2.ZERO
 var outline_strength := 1.0
 
 
-func celebrate() -> void:
-	confirm = true
-	_start(Pose.SNAP,.63)
-
-
-func _start(next: Pose, length: float) -> void:
-	previous_pose = pose
-	pose = next
+func snap() -> void:
 	from_angles = angles
-	age = 0.0
-	duration = length
+	snap_age = 0.0
 
 
-func frame(delta: float, idle: bool, reduced: bool) -> void:
+func frame(delta: float, reduced: bool) -> void:
 	if reduced:
 		return
 	time += delta
 	breath = sin(time*2.37)*5.5 + sin(time*3.48)*1.2
 	burst = maxf(0,burst-delta*3.7)
-	if idle and pose == Pose.REST:
-		wait -= delta
-		if wait <= 0:
-			var next := rng.rand_weighted(WEIGHTS) as Pose
-			if next == previous_pose:
-				next = Pose.KISS if next != Pose.KISS else Pose.SNAP
-			_start(next,1.25 if next == Pose.SNAP else rng.randf_range(2.1,3.1))
-	if pose == Pose.REST:
-		angles = Vector4(0,.033*sin(time*1.9),.057*sin(time*1.9-.6),.017*sin(time*1.43))
+	var rest := Vector4(0,.033*sin(time*1.9),.057*sin(time*1.9-.6),.017*sin(time*1.43))
+	if snap_age < SNAP_SECONDS:
+		var previous_age := snap_age
+		snap_age = minf(SNAP_SECONDS,snap_age+delta)
+		var progress := snap_age/SNAP_SECONDS
+		var windup := smoothstep(0,.24,progress)
+		snap_weight = windup * (1.0-smoothstep(.76,1.0,progress))
+		var flick := smoothstep(.22,.30,progress)
+		var target := SNAP_ANGLE
+		target.y += lerpf(-.22,.19,flick)
+		target.z += lerpf(-.72,.32,flick)
+		target.w += .116*exp(-pow((progress-.33)*12,2))
+		angles = from_angles.lerp(rest,windup).lerp(target,snap_weight)
+		if previous_age < SNAP_SECONDS*.28 and snap_age >= SNAP_SECONDS*.28:
+			burst = 1.0
+			snapped.emit()
 	else:
-		var last := age
-		age = minf(duration,age+delta)
-		var p := age/duration
-		weight = smoothstep(0,.24,p) * (1.0-smoothstep(.76,1.0,p))
-		var target: Vector4 = ANGLES[pose]
-		if pose == Pose.SNAP:
-			var flick := smoothstep(.22,.30,p)
-			target.y += lerpf(-.22,.19,flick)
-			target.z += lerpf(-.72,.32,flick)
-			target.w += .116*exp(-pow((p-.33)*12,2))
-			if last < duration*.28 and age >= duration*.28:
-				burst = 1.0
-				snapped.emit()
-		elif pose == Pose.KISS:
-			var release := smoothstep(.4,.63,p)
-			target = target.lerp(Vector4(-.26,.20,.06,-.13), release)
-			if last < duration*.59 and age >= duration*.59:
-				burst = 1.0
-		elif pose == Pose.DOUGH:
-			target.x += .14*cos(_toss()*TAU)
-			target.z -= .12*sin(_toss()*TAU)
-		elif pose == Pose.SCARF:
-			target.y += .1*sin(p*PI*8)
-		angles = from_angles.lerp(Vector4.ZERO,smoothstep(0,.24,p)).lerp(target,weight)
-		if age >= duration:
-			previous_pose = pose
-			pose = Pose.REST
-			wait = rng.randf_range(3.6,7.8)
+		angles = rest
 	queue_redraw()
-
-
-func _toss() -> float:
-	return smoothstep(.23,.77,age/duration)
 
 
 func _part(region: Rect2, pivot: Vector2, at: Vector2, angle := 0.0) -> void:
@@ -139,7 +93,6 @@ func _draw() -> void:
 		_draw_hand(elbow)
 		ink = false
 		_draw_hand(elbow)
-	_draw_prop()
 	if burst > 0:
 		draw_set_transform(hand-FOOT+Vector2(107,-112))
 		for i in 3:
@@ -151,41 +104,7 @@ func _draw() -> void:
 
 func _draw_hand(elbow: Vector2) -> void:
 	_part(CUFF,ELBOW-Vector2(1490,586),elbow,angles.y)
-	var spread := pose in [Pose.SERVE,Pose.DOUGH] or (pose == Pose.KISS and age > .51*duration)
-	if weight > .42 and spread:
-		_part(PALM,Vector2(36,102),hand,angles.z)
-	elif weight > .42 and (pose != Pose.SNAP or age < duration*.27):
+	if snap_weight > .42 and snap_age < SNAP_SECONDS*.27:
 		_part(PINCH,Vector2(61,151),hand,angles.z)
 	else:
 		_part(FINGERS,WRIST-Vector2(1560,460),hand,angles.z)
-
-
-func _draw_prop() -> void:
-	if weight < .45:
-		return
-	var grow := smoothstep(.45,.95,weight)
-	if pose == Pose.WATCH:
-		draw_set_transform(hand-FOOT,angles.y,Vector2.ONE*grow)
-		draw_circle(Vector2(-12,24),25,INK,true,-1,true)
-		draw_circle(Vector2(-12,24),18,GOLD,true,-1,true)
-		draw_polyline(PackedVector2Array([Vector2(-12,10),Vector2(-12,24),Vector2(-2,28)]),INK,4,true)
-	elif pose == Pose.SCARF:
-		draw_set_transform(hand-FOOT,angles.z,Vector2.ONE*grow)
-		draw_colored_polygon(PackedVector2Array([Vector2(0,-83),Vector2(106,-109),Vector2(72,-71)]),INK)
-		draw_colored_polygon(PackedVector2Array([Vector2(15,-84),Vector2(88,-101),Vector2(65,-78)]),GOLD)
-	elif pose == Pose.SERVE or pose == Pose.DOUGH:
-		var spin := _toss() if pose == Pose.DOUGH else 0.0
-		var lift := 4*spin*(1-spin)
-		var p := hand-FOOT+Vector2(94,-50-288*lift)
-		if pose == Pose.SERVE:
-			draw_set_transform(p,0,Vector2.ONE*grow)
-			draw_circle(Vector2(0,-107),18,INK,true,-1,true)
-			draw_arc(Vector2.ZERO,91,PI,TAU,42,INK,32,true)
-			draw_arc(Vector2.ZERO,52,PI,TAU,42,GOLD,94,true)
-			draw_line(Vector2(-132,0),Vector2(132,0),INK,25,true)
-			draw_line(Vector2(-126,0),Vector2(126,0),GOLD,11,true)
-		else:
-			draw_set_transform(p,sin(spin*TAU*2)*.34,Vector2(1,.15+absf(sin(spin*TAU*2))*.24)*grow)
-			draw_circle(Vector2.ZERO,132,INK,true,-1,true)
-			draw_circle(Vector2.ZERO,117,GOLD,true,-1,true)
-
