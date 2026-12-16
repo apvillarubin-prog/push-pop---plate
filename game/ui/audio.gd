@@ -100,7 +100,7 @@ func start_rush(day: int) -> void:
 
 
 func end_rush(day: int) -> void:
-	var file := SHIFT_TRACKS[clampi(day, 0, SHIFT_TRACKS.size() - 1)] + ".wav"
+	var file: String = String(SHIFT_TRACKS[clampi(day, 0, SHIFT_TRACKS.size() - 1)]) + ".wav"
 	_crossfade_music(file)
 
 
