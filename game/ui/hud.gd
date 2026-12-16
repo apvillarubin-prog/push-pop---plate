@@ -2,6 +2,7 @@ extends Control
 
 const UI = preload("res://game/ui/style.gd")
 const TrayBelt = preload("res://game/ui/tray_belt.gd")
+const CUSTOMER_ART = preload("res://game/world/customer_art.gd")
 const ORDER_TICKET_SCENE = preload("res://game/ui/OrderTicket.tscn")
 const SHIFT_RESULTS_SCENE = preload("res://game/ui/ShiftResults.tscn")
 var guests: Dictionary = {}
@@ -11,16 +12,16 @@ const FONT_BOLD = preload("res://assets/fonts/PixelifySans-Bold.ttf")
 const FONT_SEMIBOLD = preload("res://assets/fonts/PixelifySans-SemiBold.ttf")
 
 const MAX_VISIBLE_TICKETS := 3
-const PATIENCE_TRACK_INNER_WIDTH := 172.0
 const TIP_DURATION := 5.0
 const COLOR_NORMAL_FILL := Color("#4caf50")
 const COLOR_NORMAL_BADGE := Color("#4ca58b")
 const COLOR_WARNING := Color("#ffb703")
 const COLOR_CRITICAL := Color("#e63946")
+const ARCHETYPE_LABELS := {Session.ARCHETYPE_COMMUTER: "FAST", Session.ARCHETYPE_CRITIC: "CRITIC"}
 
 @onready var hud_root: Control = $HudRoot
 @onready var empty_queue_card: PanelContainer = $HudRoot/OrderQueueArea/EmptyQueueCard
-@onready var tickets_row: Control = $HudRoot/OrderQueueArea/TicketsRow
+@onready var ticket_stack: VBoxContainer = $HudRoot/OrderQueueArea/TicketStack
 @onready var score_value: Label = $HudRoot/StatsHUD/ScorePill/HBox/Value
 @onready var petot_value: Label = $HudRoot/StatsHUD/PetotCounter/HBox/Value
 @onready var timer_value: Label = $HudRoot/StatsHUD/LevelTimer/HBox/Value
@@ -61,39 +62,17 @@ var tip_time := 0.0
 var _tip_tween: Tween
 
 
-class ArchetypeBadge extends Control:
-	var archetype: String = Session.ARCHETYPE_REGULAR
-
-	func _draw() -> void:
-		if archetype == Session.ARCHETYPE_REGULAR:
-			return
-		var ink := Color("#2c2625")
-		draw_rect(Rect2(0, 0, size.x, size.y), ink)
-		if archetype == Session.ARCHETYPE_COMMUTER:
-			draw_rect(Rect2(1, 1, size.x - 2, size.y - 2), Color("#2b9eb3"))
-			draw_rect(Rect2(6, 3, 4, 3), Color("#ffe066"))
-			draw_rect(Rect2(4, 6, 5, 3), Color("#ffe066"))
-			draw_rect(Rect2(5, 9, 4, 3), Color("#ffe066"))
-			draw_rect(Rect2(4, 12, 3, 2), Color("#ffe066"))
-			draw_string(FONT_BOLD, Vector2(14, 13), "FAST", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff8eb"))
-		elif archetype == Session.ARCHETYPE_CRITIC:
-			draw_rect(Rect2(1, 1, size.x - 2, size.y - 2), Color("#d48c1a"))
-			draw_rect(Rect2(3, 9, 9, 4), Color("#fff1a8"))
-			draw_rect(Rect2(3, 5, 2, 4), Color("#fff1a8"))
-			draw_rect(Rect2(6.5, 4, 2, 5), Color("#fff1a8"))
-			draw_rect(Rect2(10, 5, 2, 4), Color("#fff1a8"))
-			draw_string(FONT_BOLD, Vector2(15, 13), "CRITIC", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff8eb"))
-
-
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Compensate for Display autoload's legacy 990x540 scale so the 1920x1080 HUD
 	# renders 1:1 without changing global viewport settings or other screens.
 	hud_root.scale = Vector2.ONE / Display.ART_SCALE
 
-	_badge_styles["normal"] = _make_badge_style(COLOR_NORMAL_BADGE)
-	_badge_styles["warning"] = _make_badge_style(COLOR_WARNING)
-	_badge_styles["critical"] = _make_badge_style(COLOR_CRITICAL)
+	_badge_styles["normal"] = _make_badge_style(COLOR_NORMAL_BADGE, 4.0, 0.0)
+	_badge_styles["warning"] = _make_badge_style(COLOR_WARNING, 4.0, 0.0)
+	_badge_styles["critical"] = _make_badge_style(Color("#a52b37"), 4.0, 0.0)
+	_badge_styles["FAST"] = _make_badge_style(Color("#a4d9da"), 4.0, 0.0)
+	_badge_styles["CRITIC"] = _make_badge_style(UI.AMBER, 4.0, 0.0)
 	_rush_badge = PanelContainer.new()
 	_rush_badge.add_theme_stylebox_override("panel", _make_badge_style(UI.AMBER))
 	_rush_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -127,8 +106,6 @@ func _ready() -> void:
 		_star_icons.append(UI.texture(star_panel, STAR_EMPTY, Rect2(66 + i * 27, 5, 20, 20)))
 	score_value.custom_minimum_size.x = 60
 	score_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var rail := UI.panel($HudRoot/OrderQueueArea, Rect2(0, 48, 1020, 13), Color("#4d594e"), UI.INK)
-	$HudRoot/OrderQueueArea.move_child(rail, tickets_row.get_index())
 	var hint_style := UI.box(UI.CREAM, UI.TEAL, 5)
 	hint_style.anti_aliasing = false
 	hint_style.content_margin_left = 14.0
@@ -163,13 +140,13 @@ func _ready() -> void:
 	sync()
 
 
-func _make_badge_style(color: Color) -> StyleBoxFlat:
+func _make_badge_style(color: Color, horizontal_margin := 8.0, vertical_margin := 4.0) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.content_margin_left = 8.0
-	style.content_margin_right = 8.0
-	style.content_margin_top = 4.0
-	style.content_margin_bottom = 4.0
+	style.content_margin_left = horizontal_margin
+	style.content_margin_right = horizontal_margin
+	style.content_margin_top = vertical_margin
+	style.content_margin_bottom = vertical_margin
 	style.anti_aliasing = false
 	return style
 
@@ -273,77 +250,53 @@ func sync() -> void:
 	var next := Session.next_to_cook()
 	for i in visible_count:
 		var ticket: Dictionary = tickets[i]
-		var target := Vector2(i * 344, 0)
 		var card: PanelContainer = remaining.get(ticket.id)
 		if card:
 			remaining.erase(ticket.id)
 		else:
 			card = ORDER_TICKET_SCENE.instantiate()
-			tickets_row.add_child(card)
 			card.set_meta("ticket_id", ticket.id)
-			var recipe := Label.new()
-			recipe.text = ticket.recipe
-			recipe.theme_type_variation = &"BodyLabel"
-			recipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			recipe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			recipe.add_theme_font_size_override("font_size", 15)
-			card.get_node("VBox").add_child(recipe)
-			card.position = target + Vector2(18, -14)
+			ticket_stack.add_child(card)
 			card.modulate.a = 0.0
-			var clip := UI.panel(card.get_node("VBox/SummaryRow/PortraitSlot"), Rect2(0, -21, 62, 17), UI.PAPER, UI.INK)
-			clip.name = "TicketClip"
-			var clip_label := UI.apply_numeral_font(UI.label(clip, "", Rect2(0, 0, 62, 17), 11, UI.INK))
-			clip_label.name = "ClipLabel"
-			clip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			var badge := ArchetypeBadge.new()
-			badge.name = "ArchetypeBadge"
-			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			UI.place(badge, card.get_node("VBox/SummaryRow/PortraitSlot"), Rect2(66, -21, 78, 17))
+			card.create_tween().tween_property(card, "modulate:a", 1.0, 0.16)
 		cards.append(card)
-		var slot_idx := UI.ticket_slot_index(ticket)
-		var accent := UI.order_accent(slot_idx)
-		var accent_text := UI.order_accent_text(slot_idx)
-		var is_next := is_same(ticket, next)
-		var clip_panel: Panel = card.get_node("VBox/SummaryRow/PortraitSlot/TicketClip")
-		clip_panel.add_theme_stylebox_override("panel", UI.box(accent, UI.INK))
-		var clip_label: Label = clip_panel.get_node("ClipLabel")
-		clip_label.text = "NEXT" if is_next else "#%02d" % ticket.id
-		clip_label.add_theme_color_override("font_color", accent_text)
-		var badge: ArchetypeBadge = card.get_node("VBox/SummaryRow/PortraitSlot/ArchetypeBadge")
-		badge.archetype = String(ticket.get("archetype", Session.ARCHETYPE_REGULAR))
-		badge.visible = badge.archetype != Session.ARCHETYPE_REGULAR
-		badge.queue_redraw()
-		if card.position != target or card.modulate.a < 1.0:
-			var motion: Tween = card.get_meta("motion") if card.has_meta("motion") else null
-			if motion and motion.is_running() and card.get_meta("target", Vector2.INF) != target:
-				motion.kill()
-			if not motion or not motion.is_running():
-				motion = card.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-				motion.tween_property(card, "position", target, 0.22)
-				motion.tween_property(card, "modulate:a", 1.0, 0.16)
-				card.set_meta("motion", motion)
-				card.set_meta("target", target)
-		var meta := card.get_node("VBox/SummaryRow/DishBox/TicketMeta") as Label
-		var dish := card.get_node("VBox/SummaryRow/DishBox/DishLabel") as Label
-		var status: String = "NEXT" if is_same(ticket, next) and ticket.status == "Waiting" else ticket.status.to_upper()
-		meta.text = "#%02d  •  %s" % [ticket.id, status]
+		ticket_stack.move_child(card, i)
+		card.theme_type_variation = &"FrontTicketCard" if i == 0 else &"TicketCard"
+
+		var slot := UI.ticket_slot_index(ticket)
+		var chip := card.get_node("%TicketChip") as PanelContainer
+		chip.add_theme_stylebox_override("panel", _make_badge_style(UI.order_accent(slot), 4.0, 0.0))
+		var number := card.get_node("%TicketNumber") as Label
+		number.text = "#%02d" % ticket.id
+		number.add_theme_color_override("font_color", UI.order_accent_text(slot))
+
+		var status := card.get_node("%TicketStatus") as Label
+		status.text = "NEXT" if is_same(ticket, next) and ticket.status == "Waiting" else ticket.status.to_upper()
+		var dish := card.get_node("%DishLabel") as Label
 		dish.text = ticket.dish
-		var dish_icon := card.get_node("VBox/SummaryRow/DishIcon") as TextureRect
+		var dish_icon := card.get_node("%DishIcon") as TextureRect
 		dish_icon.texture = UI.dish_icon(ticket.dish)
-		var portrait := card.get_node("VBox/SummaryRow/PortraitSlot/CustomerIcon") as TextureRect
-		if guests.has(ticket.customer):
-			portrait.texture = guests[ticket.customer].sprite.sprite_frames.get_frame_texture(&"idle", 0)
-			portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+		var archetype: String = ticket.get("archetype", Session.ARCHETYPE_REGULAR)
+		var archetype_badge := card.get_node("%ArchetypeBadge") as PanelContainer
+		archetype_badge.visible = ARCHETYPE_LABELS.has(archetype)
+		if archetype_badge.visible:
+			var archetype_label := card.get_node("%ArchetypeLabel") as Label
+			archetype_label.text = ARCHETYPE_LABELS[archetype]
+			archetype_badge.add_theme_stylebox_override("panel", _badge_styles[archetype_label.text])
+
+		var guest = guests.get(ticket.customer)
+		if is_instance_valid(guest):
+			var idle := guest.sprite.sprite_frames.get_frame_texture(&"idle", 0) as AtlasTexture
+			if idle:
+				var head := CUSTOMER_ART.head_portrait(idle)
+				if head:
+					var portrait := card.get_node("%CustomerIcon") as TextureRect
+					portrait.texture = head
 
 	for departing in remaining.values():
-		var previous: Tween = departing.get_meta("motion") if departing.has_meta("motion") else null
-		if previous:
-			previous.kill()
-		departing.z_index = 1
-		var lift: Tween = departing.create_tween().set_parallel()
-		lift.tween_property(departing, "position:y", departing.position.y - 31.0, 0.20)
-		lift.tween_property(departing, "modulate:a", 0.0, 0.20)
-		lift.chain().tween_callback(departing.queue_free)
+		ticket_stack.remove_child(departing)
+		departing.queue_free()
 
 	_sync_stats()
 	_update_ticket_patience()
@@ -369,28 +322,33 @@ func _process(delta: float) -> void:
 
 
 func _update_ticket_patience() -> void:
-	for i in mini(tickets.size(), cards.size()):
+	for i in cards.size():
 		var ticket: Dictionary = tickets[i]
 		var max_patience := maxf(0.001, float(ticket.get("max_patience", Session.patience_seconds)))
 		var ratio := clampf(float(ticket.left) / max_patience, 0.0, 1.0)
 		var card := cards[i]
-		var fill := card.get_node("VBox/PatienceRow/PatienceTrack/PatienceFill") as ColorRect
-		var badge := card.get_node("VBox/PatienceRow/UrgencyBadge") as PanelContainer
-		var badge_label := card.get_node("VBox/PatienceRow/UrgencyBadge/UrgencyLabel") as Label
+		var fill := card.get_node("%PatienceFill") as ColorRect
+		var badge := card.get_node("%UrgencyBadge") as PanelContainer
+		var label := card.get_node("%UrgencyLabel") as Label
 
-		fill.size.x = maxf(0.0, roundf(PATIENCE_TRACK_INNER_WIDTH * ratio))
+		fill.anchor_right = ratio
+		var state := "normal"
+		var caption := "NORMAL"
+		var fill_color := COLOR_NORMAL_FILL
 		if ratio <= 0.25:
-			fill.color = COLOR_CRITICAL
-			badge.add_theme_stylebox_override("panel", _badge_styles["critical"])
-			badge_label.text = "! CRITICAL"
+			state = "critical"
+			caption = "CRITICAL"
+			fill_color = COLOR_CRITICAL
 		elif ratio <= 0.50:
-			fill.color = COLOR_WARNING
-			badge.add_theme_stylebox_override("panel", _badge_styles["warning"])
-			badge_label.text = "WARNING"
-		else:
-			fill.color = COLOR_NORMAL_FILL
-			badge.add_theme_stylebox_override("panel", _badge_styles["normal"])
-			badge_label.text = "NORMAL"
+			state = "warning"
+			caption = "WARNING"
+			fill_color = COLOR_WARNING
+		fill.color = fill_color
+		var style: StyleBoxFlat = _badge_styles[state]
+		if badge.get_theme_stylebox("panel") != style:
+			badge.add_theme_stylebox_override("panel", style)
+			label.text = caption
+			label.add_theme_color_override("font_color", Color("#fff8eb") if state == "critical" else UI.INK)
 
 
 func update_guide(cooking: bool, touch: bool) -> void:

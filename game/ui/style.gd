@@ -96,6 +96,23 @@ static func food(key: String) -> Texture2D:
 static func dish_icon(dish: String) -> Texture2D:
 	return food({"Burger":"burger", "Fried Chicken":"golden", "Pizza":"pizza", "Banana":"banana"}[dish])
 
+static func draw_service_bell(item: CanvasItem) -> void:
+	var ink := Color("#292324")
+	var highlight := Color("#f3cc6a")
+	item.draw_rect(Rect2(-9, 2, 18, 4), Color("#21171359"))
+	item.draw_rect(Rect2(-9, -1, 18, 5), ink)
+	item.draw_rect(Rect2(-8, 0, 16, 3), Color("#4a3629"))
+	item.draw_rect(Rect2(-7, 0, 14, 1), Color("#735643"))
+	item.draw_rect(Rect2(-8, -7, 16, 7), ink)
+	item.draw_rect(Rect2(-6, -9, 12, 2), ink)
+	item.draw_rect(Rect2(-7, -6, 14, 5), Color("#9c6318"))
+	item.draw_rect(Rect2(-6, -7, 12, 5), Color("#c98f24"))
+	item.draw_rect(Rect2(-5, -8, 10, 2), Color("#c98f24"))
+	item.draw_rect(Rect2(-4, -7, 3, 2), highlight)
+	item.draw_rect(Rect2(-5, -5, 2, 2), highlight)
+	item.draw_rect(Rect2(-3, -12, 6, 4), ink)
+	item.draw_rect(Rect2(-2, -11, 4, 2), highlight)
+
 static func appear(control: Control) -> void:
 	control.modulate.a = 0
 	control.create_tween().tween_property(control, "modulate:a", 1.0, 0.16)

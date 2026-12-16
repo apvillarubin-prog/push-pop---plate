@@ -18,3 +18,4 @@ native/src/*.obj.tmp
 game/model/bin/*.a
 game/model/bin/*.lib
 game/model/bin/*.exp
+game/model/bin/~kitchen_adt.*

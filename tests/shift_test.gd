@@ -286,12 +286,25 @@ func check_dynamic_menus() -> void:
 
 func click_tile(tray: Control, cell: Vector2i) -> void:
 	var point: Vector2 = tray.board.get_global_transform_with_canvas() * (Vector2(cell) * 128 + Vector2(64, 64))
+	click_at(point)
+
+
+func click_at(point: Vector2) -> void:
 	for pressed in [true, false]:
 		var click := InputEventMouseButton.new()
 		click.position = point
 		click.button_index = MOUSE_BUTTON_LEFT
 		click.pressed = pressed
 		get_viewport().push_input(click, true)
+
+
+func tap_at(point: Vector2) -> void:
+	for pressed in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.index = 0
+		touch.position = point
+		touch.pressed = pressed
+		get_viewport().push_input(touch, true)
 
 
 func run() -> void:
@@ -423,10 +436,19 @@ func run() -> void:
 	var expected_accents := [Color("#3d8f85"), Color("#e09f3e"), Color("#d95d39")]
 	for i in 3:
 		var t: Dictionary = Session.orders.snapshot()[i]
-		var clip_sb: StyleBoxFlat = game.hud.cards[i].get_node("VBox/SummaryRow/PortraitSlot/TicketClip").get_theme_stylebox("panel")
+		var card: PanelContainer = game.hud.cards[i]
+		var chip_style: StyleBoxFlat = card.get_node("%TicketChip").get_theme_stylebox("panel")
 		var guest_node: Node = game.diner.guests[t.customer]
-		check(clip_sb.bg_color == expected_accents[i] and DinerUI.order_accent(guest_node.slot) == expected_accents[i],
-			"Ticket #%02d clip and seated customer #%02d share deterministic 3-color badge" % [t.id, t.customer])
+		check(chip_style.bg_color == expected_accents[i] and DinerUI.order_accent(guest_node.slot) == expected_accents[i],
+			"Ticket #%02d chip and seated customer #%02d share deterministic 3-color badge" % [t.id, t.customer])
+		check(card.get_meta("ticket_id") == t.id and (i == 0
+			or card.position.y >= game.hud.cards[i - 1].position.y + game.hud.cards[i - 1].size.y),
+			"Ticket #%02d appears in its vertical FIFO slot" % t.id)
+		var portrait := card.get_node("%CustomerIcon") as TextureRect
+		var idle: AtlasTexture = guest_node.sprite.sprite_frames.get_frame_texture(&"idle", 0)
+		check(portrait.texture.get_height() < idle.get_height()
+			and portrait.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST,
+			"Ticket #%02d shows a nearest-filtered head crop" % t.id)
 
 	# 6. Diner -> Kitchen transition
 	game.chef.position = Vector2(674, 488)
@@ -467,6 +489,10 @@ func run() -> void:
 	check(game.rush_overlay.critical_badge.visible and game.rush_overlay.spill_badge.visible
 		and not game.rush_overlay.warning_tint.visible,
 		"Station strip shows ! CRITICAL and spill indicator without affecting warning_tint")
+	var critical_card: PanelContainer = game.hud.cards[2]
+	check(critical_card.get_node("%UrgencyLabel").text == "CRITICAL"
+		and critical_card.get_node("%PatienceFill").anchor_right <= 0.25,
+		"Queue patience bar and label reflect a critical ticket")
 	third_ticket.left = saved_left
 	game.cleaning.tree = null
 	await frames(2)
@@ -479,9 +505,10 @@ func run() -> void:
 		await frames(17)
 	await frames(76)
 	check(Session.hand.get("dish") == "Burger" and Session.hand.get("quality", false), "Solved Burger tower goes to hand")
-	var tray_badge_sb: StyleBoxFlat = game.hud.tray_belt.caption_badges[1].get_theme_stylebox("panel")
-	check(game.hud.tray_belt.caption_badges[1].visible and tray_badge_sb.bg_color == expected_accents[0],
-		"TrayBelt slot caption badge matches ticket #01 accent")
+	var tray_badge: Panel = game.hud.tray_belt._ticket_chips[0]
+	var tray_badge_sb: StyleBoxFlat = tray_badge.get_theme_stylebox("panel")
+	check(tray_badge.visible and tray_badge_sb.bg_color == expected_accents[0].lerp(DinerUI.CREAM, 0.35),
+		"The tray ticket chip uses the matching order accent")
 
 	# Kitchen -> Diner & deliver Burger
 	game.chef.position = Vector2(495, 480)
@@ -509,6 +536,8 @@ func run() -> void:
 	Session.time_left = Session.rush_threshold() + 20.0
 	Session.set_process(true)
 	check(Session.current().dish == "Fried Chicken", "FIFO queue advances to Fried Chicken")
+	check(game.hud.cards.size() == 2 and game.hud.cards[0].get_meta("ticket_id") == Session.current().id,
+		"Serving the front ticket promotes the following card")
 
 	# 8. Fried Chicken Station (C++ FIFO fryer)
 	game.chef.position = Vector2(674, 488)
@@ -673,6 +702,8 @@ func run() -> void:
 		await frames(10)
 		check(expiring.status == "Expired" and game.station == null and Session.hand.is_empty()
 			and Session.score == 0 and game.chef.controls_enabled, "An expired Tray Trail closes without a handoff")
+		check(game.hud.cards.is_empty() and game.hud.empty_queue_card.visible,
+			"Expiring the final ticket restores the empty queue card")
 
 	# Smart tray pacing triggers on first delivery, rush, >=2 plates, or active spills, and skips clean single-plate outside rush.
 	Session.always_open_tray_trail = false
@@ -720,10 +751,11 @@ func run() -> void:
 	Session.reset_progress()
 	check(Session.seen_tips.is_empty(), "reset_progress clears seen_tips")
 
-	# Reception Bell: counter placement, summoning (+15 pts), doorway spacing, order priority, and queue/menu caps.
+	# The cashier bell rings through the HUD while the counter prop stays decorative.
 	Session.new_shift()
 	Session.sound_on = true
 	game.diner.arrival_in = 999.0
+	game.cleaning.event_in = 999.0
 	game.diner.line = KitchenQueue.new()
 	for guest in game.diner.guests.values():
 		guest.free()
@@ -731,44 +763,66 @@ func run() -> void:
 	game.diner.slots = [-1, -1, -1]
 	game.diner.next_guest = 1
 	var cashier_pos: Vector2 = game.diner.get_node("Register").position
+	var bell: Button = game.hud.tray_belt.bell_button
+	var bell_point := bell.get_global_transform_with_canvas() * (bell.size / 2.0)
 	check(is_instance_valid(game.diner.service_bell) and game.diner.service_bell.position == game.diner.BELL_POSITION,
-		"Service Bell is placed on the counter beside the register")
+		"The decorative bell remains on the counter beside the register")
+	game.chef.position = Vector2(300, 360)
+	await frames(2)
+	check(bell.disabled, "The HUD bell is disabled away from the register")
 	game.chef.position = cashier_pos
 	await frames(2)
-	check(game.diner.can_ring_bell(cashier_pos) and game.diner.prompt_at(cashier_pos) == game.diner.BELL_PROMPT
-		and game.hud.hint_instruction.text == "Ring Bell — Call Next Guest (+15 pts)",
-		"Bell prompt displays when standing near the register with no ready front customer")
+	check(not bell.disabled and game.diner.prompt_at(cashier_pos).is_empty(),
+		"The HUD bell becomes available without a world interaction prompt")
+	click_at(game.diner.service_bell.get_global_transform_with_canvas() * Vector2.ZERO)
 	await press_action("interact")
+	check(game.diner.next_guest == 1 and Session.score == 0,
+		"Clicking the counter prop or using the normal interact action cannot summon a guest")
+	click_at(bell_point)
+	await frames(2)
 	check(game.diner.line.size() == 1 and game.diner.next_guest == 2 and Session.score == 15
 		and Audio.stream != null and Audio.stream.resource_path.ends_with("entry_chime.wav")
 		and Audio.pitch_scale > 1.0,
 		"Ringing the bell summons the next guest, awards 15 points, and plays the crisp chime")
-	check(not game.diner.can_ring_bell(cashier_pos),
+	check(bell.disabled,
 		"Doorway spacing blocks ringing the bell again while a guest is still in the entrance")
 	# Move the summoned guest to the head of the line: taking their order must take priority over ringing the bell.
 	var summoned: Node2D = game.diner.line.front()
 	summoned.position = game.diner.LINE_HEAD
 	summoned.queue_at(game.diner.LINE_HEAD)
 	await frames(2)
-	check(not game.diner.can_ring_bell(cashier_pos) and game.diner.prompt_at(cashier_pos) != game.diner.BELL_PROMPT
-		and summoned.order_prompt.visible,
-		"Ready front customer hides the bell prompt and takes priority")
+	check(bell.disabled and summoned.order_prompt.visible,
+		"A ready front customer disables the HUD bell until their order is taken")
 	var score_before_order := Session.score
-	await press_action("interact")
+	if game.touch_controls:
+		var use: Button = game.hud.tray_belt._use_button
+		tap_at(use.get_global_transform_with_canvas() * (use.size / 2.0))
+		await frames(2)
+	else:
+		await press_action("interact")
 	check(Session.orders.size() == 1 and game.diner.next_guest == 2 and Session.score == score_before_order,
 		"Interacting with a ready front customer takes their order instead of ringing the bell")
+	tap_at(bell_point)
+	await frames(2)
+	check(game.diner.next_guest == 3 and Session.score == score_before_order + 15,
+		"Tapping the HUD bell summons one guest and awards the bell bonus once")
 	# Fill the waiting line to MAX_WAITING_GUESTS -> bell disabled.
-	for i in game.diner.MAX_WAITING_GUESTS:
+	var next: Node2D = game.diner.line.front()
+	next.position = game.diner.LINE_HEAD
+	next.queue_at(game.diner.LINE_HEAD)
+	for i in range(1, game.diner.MAX_WAITING_GUESTS):
 		game.diner.spawn_guest()
 		var qg: Node2D = game.diner.line.snapshot().back()
 		qg.position = game.diner.LINE_HEAD - game.diner.LINE_STEP * i
 		qg.queue_at(qg.position)
-	check(game.diner.line.size() == game.diner.MAX_WAITING_GUESTS and not game.diner.can_ring_bell(cashier_pos),
+	await frames(2)
+	check(game.diner.line.size() == game.diner.MAX_WAITING_GUESTS and bell.disabled,
 		"Full waiting line disables the Reception Bell")
 	# Exhaust menu -> bell disabled even with an empty line.
 	game.diner.line = KitchenQueue.new()
 	game.diner.next_guest = game.diner.menu.size() + 1
-	check(not game.diner.can_ring_bell(cashier_pos), "Exhausted daily menu disables the Reception Bell")
+	await frames(2)
+	check(bell.disabled, "Exhausted daily menu disables the HUD bell")
 
 	# Clean up test save file
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Session.SAVE_PATH))

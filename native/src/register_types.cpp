@@ -1,5 +1,9 @@
 #include "cooking_job.h"
+#include "customer_route.h"
+#include "draw_pile.h"
+#include "guest_registry.h"
 #include "native_cleaning_tree.h"
+#include "plate_tray.h"
 #include "tray_trail.h"
 
 #include <godot_cpp/godot.hpp>
@@ -18,6 +22,10 @@ extern "C" GDExtensionBool GDE_EXPORT kitchen_adt_init(
             GDREGISTER_CLASS(NativeCookingJob);
             GDREGISTER_CLASS(NativeCleaningTree);
             GDREGISTER_CLASS(NativeTrayTrail);
+            GDREGISTER_CLASS(NativeCustomerRoute);
+            GDREGISTER_CLASS(NativeDrawPile);
+            GDREGISTER_CLASS(NativeGuestRegistry);
+            GDREGISTER_CLASS(NativePlateTray);
         }
     });
     init.register_terminator([](ModuleInitializationLevel) {});

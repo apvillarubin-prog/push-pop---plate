@@ -129,7 +129,7 @@ func scan(in_kitchen: bool) -> void:
 		return
 	if Session.scanner_cooldown > 0.0:
 		return
-	Session.scanner_cooldown = 5.0
+	Session.scanner_cooldown = Session.SCANNER_RECHARGE_SECONDS
 	if tree == null:
 		_show("No dirt detected", 2.0)
 		return
@@ -139,12 +139,14 @@ func scan(in_kitchen: bool) -> void:
 	queue_redraw()
 
 
-func hint_at(point: Vector2, in_kitchen: bool) -> String:
+func hint_at(point: Vector2, in_kitchen: bool, touch := false) -> String:
 	if message_left > 0.0:
 		return message
 	if not in_kitchen and _nearby(point) >= 0:
 		return "E   Clean spill"
 	if tree and not in_kitchen and Session.selected_slot == Session.SCANNER_SLOT:
+		if touch:
+			return "Tap the scanner to reveal spills."
 		return "Press [Q] to scan the diner for spills."
 	return ""
 

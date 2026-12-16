@@ -36,6 +36,7 @@ The project is configured for **Godot 4.7** with the **Compatibility** renderer.
 | --- | --- | --- |
 | Move | **WASD** or arrow keys | On-screen arrows |
 | Take orders, use stations, deliver, or clean | **E** | **USE** |
+| Call the next guest from the register | Click **Ring Bell** in the service panel | Tap **Ring Bell** in the service panel |
 | Select a plate | **2–4** or click its tray slot | Tap its tray slot |
 | Scan for spills in the diner | Select **1**, then press **Q**. You can also click slot **1** when selected or press **E** when no other interaction takes priority. | Tap slot **1** to select it, then tap it again or press **USE** when no other interaction takes priority. |
 | Use cooking controls and move puzzle pieces | Click buttons, drag burger layers, and click or drag Tray Trail tiles | Tap buttons, drag burger layers, and tap or drag Tray Trail tiles |
@@ -95,18 +96,33 @@ godot --headless --fixed-fps 60 --time-scale 3 res://tests/RebalanceTest.tscn
 | --- | --- |
 | **Implemented in the current source** | Six-day campaign, all cooking and delivery puzzles, tree-based cleaning, local progression, touch and mouse scanner activation, repeat attempts at the Day 1 achievement, an early-finish score bonus, and clearer station and tutorial labels. |
 | **Planned · Core gameplay and UI** | Clearer Tray Trail routes and fewer puzzle interruptions, legible ticket numbers and persistent station status, burger drop previews, contextual onboarding, and shared pause and main-menu settings. |
-| **Planned · Campaign and replayability** | A reception bell and varied daily menus, a Petot upgrade shop, expanded booth seating and customer archetypes, a medal gallery, and an unlockable Endless Night Shift. |
+| **Planned · Campaign and replayability** | Varied daily menus, a Petot upgrade shop, expanded booth seating and customer archetypes, a medal gallery, and an unlockable Endless Night Shift. |
 | **Planned · Release polish** | Overlapping sound effects, off-screen patience alerts, faster service-door transitions, and an itemized results breakdown. |
+
+## Data structures
+
+| Data Structure | Header File (.h) | Implementation Files (.cpp) | Used For |
+| --- | --- | --- | --- |
+| Stack | `src/adt/stack.h` | `native/src/ingredient_stack.cpp`, `native/src/cooking_job.cpp`, `native/src/draw_pile.cpp` | Move only the top layer between burger trays and draw from the prepared customer and dish pools in Endless Night Shift. |
+| Queue | `src/adt/queue.h` | `native/src/kitchen_queue.cpp`, `native/src/cooking_job.cpp`, `native/src/burger_layout.cpp` | Process customer arrivals, order tickets, chicken pieces, fryer baskets, pizza doughs, and fryer animation cues in order. The burger layout generator uses a queue to find minimum move counts. |
+| Deque | `src/adt/deque.h` | `native/src/customer_route.cpp` | Consume walking waypoints from the front and replace the destination at the back when a customer heads to a reaction spot. |
+| Fixed Array | `src/adt/fixed_array.h` | `native/src/plate_tray.cpp` | Store three independently selectable plates, fill the first free slot, and remove a served or expired plate without shifting the others. |
+| Hash Table | `src/adt/hash_table.h` | `native/src/guest_registry.cpp` | Find active guests by customer ID for deliveries, seating, and HUD status. Iteration follows arrival order. |
+| Cleaning Tree | `src/adt/cleaning_tree.h` | `native/src/native_cleaning_tree.cpp` | Track spill dependencies so each dirty child spot must be cleaned before its parent. |
+| Grid | `src/adt/grid.h` | `native/src/tray_trail.cpp` | Map each cell of the 4×4 Tray Trail board to its tile and check tile slides and neighboring links. |
+| Singly Linked List | `src/adt/linked_list.h` | `native/src/tray_trail.cpp`, `tests/tray_trail_native_test.cpp` | Trace connected Tray Trail tiles from the chef, reject loops, and pass a solved route to the plate animation. |
+
+The extension binds the gameplay classes in `native/src/register_types.cpp`. `native/src/cooking_job.cpp` uses standard C++ vectors for recipes, timers, and puzzle candidates. `native/src/burger_layout.cpp` searches an implicit graph of burger positions and stores move counts in a vector. Fixed arrays hold difficulty presets and Tray Trail layouts, and a bitset tracks visited tiles during route traversal. GDScript uses Godot arrays and dictionaries for scene collections, animation data, ticket records, and serialized settings and progress.
 
 ## Technology and project layout
 
-[Godot and GDScript](project.godot) drive input, scenes, animation, audio, and UI. The [C++ GDExtension](game/model/kitchen_adt.gdextension) supplies the data structures and puzzle rules, and [SCons](native/SConstruct) builds the native libraries. FIFO queues handle the customer line, ticket order, fryer baskets, and pizza belt. LIFO stacks enforce burger moves, a tree enforces spill cleanup order, and a singly linked list validates the Tray Trail route and supplies the path for the plate animation.
+[Godot and GDScript](project.godot) drive input, scenes, animation, audio, and UI. The [C++ GDExtension](game/model/kitchen_adt.gdextension) supplies the data structures and puzzle rules, and [SCons](native/SConstruct) builds the native libraries.
 
 | Path | Contents |
 | --- | --- |
 | [game/world](game/world) | Shift, diner, kitchen, chef, customers, and cleaning |
 | [game/stations](game/stations), [game/model](game/model), [game/ui](game/ui) | Puzzles, session and save state, menus, and HUD |
-| [native/src](native/src), [tests](tests) | C++ rules and data structures, automated test scenes, and native checks |
+| [src/adt](src/adt), [native/src](native/src), [tests](tests) | C++ data structures and gameplay rules, Godot bindings, and automated tests |
 | [assets](assets), [tools](tools) | Runtime art, fonts, video, audio, and asset generation and indexing scripts |
 
 ### Design and references

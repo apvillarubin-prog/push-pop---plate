@@ -20,8 +20,9 @@ const PUNCH_REWARD := 26
 const CRITICAL_SECONDS := 10.0
 const WARNING_INTERVAL := 2.0
 const MAX_SATISFACTION := 100
-const TRAY_SIZE := 3
+const TRAY_SIZE := NativePlateTray.CAPACITY
 const SCANNER_SLOT := -1
+const SCANNER_RECHARGE_SECONDS := 5.0
 const INVENTORY_SIZE := TRAY_SIZE + 1
 const SPEED_TIP_TIME := {Job.BURGER: 17.0, Job.CHICKEN: 19.0, Job.PIZZA: 22.5}
 const SPEED_TIP_LEVEL_ALLOWANCE := [0.0, 0.3, 0.8, 1.0, 1.3, 1.5]
@@ -107,14 +108,19 @@ const LEVELS := [
 
 var save_path := SAVE_PATH
 var orders := KitchenQueue.new()
-var tray: Array[Dictionary] = [{}, {}, {}]
+var _plate_tray := NativePlateTray.new()
+var tray: Array[Dictionary]:
+	get:
+		return _plate_tray.snapshot()
+	set(value):
+		_plate_tray.assign(value)
 var selected_slot := -1
 var scanner_cooldown := 0.0
 var scanner_equipped := false
 var delivery_order := 0
 var hand: Dictionary:
 	get:
-		return tray[selected_slot] if selected_slot >= 0 else {}
+		return _plate_tray.plate_at(selected_slot)
 var next_id := 1
 var clock := 0.0
 var shift_duration := 300.0
@@ -266,7 +272,7 @@ func take_order(customer: int, food: String, remaining := -1.0, slot := -1, arch
 	_mark_next_to_cook()
 	orders_changed.emit()
 	if food != BANANA:
-		notice.emit("#%02d %s · %s" % [ticket.id, food, ticket.recipe])
+		notice.emit("#%02d %s ordered" % [ticket.id, food])
 	return ticket
 
 
@@ -301,7 +307,7 @@ func banana_order() -> Dictionary:
 
 func pick_up_banana() -> bool:
 	var ticket := banana_order()
-	var index := tray.find({})
+	var index := _plate_tray.first_empty()
 	if ticket.is_empty() or index < 0 or delivery_order != 0 or get_tree().paused:
 		return false
 	scanner_equipped = false
@@ -330,11 +336,11 @@ func _mark_next_to_cook() -> void:
 
 
 func tray_full() -> bool:
-	return tray.find({}) == -1
+	return _plate_tray.first_empty() == -1
 
 
 func carried_plate_count() -> int:
-	return TRAY_SIZE - tray.count({})
+	return _plate_tray.carried_count()
 
 
 func mark_first_delivery_done() -> void:
@@ -345,7 +351,7 @@ func mark_first_delivery_done() -> void:
 
 func select_slot(index: int) -> bool:
 	if (not running or time_left <= 0.0 or delivery_order != 0 or get_tree().paused
-			or index < SCANNER_SLOT or index >= tray.size()):
+			or index < SCANNER_SLOT or index >= TRAY_SIZE):
 		return false
 	scanner_equipped = index == SCANNER_SLOT
 	if index != selected_slot:
@@ -456,10 +462,10 @@ func warning_phase() -> float:
 
 
 func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
-	var index := tray.find({})
+	var index := _plate_tray.first_empty()
 	if index == -1 or not running or not is_same(ticket, next_to_cook()):
 		return
-	var first_plate := tray.count({}) == TRAY_SIZE
+	var first_plate := carried_plate_count() == 0
 	if first_plate and not scanner_equipped:
 		selected_slot = index
 	_store_ticket(ticket, quality, index)
@@ -470,7 +476,7 @@ func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
 
 func _store_ticket(ticket: Dictionary, quality: bool, index: int) -> void:
 	ticket.status = "Ready"
-	tray[index] = {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality}
+	_plate_tray.store(index, {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality})
 	_mark_next_to_cook()
 	inventory_changed.emit()
 
@@ -623,19 +629,12 @@ func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := f
 
 
 func _remove_plate(id: int) -> void:
-	for index in tray.size():
-		if tray[index].get("order") != id:
-			continue
-		tray[index] = {}
-		if selected_slot == index:
-			selected_slot = -1
-			for step in range(1, tray.size()):
-				var next := (index + step) % tray.size()
-				if not tray[next].is_empty():
-					selected_slot = next
-					break
-		inventory_changed.emit()
+	var index := _plate_tray.remove_order(id)
+	if index < 0:
 		return
+	if selected_slot == index:
+		selected_slot = _plate_tray.next_occupied(index)
+	inventory_changed.emit()
 
 
 func stars_for_points(points: int) -> int:

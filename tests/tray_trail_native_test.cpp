@@ -1,5 +1,6 @@
+#include <array>
 #include <cassert>
-#include "tray_trail.h"
+#include "adt/linked_list.h"
 
 int main() {
     using namespace godot::tray_trail;

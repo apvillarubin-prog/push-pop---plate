@@ -246,10 +246,12 @@ func verify_multi_booth_and_archetypes() -> void:
 	Session.take_order(3, "Fried Chicken", -1.0, 2, Session.ARCHETYPE_CRITIC)
 	hud.sync()
 	check(hud.cards.size() == 3, "HUD renders 3 OrderTicket cards")
-	check(not hud.cards[0].get_node("VBox/SummaryRow/PortraitSlot/ArchetypeBadge").visible,
+	check(not hud.cards[0].get_node("%ArchetypeBadge").visible,
 		"REGULAR ticket hides ArchetypeBadge")
-	var b1 = hud.cards[1].get_node("VBox/SummaryRow/PortraitSlot/ArchetypeBadge")
-	var b2 = hud.cards[2].get_node("VBox/SummaryRow/PortraitSlot/ArchetypeBadge")
-	check(b1.visible and b1.archetype == Session.ARCHETYPE_COMMUTER, "COMMUTER ticket shows ArchetypeBadge")
-	check(b2.visible and b2.archetype == Session.ARCHETYPE_CRITIC, "CRITIC ticket shows ArchetypeBadge")
+	var commuter: PanelContainer = hud.cards[1]
+	var critic: PanelContainer = hud.cards[2]
+	check(commuter.get_node("%ArchetypeBadge").visible and commuter.get_node("%ArchetypeLabel").text == "FAST",
+		"COMMUTER ticket shows a FAST badge")
+	check(critic.get_node("%ArchetypeBadge").visible and critic.get_node("%ArchetypeLabel").text == "CRITIC",
+		"CRITIC ticket shows a CRITIC badge")
 	hud.free()
