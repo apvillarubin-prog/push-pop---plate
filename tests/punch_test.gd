@@ -259,6 +259,7 @@ func test_leave_with_banana() -> void:
 func run() -> void:
 	Session.save_path = "user://punch_test_%d.cfg" % OS.get_process_id()
 	Session.sound_on = false
+	Session.deterministic_menus = true
 	check(Session.reset_progress() == OK, "Created isolated test save")
 	await test_delivery()
 	await test_absent_after_appearance()

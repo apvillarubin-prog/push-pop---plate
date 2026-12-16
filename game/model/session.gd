@@ -8,7 +8,9 @@ signal achievement_unlocked(title: String)
 signal plated(dish: String, slot: int)
 signal inventory_changed
 signal shift_timed_out
+signal endless_shift_ended
 signal rush_began
+signal rush_ended
 signal final_seconds_beat(phase: float)
 
 const Job = preload("res://game/model/cooking_job.gd")
@@ -23,6 +25,17 @@ const SCANNER_SLOT := -1
 const INVENTORY_SIZE := TRAY_SIZE + 1
 const SPEED_TIP_TIME := {Job.BURGER: 17.0, Job.CHICKEN: 19.0, Job.PIZZA: 22.5}
 const SPEED_TIP_LEVEL_ALLOWANCE := [0.0, 0.3, 0.8, 1.0, 1.3, 1.5]
+const ARCHETYPE_REGULAR := "regular"
+const ARCHETYPE_COMMUTER := "commuter"
+const ARCHETYPE_CRITIC := "critic"
+const ARCHETYPE_PATIENCE := {ARCHETYPE_REGULAR: 1.0, ARCHETYPE_COMMUTER: 0.72, ARCHETYPE_CRITIC: 0.85}
+const COMMUTER_EXTRA_PETOT := 3
+const CRITIC_SERVE_BONUS := 120
+const CRITIC_EXPIRE_PENALTY := 10
+const CRITIC_BOOST_MULTIPLIER := 1.10
+const ENDLESS_RUSH_INTERVAL := 90.0
+const ENDLESS_RUSH_DURATION := 30.0
+const ENDLESS_MAX_EXPIRED := 3
 
 const LEVELS := [
 	{
@@ -120,12 +133,20 @@ var time_bonus := 0
 var streak := 0
 var running := false
 var always_open_tray_trail := false
+var deterministic_menus := false
+var critic_boost_active := false
+var endless_mode := false
+var endless_served := 0
+var endless_expired := 0
+var endless_new_best := false
 
 # Persisted progression & settings
 var current_day := 0
 var unlocked_day := 1
 var level_stars: Array[int] = [0, 0, 0, 0, 0, 0]
 var total_petot := 0
+var best_endless_score := 0
+var best_endless_served := 0
 var tutorial_seen := false
 var first_delivery_done := false
 var punch_seen := false
@@ -146,14 +167,29 @@ func current_level() -> Dictionary:
 	return LEVELS[clampi(current_day, 0, LEVELS.size() - 1)]
 
 
+func is_endless_unlocked() -> bool:
+	return level_stars.size() > 5 and level_stars[5] > 0
+
+
 func select_day(day_index: int) -> void:
+	endless_mode = false
 	current_day = clampi(day_index, 0, LEVELS.size() - 1)
 	var cfg := current_level()
 	patience_seconds = float(cfg.patience)
 	shift_duration = float(cfg.duration)
 
 
+func select_endless() -> void:
+	endless_mode = true
+	current_day = LEVELS.size() - 1
+	var cfg := current_level()
+	patience_seconds = float(cfg.patience)
+	shift_duration = float(cfg.duration)
+
+
 func new_shift() -> void:
+	if endless_mode:
+		current_day = LEVELS.size() - 1
 	var cfg := current_level()
 	patience_seconds = float(cfg.patience)
 	shift_duration = float(cfg.duration)
@@ -162,6 +198,9 @@ func new_shift() -> void:
 	rush_started = false
 	_warning_beat = -1
 	result_recorded = false
+	endless_served = 0
+	endless_expired = 0
+	endless_new_best = false
 	orders = KitchenQueue.new()
 	tray = [{}, {}, {}]
 	selected_slot = SCANNER_SLOT
@@ -178,19 +217,41 @@ func new_shift() -> void:
 	time_bonus = 0
 	streak = 0
 	next_id = 1
+	critic_boost_active = false
 	running = true
 	stats_changed.emit()
 	inventory_changed.emit()
 	orders_changed.emit()
 
 
-func take_order(customer: int, food: String, remaining := -1.0, slot := -1) -> Dictionary:
-	var job := Job.new(food, randi_range(2, 3), bake_seconds, current_day, randi()) if food != BANANA else null
+func patience_for_archetype(archetype: String) -> float:
+	return patience_seconds * float(ARCHETYPE_PATIENCE.get(archetype, 1.0))
+
+
+func roll_archetype() -> String:
+	if current_day < 2 or deterministic_menus:
+		return ARCHETYPE_REGULAR
+	var roll := randf()
+	if roll < 0.60:
+		return ARCHETYPE_REGULAR
+	if roll < 0.85:
+		return ARCHETYPE_COMMUTER
+	return ARCHETYPE_CRITIC
+
+
+func take_order(customer: int, food: String, remaining := -1.0, slot := -1, archetype := ARCHETYPE_REGULAR) -> Dictionary:
+	var job_day := current_day
+	if endless_mode:
+		job_day = 5 if deterministic_menus else randi_range(4, 5)
+	var job := Job.new(food, randi_range(2, 3), bake_seconds, job_day, randi()) if food != BANANA else null
+	var max_patience := patience_for_archetype(archetype)
 	var ticket := {
 		"id": next_id,
 		"customer": customer,
 		"dish": food,
-		"left": patience_seconds if remaining < 0 else remaining,
+		"left": max_patience if remaining < 0 else remaining,
+		"max_patience": max_patience,
+		"archetype": archetype,
 		"status": "Waiting",
 		"complete": false,
 		"job": job,
@@ -219,7 +280,7 @@ func next_to_cook() -> Dictionary:
 
 
 func can_spawn_punch() -> bool:
-	return current_day == 0 and not punch_unlocked
+	return not endless_mode and current_day == 0 and not punch_unlocked
 
 
 func record_punch_appearance() -> void:
@@ -331,15 +392,20 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	clock += delta
-	time_left = maxf(0.0, time_left - delta)
-	if time_left <= 0.0:
-		timed_out = true
-		running = false
-		shift_timed_out.emit()
-		return
-	if rush_active() and not rush_started:
+	if not endless_mode:
+		time_left = maxf(0.0, time_left - delta)
+		if time_left <= 0.0:
+			timed_out = true
+			running = false
+			shift_timed_out.emit()
+			return
+	var in_rush := rush_active()
+	if in_rush and not rush_started:
 		rush_started = true
 		rush_began.emit()
+	elif not in_rush and rush_started:
+		rush_started = false
+		rush_ended.emit()
 	if critical_time():
 		var elapsed := CRITICAL_SECONDS - time_left
 		var beat := floori(elapsed / WARNING_INTERVAL)
@@ -363,11 +429,24 @@ func rush_threshold() -> float:
 
 
 func rush_active() -> bool:
-	return running and time_left > 0.0 and time_left <= rush_threshold()
+	if not running:
+		return false
+	if endless_mode:
+		return (clock >= ENDLESS_RUSH_INTERVAL
+			and fposmod(clock - ENDLESS_RUSH_INTERVAL, ENDLESS_RUSH_INTERVAL) < ENDLESS_RUSH_DURATION)
+	return time_left > 0.0 and time_left <= rush_threshold()
+
+
+func rush_banner_active() -> bool:
+	if not rush_active():
+		return false
+	if endless_mode:
+		return fposmod(clock - ENDLESS_RUSH_INTERVAL, ENDLESS_RUSH_INTERVAL) < 3.5
+	return time_left > rush_threshold() - 3.5
 
 
 func critical_time() -> bool:
-	return rush_active() and time_left <= CRITICAL_SECONDS
+	return not endless_mode and rush_active() and time_left <= CRITICAL_SECONDS
 
 
 func warning_phase() -> float:
@@ -439,6 +518,17 @@ func reduce_satisfaction(amount: int) -> void:
 	satisfaction = clampi(satisfaction - amount, 0, MAX_SATISFACTION)
 	if satisfaction != previous:
 		stats_changed.emit()
+	if endless_mode and running and satisfaction <= 0:
+		running = false
+		endless_shift_ended.emit()
+
+
+func record_line_abandon() -> void:
+	if not endless_mode or not running:
+		return
+	endless_expired += 1
+	satisfaction = maxi(0, satisfaction - late_order_penalty)
+	stats_changed.emit()
 
 
 func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := false) -> void:
@@ -447,6 +537,9 @@ func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := f
 	ticket.status = status
 	ticket.complete = happy
 	var is_banana: bool = ticket.dish == BANANA
+	var archetype: String = String(ticket.get("archetype", ARCHETYPE_REGULAR))
+	var had_critic_boost := critic_boost_active
+	var commuter_fast_tip := false
 	var unlock_punch := is_banana and status == "Served" and not punch_unlocked
 	if unlock_punch:
 		punch_unlocked = true
@@ -456,6 +549,8 @@ func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := f
 		save_progress()
 	elif status == "Served" and not is_banana:
 		streak += 1
+		if endless_mode:
+			endless_served += 1
 		var deadline: float = SPEED_TIP_TIME.get(ticket.dish, 22.5) + SPEED_TIP_LEVEL_ALLOWANCE[current_day]
 		if ticket.dish == Job.CHICKEN:
 			var fry_time := 0.0
@@ -463,21 +558,41 @@ func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := f
 				fry_time += float(target)
 			# Give each ticket the same handling time after its required frying.
 			deadline += maxf(0.0, fry_time - 4.0)
-		var tip := speed_tip_bonus if clock - float(ticket.front_since) <= deadline else 0
+		var fast := clock - float(ticket.front_since) <= deadline
+		var tip_base := speed_tip_bonus * 2 if archetype == ARCHETYPE_COMMUTER else speed_tip_bonus
+		var tip := tip_base if fast else 0
+		commuter_fast_tip = archetype == ARCHETYPE_COMMUTER and tip > 0
 		var combo := (streak - 1) * combo_step_bonus if streak >= 2 else 0
 		var trail_bonus := tray_trail_bonus if puzzle_bonus else 0
+		var critic_bonus := CRITIC_SERVE_BONUS if archetype == ARCHETYPE_CRITIC else 0
+		if archetype == ARCHETYPE_CRITIC:
+			satisfaction = MAX_SATISFACTION
+		var base_total := score_happy + tip + combo + trail_bonus + critic_bonus
+		if had_critic_boost:
+			base_total = roundi(float(base_total) * CRITIC_BOOST_MULTIPLIER)
+			critic_boost_active = false
 		speed_tips += tip
 		combo_bonus += combo
-		award_points(score_happy + tip + combo + trail_bonus)
-		petot += petot_happy + (2 if tip > 0 else 0)
+		award_points(base_total)
+		var extra_petot := (COMMUTER_EXTRA_PETOT if archetype == ARCHETYPE_COMMUTER else 2) if tip > 0 else 0
+		petot += petot_happy + extra_petot
+		if archetype == ARCHETYPE_CRITIC:
+			critic_boost_active = true
 	elif status == "Disappointed" and not is_banana:
 		streak = 0
-		award_points(score_poor + (tray_trail_bonus if puzzle_bonus else 0))
+		var base_total := score_poor + (tray_trail_bonus if puzzle_bonus else 0)
+		if had_critic_boost:
+			base_total = roundi(float(base_total) * CRITIC_BOOST_MULTIPLIER)
+			critic_boost_active = false
+		award_points(base_total)
 		petot += petot_poor
 	elif status != "Served":
 		streak = 0
 	if status == "Expired":
-		satisfaction = maxi(0, satisfaction - late_order_penalty)
+		var penalty := late_order_penalty + (CRITIC_EXPIRE_PENALTY if archetype == ARCHETYPE_CRITIC else 0)
+		satisfaction = maxi(0, satisfaction - penalty)
+		if endless_mode:
+			endless_expired += 1
 	else:
 		satisfaction = MAX_SATISFACTION
 	orders.withdraw(ticket)
@@ -491,7 +606,12 @@ func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := f
 	if unlock_punch:
 		achievement_unlocked.emit("PUNCH!")
 	elif not is_banana:
-		notice.emit("Ticket #%02d   •   %s" % [ticket.id, status])
+		if status == "Served" and archetype == ARCHETYPE_CRITIC:
+			notice.emit("Ticket #%02d   •   Served  •  Critic +10%% Next Dish" % ticket.id)
+		elif status == "Served" and commuter_fast_tip:
+			notice.emit("Ticket #%02d   •   Served  •  2× Speed Tip!" % ticket.id)
+		else:
+			notice.emit("Ticket #%02d   •   %s" % [ticket.id, status])
 
 
 func _remove_plate(id: int) -> void:
@@ -524,6 +644,19 @@ func next_star_quota() -> int:
 
 
 func record_shift_result() -> int:
+	if endless_mode:
+		if result_recorded:
+			return 0
+		result_recorded = true
+		total_petot += petot - _banked_petot
+		var improved := score > best_endless_score or endless_served > best_endless_served
+		endless_new_best = improved and (score > 0 or endless_served > 0)
+		if score > best_endless_score:
+			best_endless_score = score
+		if endless_served > best_endless_served:
+			best_endless_served = endless_served
+		save_progress()
+		return 0
 	var stars := stars_for_points(score)
 	if result_recorded:
 		return stars
@@ -559,6 +692,8 @@ func save_progress() -> Error:
 	cfg.set_value("progress", "unlocked_day", unlocked_day)
 	cfg.set_value("progress", "level_stars", level_stars)
 	cfg.set_value("progress", "total_petot", total_petot)
+	cfg.set_value("progress", "best_endless_score", best_endless_score)
+	cfg.set_value("progress", "best_endless_served", best_endless_served)
 	cfg.set_value("progress", "tutorial_seen", tutorial_seen)
 	cfg.set_value("progress", "first_delivery_done", first_delivery_done)
 	cfg.set_value("progress", "punch_seen", punch_seen)
@@ -605,6 +740,8 @@ func _read_progress(cfg: ConfigFile) -> void:
 		for i in LEVELS.size():
 			level_stars[i] = clampi(int(saved_stars[i]), 0, 3)
 	total_petot = maxi(0, int(cfg.get_value("progress", "total_petot", 0)))
+	best_endless_score = maxi(0, int(cfg.get_value("progress", "best_endless_score", 0)))
+	best_endless_served = maxi(0, int(cfg.get_value("progress", "best_endless_served", 0)))
 	tutorial_seen = bool(cfg.get_value("progress", "tutorial_seen", false))
 	first_delivery_done = bool(cfg.get_value("progress", "first_delivery_done", false))
 	punch_unlocked = bool(cfg.get_value("progress", "punch_unlocked", false))

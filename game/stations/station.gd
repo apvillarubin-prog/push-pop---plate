@@ -248,7 +248,8 @@ func _process(delta: float) -> void:
 		dismiss()
 		return
 	var secs: int = ceili(float(ticket.left))
-	var urgent: bool = float(ticket.left) <= Session.patience_seconds * 0.25
+	var max_patience := maxf(0.001, float(ticket.get("max_patience", Session.patience_seconds)))
+	var urgent: bool = float(ticket.left) <= max_patience * 0.25
 	patience.text = "%sPATIENCE %ds" % ["! " if urgent else "", secs]
 	patience.add_theme_color_override("font_color", C_DANGER if urgent else C_INK)
 	refresh(delta)

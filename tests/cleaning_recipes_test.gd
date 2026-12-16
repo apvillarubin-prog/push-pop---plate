@@ -88,9 +88,12 @@ func test_shift() -> void:
 	check(shift.cleaning.z_index < shift.chef.z_index, "Spills and scan graphics draw below the chef")
 	check(shift.chef.test_move(Transform2D(0.0, Vector2(295, 265)), Vector2(0, -80)),
 		"The second booth from the left blocks the chef at its front edge")
-	for lip in shift.diner.table_lips:
-		check(lip.z_index == shift.chef.z_index and lip.position.y < 234.0,
-			"Table edges depth-sort behind a chef standing in the aisle")
+	for i in shift.diner.table_lips.size():
+		var lip: Sprite2D = shift.diner.table_lips[i]
+		var front := shift.diner.get_node("Solids").get_node(String(shift.diner.TABLE_LIPS[i].solid)) as CollisionShape2D
+		var front_y := front.position.y + (front.shape as RectangleShape2D).size.y / 2.0
+		check(lip.z_index == shift.chef.z_index and is_equal_approx(lip.position.y, front_y),
+			"Table edges depth-sort at their booth's front edge")
 	await test_dirt_routes(shift)
 	shift.diner.spawn_guest()
 	var waiting_guest: Node2D = shift.diner.line.front()

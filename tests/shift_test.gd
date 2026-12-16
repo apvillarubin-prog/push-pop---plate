@@ -255,6 +255,35 @@ func check_early_finish_bonus() -> void:
 	check(Session.time_bonus == 0 and Session.score == 0, "new_shift clears time_bonus and score")
 
 
+func check_dynamic_menus() -> void:
+	var diner_scene := preload("res://game/world/Diner.tscn")
+	Session.select_day(1) # Day 2: Pizza Bistro
+	var expected: Array = Session.current_level().menu.duplicate()
+	var expected_sorted: Array = expected.duplicate()
+	expected_sorted.sort()
+	Session.deterministic_menus = true
+	var fixed := diner_scene.instantiate()
+	add_child(fixed)
+	fixed.set_process(false)
+	check(fixed.menu == expected, "deterministic_menus = true keeps exact level menu order")
+	fixed.free()
+
+	Session.deterministic_menus = false
+	var unique_orders := {}
+	for attempt in 16:
+		var inst := diner_scene.instantiate()
+		add_child(inst)
+		inst.set_process(false)
+		var sorted: Array = inst.menu.duplicate()
+		sorted.sort()
+		check(sorted == expected_sorted, "Dynamic Pizza Bistro menu preserves exact dish counts")
+		unique_orders[str(inst.menu)] = true
+		inst.free()
+	check(unique_orders.size() > 1, "Dynamic menus shuffle into varied sequences across shifts")
+	Session.deterministic_menus = true
+	Session.select_day(0)
+
+
 func click_tile(tray: Control, cell: Vector2i) -> void:
 	var point: Vector2 = tray.board.get_global_transform_with_canvas() * (Vector2(cell) * 128 + Vector2(64, 64))
 	for pressed in [true, false]:
@@ -277,11 +306,13 @@ func run() -> void:
 	Session.first_delivery_done = false
 	Session.seen_tips = {}
 	Session.always_open_tray_trail = true
+	Session.deterministic_menus = true
 	Session.punch_seen = true
 	check_native_models()
 	check_station_progression()
 	check_star_thresholds()
 	check_early_finish_bonus()
+	check_dynamic_menus()
 	Session.select_day(0)
 	Session.final_seconds_beat.connect(func(_phase): warning_pairs += 1)
 
@@ -688,6 +719,56 @@ func run() -> void:
 		"seen_tips persists in save_data.cfg across load_progress")
 	Session.reset_progress()
 	check(Session.seen_tips.is_empty(), "reset_progress clears seen_tips")
+
+	# Reception Bell: counter placement, summoning (+15 pts), doorway spacing, order priority, and queue/menu caps.
+	Session.new_shift()
+	Session.sound_on = true
+	game.diner.arrival_in = 999.0
+	game.diner.line = KitchenQueue.new()
+	for guest in game.diner.guests.values():
+		guest.free()
+	game.diner.guests.clear()
+	game.diner.slots = [-1, -1, -1]
+	game.diner.next_guest = 1
+	var cashier_pos: Vector2 = game.diner.get_node("Register").position
+	check(is_instance_valid(game.diner.service_bell) and game.diner.service_bell.position == game.diner.BELL_POSITION,
+		"Service Bell is placed on the counter beside the register")
+	game.chef.position = cashier_pos
+	await frames(2)
+	check(game.diner.can_ring_bell(cashier_pos) and game.diner.prompt_at(cashier_pos) == game.diner.BELL_PROMPT
+		and game.hud.hint_instruction.text == "Ring Bell — Call Next Guest (+15 pts)",
+		"Bell prompt displays when standing near the register with no ready front customer")
+	await press_action("interact")
+	check(game.diner.line.size() == 1 and game.diner.next_guest == 2 and Session.score == 15
+		and Audio.stream != null and Audio.stream.resource_path.ends_with("entry_chime.wav")
+		and Audio.pitch_scale > 1.0,
+		"Ringing the bell summons the next guest, awards 15 points, and plays the crisp chime")
+	check(not game.diner.can_ring_bell(cashier_pos),
+		"Doorway spacing blocks ringing the bell again while a guest is still in the entrance")
+	# Move the summoned guest to the head of the line: taking their order must take priority over ringing the bell.
+	var summoned: Node2D = game.diner.line.front()
+	summoned.position = game.diner.LINE_HEAD
+	summoned.queue_at(game.diner.LINE_HEAD)
+	await frames(2)
+	check(not game.diner.can_ring_bell(cashier_pos) and game.diner.prompt_at(cashier_pos) != game.diner.BELL_PROMPT
+		and summoned.order_prompt.visible,
+		"Ready front customer hides the bell prompt and takes priority")
+	var score_before_order := Session.score
+	await press_action("interact")
+	check(Session.orders.size() == 1 and game.diner.next_guest == 2 and Session.score == score_before_order,
+		"Interacting with a ready front customer takes their order instead of ringing the bell")
+	# Fill the waiting line to MAX_WAITING_GUESTS -> bell disabled.
+	for i in game.diner.MAX_WAITING_GUESTS:
+		game.diner.spawn_guest()
+		var qg: Node2D = game.diner.line.snapshot().back()
+		qg.position = game.diner.LINE_HEAD - game.diner.LINE_STEP * i
+		qg.queue_at(qg.position)
+	check(game.diner.line.size() == game.diner.MAX_WAITING_GUESTS and not game.diner.can_ring_bell(cashier_pos),
+		"Full waiting line disables the Reception Bell")
+	# Exhaust menu -> bell disabled even with an empty line.
+	game.diner.line = KitchenQueue.new()
+	game.diner.next_guest = game.diner.menu.size() + 1
+	check(not game.diner.can_ring_bell(cashier_pos), "Exhausted daily menu disables the Reception Bell")
 
 	# Clean up test save file
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Session.SAVE_PATH))

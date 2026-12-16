@@ -9,6 +9,7 @@ const FONT_REGULAR = preload("res://assets/fonts/PixelifySans-Regular.ttf")
 const FONT_BOLD = preload("res://assets/fonts/PixelifySans-Bold.ttf")
 
 const C_RAIL_WIN := Color("#4a4246")
+const C_RAIL_ENDLESS := Color("#292f3a")
 const C_RAIL_FAIL := Color("#e94b35")
 const C_PANEL_ALT := Color("#f4dfba")
 const C_INK := Color("#2a1f1d")
@@ -34,6 +35,9 @@ func setup(diner, retry: Callable) -> void:
 	for button in [retry_button, level_select_button, menu_button]:
 		DinerUI.press_motion(button)
 	_retry_callback = retry
+	if Session.endless_mode:
+		_setup_endless(diner)
+		return
 	var total: int = diner.menu.size()
 	var stars := Session.record_shift_result()
 	var passed: bool = stars > 0
@@ -100,6 +104,71 @@ func setup(diner, retry: Callable) -> void:
 		retry_button.pressed.connect(_on_retry)
 		level_select_button.pressed.connect(_on_level_select)
 
+	menu_button.pressed.connect(_on_main_menu)
+	retry_button.grab_focus()
+
+	modulate.a = 0.0
+	create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).tween_property(self, "modulate:a", 1.0, 0.24)
+
+
+func _setup_endless(diner) -> void:
+	Session.record_shift_result()
+	var plates_served: int = maxi(diner.correct, Session.endless_served)
+	var survival_sec: int = maxi(0, floori(Session.clock))
+	var new_best: bool = Session.endless_new_best
+	Audio.cue("shift_reward" if new_best else "shift_closed")
+
+	var rail_sb := StyleBoxFlat.new()
+	rail_sb.bg_color = C_RAIL_ENDLESS
+	rail_sb.border_color = C_INK
+	rail_sb.set_border_width_all(4)
+	rail_sb.anti_aliasing = false
+	title_rail.add_theme_stylebox_override("panel", rail_sb)
+
+	title_label.text = "ENDLESS NIGHT SHIFT"
+	title_label.add_theme_color_override("font_color", C_SECONDARY)
+	section_heading.text = "SURVIVAL SUMMARY"
+
+	for child in rewards_row.get_children():
+		child.visible = false
+	if new_best:
+		rewards_row.visible = true
+		var badge := Panel.new()
+		badge.name = "PersonalBestBadge"
+		badge.custom_minimum_size = Vector2(460, 68)
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bsb := StyleBoxFlat.new()
+		bsb.bg_color = C_SECONDARY
+		bsb.border_color = C_INK
+		bsb.set_border_width_all(4)
+		bsb.anti_aliasing = false
+		badge.add_theme_stylebox_override("panel", bsb)
+		rewards_row.add_child(badge)
+
+		var badge_lbl := Label.new()
+		badge_lbl.text = "NEW PERSONAL BEST!"
+		badge_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+		badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge_lbl.add_theme_font_override("font", FONT_BOLD)
+		badge_lbl.add_theme_font_size_override("font_size", 28)
+		badge_lbl.add_theme_color_override("font_color", C_INK)
+		badge.add_child(badge_lbl)
+	else:
+		rewards_row.visible = false
+		section_heading.position.y = 228.0
+		rows_container.position.y = 292.0
+
+	_add_row("PLATES SERVED", str(plates_served))
+	_add_row("SURVIVAL TIME", "%02d:%02d" % [survival_sec / 60, survival_sec % 60])
+	_add_row("FINAL SCORE", str(Session.score))
+	_add_row("PETOT EARNED", "%03d" % Session.petot)
+
+	retry_button.text = "PLAY AGAIN"
+	level_select_button.text = "LEVEL SELECT"
+	retry_button.pressed.connect(_on_retry)
+	level_select_button.pressed.connect(_on_level_select)
 	menu_button.pressed.connect(_on_main_menu)
 	retry_button.grab_focus()
 

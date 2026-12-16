@@ -52,6 +52,7 @@ func _ready() -> void:
 	diner.add_child(cleaning)
 	Audio.play_shift_music(Session.current_day)
 	Session.rush_began.connect(_start_rush)
+	Session.rush_ended.connect(_end_rush)
 	rush_overlay = RUSH_OVERLAY.new()
 	add_child(rush_overlay)
 	hud.sync()
@@ -59,6 +60,7 @@ func _ready() -> void:
 	diner.shift_finished.connect(_finish_shift)
 	diner.delivery_requested.connect(_open_delivery)
 	Session.shift_timed_out.connect(_finish_shift)
+	Session.endless_shift_ended.connect(_finish_shift)
 	Session.customer_resolved.connect(_on_customer_resolved)
 	if OS.has_feature("mobile") or "--touch-controls" in OS.get_cmdline_user_args():
 		touch_controls = preload("res://game/ui/touch_controls.gd").new()
@@ -102,7 +104,10 @@ func _ready() -> void:
 	banana_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	banana_marker.hide()
 	kitchen.add_child(banana_marker)
-	hud.announce("%s  •  First star at %d points" % [Session.current_level().day, Session.next_star_quota()])
+	if Session.endless_mode:
+		hud.announce("ENDLESS NIGHT SHIFT  •  Survive the rush! 3 expired orders end the shift")
+	else:
+		hud.announce("%s  •  First star at %d points" % [Session.current_level().day, Session.next_star_quota()])
 	if OS.is_debug_build() or OS.has_feature("editor"):
 		admin_commands = ADMIN_COMMANDS.new()
 		admin_commands.name = "AdminCommands"
@@ -196,6 +201,7 @@ func _process(delta: float) -> void:
 	var can_interact := _can_interact()
 	var order_prompt: bool = diner.update_order_prompt(chef.position, can_interact and not in_kitchen,
 		touch_controls != null)
+	diner.set_bell_ready(can_interact and not in_kitchen and not order_prompt and diner.can_ring_bell(chef.position))
 	if not can_interact:
 		return
 	cleaning.tick(delta, in_kitchen)
@@ -417,13 +423,18 @@ func _finish_shift() -> void:
 func _dev_finish_level() -> void:
 	if not (OS.is_debug_build() or OS.has_feature("editor")) or not Session.running or get_tree().paused:
 		return
-	Session.score = maxi(Session.score, int(Session.current_level().quotas[0]))
-	Session.stats_changed.emit()
+	if not Session.endless_mode:
+		Session.score = maxi(Session.score, int(Session.current_level().quotas[0]))
+		Session.stats_changed.emit()
 	_finish_shift()
 
 
 func _start_rush() -> void:
 	Audio.start_rush(Session.current_day)
+
+
+func _end_rush() -> void:
+	Audio.end_rush(Session.current_day)
 
 
 func _exit_tree() -> void:

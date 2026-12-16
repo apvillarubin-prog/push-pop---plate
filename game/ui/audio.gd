@@ -96,13 +96,25 @@ func start_rush(day: int) -> void:
 	if Session.sound_on:
 		bell.play()
 	var file := "Pixelland.mp3" if day == 5 else "Hyperfun.mp3"
-	var rush := _music_stream(file)
-	if rush == null:
+	_crossfade_music(file)
+
+
+func end_rush(day: int) -> void:
+	var file := SHIFT_TRACKS[clampi(day, 0, SHIFT_TRACKS.size() - 1)] + ".wav"
+	_crossfade_music(file)
+
+
+func _crossfade_music(file: String) -> void:
+	var incoming_stream := _music_stream(file)
+	if incoming_stream == null:
 		return
+	if music_fade:
+		music_fade.kill()
+		music_fade = null
 	var outgoing := music_players[active_player]
 	active_player = 1 - active_player
 	var incoming := music_players[active_player]
-	incoming.stream = rush
+	incoming.stream = incoming_stream
 	incoming.volume_linear = 0.0
 	incoming.play()
 	music_key = file

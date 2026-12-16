@@ -40,6 +40,7 @@ var _showing_results := false
 var _badge_styles: Dictionary = {}
 var _rush_badge: PanelContainer
 var _star_target: Label
+var _endless_header: Label
 var _touch_hints := false
 var _star_icons: Array[TextureRect] = []
 var _shown_stars := 0
@@ -58,6 +59,30 @@ var tip_banner: PanelContainer
 var tip_label: Label
 var tip_time := 0.0
 var _tip_tween: Tween
+
+
+class ArchetypeBadge extends Control:
+	var archetype: String = Session.ARCHETYPE_REGULAR
+
+	func _draw() -> void:
+		if archetype == Session.ARCHETYPE_REGULAR:
+			return
+		var ink := Color("#2c2625")
+		draw_rect(Rect2(0, 0, size.x, size.y), ink)
+		if archetype == Session.ARCHETYPE_COMMUTER:
+			draw_rect(Rect2(1, 1, size.x - 2, size.y - 2), Color("#2b9eb3"))
+			draw_rect(Rect2(6, 3, 4, 3), Color("#ffe066"))
+			draw_rect(Rect2(4, 6, 5, 3), Color("#ffe066"))
+			draw_rect(Rect2(5, 9, 4, 3), Color("#ffe066"))
+			draw_rect(Rect2(4, 12, 3, 2), Color("#ffe066"))
+			draw_string(FONT_BOLD, Vector2(14, 13), "FAST", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff8eb"))
+		elif archetype == Session.ARCHETYPE_CRITIC:
+			draw_rect(Rect2(1, 1, size.x - 2, size.y - 2), Color("#d48c1a"))
+			draw_rect(Rect2(3, 9, 9, 4), Color("#fff1a8"))
+			draw_rect(Rect2(3, 5, 2, 4), Color("#fff1a8"))
+			draw_rect(Rect2(6.5, 4, 2, 5), Color("#fff1a8"))
+			draw_rect(Rect2(10, 5, 2, 4), Color("#fff1a8"))
+			draw_string(FONT_BOLD, Vector2(15, 13), "CRITIC", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#fff8eb"))
 
 
 func _ready() -> void:
@@ -94,6 +119,10 @@ func _ready() -> void:
 	_star_target = UI.apply_numeral_font(UI.label(star_panel, "", Rect2(0, 24, 205, 40), 22, UI.INK))
 	_star_target.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_star_target.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_endless_header = UI.apply_numeral_font(UI.label(star_panel, "", Rect2(0, 4, 205, 24), 16, UI.INK))
+	_endless_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_endless_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_endless_header.hide()
 	for i in 3:
 		_star_icons.append(UI.texture(star_panel, STAR_EMPTY, Rect2(66 + i * 27, 5, 20, 20)))
 	score_value.custom_minimum_size.x = 60
@@ -196,6 +225,18 @@ func _sync_stats() -> void:
 		else:
 			_draw_score(_score_goal)
 	petot_value.text = "%03d" % Session.petot
+	if Session.endless_mode:
+		for icon in _star_icons:
+			icon.hide()
+		_endless_header.show()
+		_endless_header.text = "EXPIRED %d / %d" % [Session.endless_expired, Session.ENDLESS_MAX_EXPIRED]
+		_endless_header.add_theme_color_override("font_color",
+			COLOR_CRITICAL if Session.endless_expired >= Session.ENDLESS_MAX_EXPIRED - 1 else UI.INK)
+		_star_target.text = "PLATES %d" % Session.endless_served
+		return
+	_endless_header.hide()
+	for icon in _star_icons:
+		icon.show()
 	var quota := Session.next_star_quota()
 	_star_target.text = "%d / %d" % [Session.score, quota] if quota > 0 else "ALL STARS"
 	var stars := Session.stars_for_points(Session.score)
@@ -254,6 +295,10 @@ func sync() -> void:
 			var clip_label := UI.apply_numeral_font(UI.label(clip, "", Rect2(0, 0, 62, 17), 11, UI.INK))
 			clip_label.name = "ClipLabel"
 			clip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			var badge := ArchetypeBadge.new()
+			badge.name = "ArchetypeBadge"
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			UI.place(badge, card.get_node("VBox/SummaryRow/PortraitSlot"), Rect2(66, -21, 78, 17))
 		cards.append(card)
 		var slot_idx := UI.ticket_slot_index(ticket)
 		var accent := UI.order_accent(slot_idx)
@@ -264,6 +309,10 @@ func sync() -> void:
 		var clip_label: Label = clip_panel.get_node("ClipLabel")
 		clip_label.text = "NEXT" if is_next else "#%02d" % ticket.id
 		clip_label.add_theme_color_override("font_color", accent_text)
+		var badge: ArchetypeBadge = card.get_node("VBox/SummaryRow/PortraitSlot/ArchetypeBadge")
+		badge.archetype = String(ticket.get("archetype", Session.ARCHETYPE_REGULAR))
+		badge.visible = badge.archetype != Session.ARCHETYPE_REGULAR
+		badge.queue_redraw()
 		if card.position != target or card.modulate.a < 1.0:
 			var motion: Tween = card.get_meta("motion") if card.has_meta("motion") else null
 			if motion and motion.is_running() and card.get_meta("target", Vector2.INF) != target:
@@ -302,7 +351,7 @@ func sync() -> void:
 
 func _process(delta: float) -> void:
 	_update_ticket_patience()
-	var total_sec := maxi(0, ceili(Session.time_left))
+	var total_sec := maxi(0, floori(Session.clock)) if Session.endless_mode else maxi(0, ceili(Session.time_left))
 	timer_value.text = "%02d:%02d" % [total_sec / 60, total_sec % 60]
 	timer_value.add_theme_color_override("font_color", COLOR_CRITICAL if Session.critical_time() else Color("#2a1f1d"))
 	_rush_badge.visible = Session.rush_active()
@@ -320,9 +369,9 @@ func _process(delta: float) -> void:
 
 
 func _update_ticket_patience() -> void:
-	var max_patience := maxf(0.001, Session.patience_seconds)
 	for i in mini(tickets.size(), cards.size()):
 		var ticket: Dictionary = tickets[i]
+		var max_patience := maxf(0.001, float(ticket.get("max_patience", Session.patience_seconds)))
 		var ratio := clampf(float(ticket.left) / max_patience, 0.0, 1.0)
 		var card := cards[i]
 		var fill := card.get_node("VBox/PatienceRow/PatienceTrack/PatienceFill") as ColorRect

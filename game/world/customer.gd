@@ -10,9 +10,12 @@ const NUMERAL_FONT = preload("res://assets/fonts/diner_digits.tres")
 const INK := Color("#312623")
 const CREAM := Color("#fff0ca")
 const EAT_SECONDS := 0.6
+const MAIN_AISLE_Y := 253.0
 
 @export var speed := 86.0
 var line_patience := 0.0
+var max_line_patience := 0.0
+var archetype: String = Session.ARCHETYPE_REGULAR
 var number: int
 var state := State.LINE
 var desired: String
@@ -37,9 +40,11 @@ func set_order_prompt(active: bool, use_touch := false) -> void:
 	if order_prompt.visible:
 		order_prompt.text = "Tap USE to Take Order" if use_touch else "Press [E] to Take Order"
 
-func setup(id: int, food: String, atlas: Texture2D) -> void:
+func setup(id: int, food: String, atlas: Texture2D, guest_archetype := Session.ARCHETYPE_REGULAR) -> void:
 	number = id
-	line_patience = Session.patience_seconds
+	archetype = guest_archetype
+	max_line_patience = Session.patience_for_archetype(archetype)
+	line_patience = max_line_patience
 	desired = food
 	ART.assign(sprite, atlas)
 
@@ -61,13 +66,21 @@ func wait_for_food(order: Dictionary, place: int, seat: Dictionary) -> void:
 	seat_aisle = seat.aisle
 	seat_facing = seat.facing
 	# The floor between booth rows clears both the customer's feet and sprite.
-	reaction_point = Vector2(seat_aisle.x, 284)
+	reaction_point = seat.get("reaction", Vector2(seat_aisle.x, 284))
 	state = State.WAIT
 	order_prompt.hide()
 	order_icon = DinerUI.dish_icon(ticket.dish)
 	queue_redraw()
-	route.assign([Vector2(position.x, 324), Vector2(620, 324),
-		Vector2(620, seat_aisle.y), seat_aisle, wait_point])
+	var path: Array[Vector2] = [
+		Vector2(position.x, 324),
+		Vector2(620, 324),
+		Vector2(620, MAIN_AISLE_Y),
+		Vector2(seat_aisle.x, MAIN_AISLE_Y),
+	]
+	if not is_equal_approx(seat_aisle.y, MAIN_AISLE_Y):
+		path.append(seat_aisle)
+	path.append(wait_point)
+	route.assign(path)
 
 func _sit() -> void:
 	if seated:
@@ -79,8 +92,7 @@ func _sit() -> void:
 func _start_departure() -> void:
 	state = State.EXIT
 	if slot >= 0:
-		route.assign([Vector2(620, reaction_point.y), Vector2(620, seat_aisle.y),
-			Vector2(495, 245), Vector2(495, 155)])
+		route.assign([Vector2(reaction_point.x, MAIN_AISLE_Y), Vector2(495, 245), Vector2(495, 155)])
 	queue_redraw()
 
 func reaction_pending() -> bool:
@@ -189,6 +201,10 @@ func _draw() -> void:
 		draw_rect(Rect2(-18, -108, 36, 17), INK)
 		draw_rect(Rect2(-17, -107, 34, 15), tag_bg)
 		draw_string(NUMERAL_FONT, Vector2(-16, -95), "#%02d" % ticket.id, HORIZONTAL_ALIGNMENT_CENTER, 32, 12, tag_fg)
+		if archetype != Session.ARCHETYPE_REGULAR:
+			_draw_archetype_badge(Vector2(20, -108))
+	elif state == State.LINE and archetype != Session.ARCHETYPE_REGULAR:
+		_draw_archetype_badge(Vector2(-8, -108))
 	if state == State.WAIT or state == State.REACT:
 		var x := -45.0 if ticket.is_empty() else (20.0 if seat_facing < 0 else -48.0)
 		_draw_bubble(Vector2(x, -115))
@@ -197,7 +213,8 @@ func _draw() -> void:
 	if state == State.WAIT or state == State.LINE:
 		draw_rect(Rect2(-16,-90,32,4), Color("#462f2b"))
 		var remaining: float = line_patience if ticket.is_empty() else ticket.left
-		var fraction := clampf(remaining / Session.patience_seconds, 0, 1)
+		var max_p: float = max_line_patience if ticket.is_empty() else float(ticket.get("max_patience", Session.patience_seconds))
+		var fraction := clampf(remaining / maxf(0.001, max_p), 0, 1)
 		draw_rect(Rect2(-16,-90,32*fraction,4), Color("#90da8b") if fraction > 0.3 else Color("#ff835d"))
 
 func _draw_reaction_comment() -> void:
@@ -214,14 +231,35 @@ func _draw_reaction_comment() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER, 90, 11, INK)
 
 
+func _draw_archetype_badge(origin: Vector2) -> void:
+	draw_rect(Rect2(origin, Vector2(16, 17)), INK)
+	if archetype == Session.ARCHETYPE_COMMUTER:
+		draw_rect(Rect2(origin + Vector2(1, 1), Vector2(14, 15)), Color("#2b9eb3"))
+		draw_rect(Rect2(origin + Vector2(7, 3), Vector2(4, 3)), Color("#ffe066"))
+		draw_rect(Rect2(origin + Vector2(5, 6), Vector2(5, 3)), Color("#ffe066"))
+		draw_rect(Rect2(origin + Vector2(6, 9), Vector2(4, 3)), Color("#ffe066"))
+		draw_rect(Rect2(origin + Vector2(5, 12), Vector2(3, 2)), Color("#ffe066"))
+	elif archetype == Session.ARCHETYPE_CRITIC:
+		draw_rect(Rect2(origin + Vector2(1, 1), Vector2(14, 15)), Color("#d48c1a"))
+		draw_rect(Rect2(origin + Vector2(3, 9), Vector2(10, 4)), Color("#fff1a8"))
+		draw_rect(Rect2(origin + Vector2(3, 5), Vector2(2, 4)), Color("#fff1a8"))
+		draw_rect(Rect2(origin + Vector2(7, 4), Vector2(2, 5)), Color("#fff1a8"))
+		draw_rect(Rect2(origin + Vector2(11, 5), Vector2(2, 4)), Color("#fff1a8"))
+
+
 func _draw_bubble(origin: Vector2) -> void:
+	var fill := CREAM
+	if archetype == Session.ARCHETYPE_COMMUTER:
+		fill = Color("#dff8ff")
+	elif archetype == Session.ARCHETYPE_CRITIC:
+		fill = Color("#fff3c2")
 	draw_rect(Rect2(origin + Vector2(2, 0), Vector2(24, 24)), INK)
 	draw_rect(Rect2(origin + Vector2(0, 2), Vector2(28, 20)), INK)
-	draw_rect(Rect2(origin + Vector2(2, 2), Vector2(24, 20)), CREAM)
+	draw_rect(Rect2(origin + Vector2(2, 2), Vector2(24, 20)), fill)
 	var tail := origin + Vector2(8 if seat_facing < 0 else 19, 22)
 	draw_rect(Rect2(tail, Vector2(7, 4)), INK)
 	draw_rect(Rect2(tail + Vector2(2, 2), Vector2(4, 5)), INK)
-	draw_rect(Rect2(tail + Vector2(2, 0), Vector2(3, 4)), CREAM)
+	draw_rect(Rect2(tail + Vector2(2, 0), Vector2(3, 4)), fill)
 	if state == State.WAIT:
 		var icon_size := order_icon.get_size()
 		icon_size *= 19.0 / maxf(icon_size.x, icon_size.y)
@@ -239,3 +277,16 @@ func _draw_bubble(origin: Vector2) -> void:
 			draw_rect(Rect2(origin + Vector2(10, 14), Vector2(8, 2)), INK)
 			draw_rect(Rect2(origin + Vector2(8, 16), Vector2(2, 2)), INK)
 			draw_rect(Rect2(origin + Vector2(18, 16), Vector2(2, 2)), INK)
+	if archetype == Session.ARCHETYPE_COMMUTER:
+		var bolt := origin + Vector2(20, -6)
+		draw_rect(Rect2(bolt, Vector2(9, 12)), INK)
+		draw_rect(Rect2(bolt + Vector2(4, 2), Vector2(3, 3)), Color("#ffe066"))
+		draw_rect(Rect2(bolt + Vector2(2, 5), Vector2(5, 2)), Color("#ffe066"))
+		draw_rect(Rect2(bolt + Vector2(3, 7), Vector2(3, 3)), Color("#ffe066"))
+	elif archetype == Session.ARCHETYPE_CRITIC:
+		var crown := origin + Vector2(6, -7)
+		draw_rect(Rect2(crown, Vector2(16, 8)), INK)
+		draw_rect(Rect2(crown + Vector2(2, 4), Vector2(12, 3)), Color("#ffd24c"))
+		draw_rect(Rect2(crown + Vector2(2, 1), Vector2(2, 3)), Color("#fff1a8"))
+		draw_rect(Rect2(crown + Vector2(7, 1), Vector2(2, 3)), Color("#fff1a8"))
+		draw_rect(Rect2(crown + Vector2(12, 1), Vector2(2, 3)), Color("#fff1a8"))

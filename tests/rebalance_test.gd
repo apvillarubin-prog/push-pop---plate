@@ -227,6 +227,7 @@ func run() -> void:
 	get_tree().current_scene = null
 	Session.screen_shake = false
 	Session.always_open_tray_trail = true
+	Session.deterministic_menus = true
 	Session.sound_on = false
 	Session.punch_seen = true
 	Session.punch_unlocked = true

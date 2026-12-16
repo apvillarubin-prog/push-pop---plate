@@ -14,6 +14,7 @@ var show_station_stats := false
 var has_active_spills := false
 var overlay: Control
 var message: Panel
+var message_label: Label
 var station_stats: Panel
 var station_score: Label
 var station_timer: Label
@@ -49,9 +50,9 @@ func _ready() -> void:
 	add_child(overlay)
 
 	message = UI.panel(overlay, Rect2(740, 20, 440, 52), UI.PAPER, UI.INK)
-	var alert := UI.label(message, "Halfway rush! 2× points", Rect2(0, 0, 440, 52), 30, UI.INK)
-	alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	message_label = UI.label(message, "Halfway rush! 2× points", Rect2(0, 0, 440, 52), 30, UI.INK)
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	station_stats = UI.panel(overlay, Rect2(1224, 20, 640, 52), UI.CREAM, UI.INK)
 	_build_station_strip()
@@ -114,11 +115,13 @@ func _process(delta: float) -> void:
 func _update_overlay_visibility(delta: float) -> void:
 	var rush := Session.rush_active()
 	var critical := Session.critical_time()
-	var show_rush_banner := rush and Session.time_left > Session.rush_threshold() - 3.5
+	var show_rush_banner := Session.rush_banner_active()
 	var show_strip := show_station_stats
 
 	overlay.visible = show_rush_banner or show_strip or critical
 	message.visible = show_rush_banner
+	if show_rush_banner:
+		message_label.text = "Rush surge! 2× points" if Session.endless_mode else "Halfway rush! 2× points"
 	station_stats.visible = show_strip
 
 	if show_strip:
@@ -127,7 +130,7 @@ func _update_overlay_visibility(delta: float) -> void:
 
 
 func _sync_status_strip(delta: float, rush: bool, critical: bool) -> void:
-	var seconds := maxi(0, ceili(Session.time_left))
+	var seconds := maxi(0, floori(Session.clock)) if Session.endless_mode else maxi(0, ceili(Session.time_left))
 	station_score.text = "SCORE %d  2×" % Session.score if rush else "SCORE %d" % Session.score
 	station_timer.text = "%02d:%02d" % [seconds / 60, seconds % 60]
 	station_timer.add_theme_color_override("font_color", RED if critical else UI.INK)
@@ -137,7 +140,6 @@ func _sync_status_strip(delta: float, rush: bool, critical: bool) -> void:
 
 func _sync_ticket_indicators(delta: float) -> void:
 	var active_tickets := Session.orders.snapshot()
-	var max_patience := maxf(0.001, Session.patience_seconds)
 	var any_critical := false
 	for i in MAX_TICKET_INDICATORS:
 		var bar := ticket_bars[i]
@@ -146,6 +148,7 @@ func _sync_ticket_indicators(delta: float) -> void:
 			root.hide()
 			continue
 		var ticket: Dictionary = active_tickets[i]
+		var max_patience := maxf(0.001, float(ticket.get("max_patience", Session.patience_seconds)))
 		var ratio := clampf(float(ticket.left) / max_patience, 0.0, 1.0)
 		var slot_idx := UI.ticket_slot_index(ticket)
 		var pip: ColorRect = bar.pip
