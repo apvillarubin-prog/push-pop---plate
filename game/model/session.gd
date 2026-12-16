@@ -130,6 +130,7 @@ var _banked_petot := 0
 var speed_tips := 0
 var combo_bonus := 0
 var time_bonus := 0
+var cleaning_points := 0
 var streak := 0
 var running := false
 var always_open_tray_trail := false
@@ -215,6 +216,7 @@ func new_shift() -> void:
 	speed_tips = 0
 	combo_bonus = 0
 	time_bonus = 0
+	cleaning_points = 0
 	streak = 0
 	next_id = 1
 	critic_boost_active = false
@@ -498,6 +500,12 @@ func award_points(base_points: int) -> int:
 	var multiplier := 2 if rush_active() else 1
 	var points := roundi(float(base_points * multiplier * satisfaction) / MAX_SATISFACTION)
 	score += points
+	return points
+
+
+func award_cleaning_points(base_points: int) -> int:
+	var points := award_points(base_points)
+	cleaning_points += points
 	return points
 
 

@@ -162,7 +162,7 @@ func interact(point: Vector2) -> bool:
 	message_left = 0.0
 	Audio.cue("topping_tap")
 	var complete := tree.complete()
-	var points := Session.award_points(SPOT_POINTS + (COMPLETION_BONUS if complete else 0))
+	var points := Session.award_cleaning_points(SPOT_POINTS + (COMPLETION_BONUS if complete else 0))
 	if complete:
 		tree = null
 		scan_left = 0.0

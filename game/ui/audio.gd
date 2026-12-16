@@ -1,4 +1,4 @@
-extends AudioStreamPlayer
+extends Node
 
 const SOUNDS := {
 	"tap": "res://assets/audio/tap.wav",
@@ -13,11 +13,19 @@ const SHIFT_TRACKS := ["cozy_diner", "pizza_bistro", "chicken_rush", "fryer_fren
 	"dinner_crowd", "final_shift"]
 const RUSH_FADE := 0.75
 const EFFECT_DIR := "res://assets/audio/effects/"
+const SFX_POOL_SIZE := 6
+const PITCH_JITTER := 0.035
+const JITTER_CUES := ["tap", "topping_tap", "tile_slide"]
 
 var clips: Dictionary = {}
+var stream: AudioStream
+var pitch_scale := 1.0
 var music_bus_idx := -1
 var effects_bus_idx := -1
 var music_players: Array[AudioStreamPlayer] = []
+var sfx_pool: Array[AudioStreamPlayer] = []
+var _sfx_play_seq: Array[int] = []
+var _sfx_counter := 0
 var bell: AudioStreamPlayer
 var countdown_warning: AudioStreamPlayer
 var customer_voice_player: AudioStreamPlayer
@@ -49,7 +57,6 @@ func _ready() -> void:
 		clips[key] = load(SOUNDS[key])
 	_ensure_music_bus()
 	effects_bus_idx = _ensure_bus(&"Effects")
-	bus = &"Effects"
 	apply_volumes()
 	for i in 2:
 		var player := AudioStreamPlayer.new()
@@ -70,6 +77,12 @@ func _ready() -> void:
 	customer_voice_player.bus = &"Effects"
 	customer_voice_player.volume_db = -7.0
 	add_child(customer_voice_player)
+	for i in SFX_POOL_SIZE:
+		var sfx := AudioStreamPlayer.new()
+		sfx.bus = &"Effects"
+		add_child(sfx)
+		sfx_pool.append(sfx)
+		_sfx_play_seq.append(0)
 
 
 func _play_countdown_pair(phase: float) -> void:
@@ -235,9 +248,40 @@ func cue(which: String, pitch := 1.0) -> void:
 		if not ResourceLoader.exists(path):
 			return
 		clips[which] = load(path)
+	var final_pitch := pitch
+	if is_equal_approx(pitch, 1.0) and which in JITTER_CUES:
+		final_pitch = randf_range(1.0 - PITCH_JITTER, 1.0 + PITCH_JITTER)
 	stream = clips[which]
-	pitch_scale = pitch
-	play()
+	pitch_scale = final_pitch
+	if sfx_pool.is_empty():
+		return
+	var target_idx := 0
+	var oldest_seq := _sfx_play_seq[0]
+	for i in sfx_pool.size():
+		if not sfx_pool[i].playing:
+			target_idx = i
+			break
+		if _sfx_play_seq[i] < oldest_seq:
+			oldest_seq = _sfx_play_seq[i]
+			target_idx = i
+	_sfx_counter += 1
+	_sfx_play_seq[target_idx] = _sfx_counter
+	var target := sfx_pool[target_idx]
+	target.stream = clips[which]
+	target.pitch_scale = final_pitch
+	target.play()
+
+
+func stop() -> void:
+	for player in sfx_pool:
+		player.stop()
+	if customer_voice_player:
+		customer_voice_player.stop()
+
+
+func _exit_tree() -> void:
+	stop()
+	stop_music()
 
 
 func customer_voice(happy: bool) -> String:

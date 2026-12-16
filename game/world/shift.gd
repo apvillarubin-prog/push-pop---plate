@@ -17,7 +17,7 @@ const STATION_REACH := 84.0
 const BANANA_REACH := 55.0
 const BANANA_PICKUP_HINT := "E   Pick up Banana"
 
-@export_range(0.05, 1.0, 0.05) var kitchen_entry_delay := 0.12
+@export_range(0.05, 1.0, 0.01) var kitchen_entry_delay := 0.07
 @export var smart_tray_pacing := true
 @onready var diner_pad: CollisionShape2D = $Diner/Passage/Shape
 @onready var diner := $Diner
@@ -37,6 +37,8 @@ var pad_time := 0.0
 var pad_armed := true
 var results_shown := false
 var doors: Array[Node2D] = []
+var door_urgency: Node2D
+var _urgency_pulse_time := 0.0
 var station_markers: Dictionary = {}
 var banana_marker: Node2D
 
@@ -89,6 +91,8 @@ func _ready() -> void:
 		if room == kitchen:
 			kitchen_lighting = lighting
 			door.opened.connect(lighting.swing_pan)
+			door_urgency = _build_door_urgency(door.position)
+			kitchen.add_child(door_urgency)
 		doors.append(door)
 	for dish in STATIONS:
 		var marker := STATION_MARKER.new()
@@ -155,8 +159,8 @@ func _start_transition() -> void:
 func _transition() -> void:
 	var fade: ColorRect = $Interface/Fade
 	var tween := create_tween()
-	tween.tween_interval(0.12)
-	tween.tween_property(fade,"color:a",1.0,0.14)
+	tween.tween_interval(0.06)
+	tween.tween_property(fade, "color:a", 1.0, 0.10)
 	await tween.finished
 	if not Session.running:
 		fade.color.a = 0.0
@@ -174,7 +178,7 @@ func _transition() -> void:
 	chef.ignore_south_until_released = Input.is_action_pressed("move_down")
 	doors[int(in_kitchen)].open()
 	var reveal := create_tween()
-	reveal.tween_property(fade,"color:a",0.0,0.16)
+	reveal.tween_property(fade, "color:a", 0.0, 0.11)
 	await reveal.finished
 	transitioning = false
 	chef.controls_enabled = Session.running
@@ -193,6 +197,7 @@ func _can_interact() -> bool:
 		and not hud.tutorial_overlay.visible and not get_tree().paused)
 
 func _process(delta: float) -> void:
+	_update_door_urgency(delta)
 	rush_overlay.show_station_stats = is_instance_valid(station)
 	rush_overlay.has_active_spills = cleaning.tree != null
 	hud.update_guide(is_instance_valid(station), touch_controls != null)
@@ -435,6 +440,57 @@ func _start_rush() -> void:
 
 func _end_rush() -> void:
 	Audio.end_rush(Session.current_day)
+
+
+func _build_door_urgency(door_pos: Vector2) -> Node2D:
+	var root := Node2D.new()
+	root.position = door_pos
+	root.z_index = -2
+	root.visible = false
+	var glow := Polygon2D.new()
+	glow.polygon = PackedVector2Array([
+		Vector2(-38, -18),
+		Vector2(38, -18),
+		Vector2(48, -44),
+		Vector2(-48, -44),
+	])
+	glow.color = Color(0.902, 0.224, 0.275, 0.35)
+	root.add_child(glow)
+	var badge := ColorRect.new()
+	badge.position = Vector2(-9, -37)
+	badge.size = Vector2(18, 16)
+	badge.color = Color("#e63946")
+	root.add_child(badge)
+	var mark := Label.new()
+	mark.text = "!"
+	mark.position = Vector2(-9, -39)
+	mark.size = Vector2(18, 18)
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.add_theme_font_size_override("font_size", 13)
+	mark.add_theme_color_override("font_color", Color("#fff8eb"))
+	root.add_child(mark)
+	return root
+
+
+func _has_critical_order() -> bool:
+	for ticket in Session.orders.snapshot():
+		var max_patience := maxf(0.001, float(ticket.get("max_patience", Session.patience_seconds)))
+		if float(ticket.left) <= max_patience * 0.25:
+			return true
+	return false
+
+
+func _update_door_urgency(delta: float) -> void:
+	if not is_instance_valid(door_urgency):
+		return
+	var urgent := in_kitchen and Session.running and _has_critical_order()
+	door_urgency.visible = urgent
+	if urgent:
+		_urgency_pulse_time += delta
+		door_urgency.modulate.a = lerpf(0.35, 0.9, 0.5 + 0.5 * sin(_urgency_pulse_time * 6.0))
+	else:
+		_urgency_pulse_time = 0.0
 
 
 func _exit_tree() -> void:
