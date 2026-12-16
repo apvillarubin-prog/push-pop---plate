@@ -2,144 +2,68 @@
 
 > Stack it right, serve it fast!
 
-## Game Description
+**Push, Pop & Plate** is a single-player 2D cooking puzzle game originally built for CMSC 123. As a bell pepper chef, you take orders at the diner register, solve cooking puzzles in the kitchen, and deliver each dish before its customer loses patience. The current build has six timed shifts, a first-shift tutorial, and local star progression.
 
-**Push, Pop & Plate** is a 2D cooking puzzle game built for CMSC 123. You play as a bell pepper chef running between the diner and the kitchen. Take orders at the register, cook the oldest ticket first, and deliver each plate before the customer's patience runs out.
+## Getting started
 
-Each dish has its own cooking minigame. Build a burger by moving layers between stacks, fry chicken by timing baskets in loading order, and bake pizzas by matching the recipes on a conveyor belt. All three dishes share a fourth minigame, **Tray Trail**, for delivery. Godot handles controls, scenes, and animation. C++ implements the data structures and puzzle rules.
+The project is configured for **Godot 4.7** with the **Compatibility** renderer. **Windows x86-64** is the ready-to-run target for this checkout, with debug and release GDExtension libraries included. Use a keyboard and mouse for desktop play. See [Platform and build status](#platform-and-build-status) for other targets.
 
-The current build includes six timed shifts, a first-shift tutorial, and a rotating cast of animated customers. The 1920 × 1080 interface includes an animated opening, a main menu, level select, settings, live order tickets, a pause menu, cooking stations, and shift results.
+1. Clone the repository and open the checkout.
 
-## Figma Design
+   ```powershell
+   git clone https://github.com/apvillarubin-prog/push-pop---plate.git
+   cd push-pop---plate
+   ```
 
-[![Push, Pop & Plate project cover from Figma](docs/images/figma-preview.png)](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
+2. Import [project.godot](project.godot) in Godot and press **F5** after the assets finish importing.
+3. At **Press Any Key**, press a key or gamepad button, click, or tap to open the main menu. The same inputs can skip the team video and title animation. Choose **Play → Day 1 · Cozy Diner** to start the tutorial.
 
-**Figma** is the project's design and prototyping workspace. Start with the project overview and browse the design system, reusable UI components, wireframes, screen and environment designs, prototype flows, and pixel-art asset catalog. The current Godot build implements the redesigned menus, diner and kitchen layouts, shift HUD, station panels, and results screen.
+## How to play
 
-[Open the Figma design](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
+1. **Take orders at the register.** Use the prompt for the customer at the front of the line. Up to three customers can wait in line and three accepted orders can be active.
+2. **Cook the oldest unfinished ticket.** Walk through the south service door to the kitchen and use the station for the ticket marked **NEXT**. Each finished dish fills an open tray slot. Closing a station preserves puzzle progress while the shift, patience, and active cooking timers continue.
+3. **Deliver ready plates in any order.** Select a plate, return to its customer, and complete **Tray Trail**. Slide adjacent tiles into the empty space and line up arrows and edge markings to connect the chef to the table. Canceling keeps the plate while its ticket is active. Delivery or expiry clears that ticket's slot.
 
-## How to Play the Game
-
-Open [`project.godot`](project.godot) in Godot 4.7 and press **F5**. The project includes the Windows x86-64 native libraries needed to run it in the editor.
-
-Wait for **Press Any Key**, then press a key or gamepad button, click, or tap to open the main menu. You can use the same inputs to skip the team intro video or the title animation. Once the prompt appears, press again to continue. Choose **Play** → **Day 1 · Cozy Diner** to start the first shift and its tutorial. On desktop, use **F11** or the fullscreen control in **Settings** to switch display modes.
-
-| Action | Desktop | Android |
-| --- | --- | --- |
-| Move | **WASD** or arrow keys | Hold the on-screen arrows |
-| Take an order, open a station, or start Tray Trail | **E** | Tap **USE** |
-| Select a carried plate | **2**, **3**, **4**, or click a tray slot | Tap a tray slot |
-| Scan for dirt | Select slot **1** and press **Q** in the diner | |
-| Use station controls | Click, or select with **Tab** and activate with **Enter** | Tap the controls |
-| Move a burger ingredient | Drag the top ingredient with the mouse | Press and drag with one finger |
-| Slide a Tray Trail tile into the empty space | Click or drag an adjacent tile | Tap or drag an adjacent tile |
-| Close a station | **Esc** or the close button | Tap the close button |
-| Pause or resume during a shift | **P** anywhere, **Esc** outside a station, or the HUD pause button | Tap the HUD pause button |
-| Toggle fullscreen | **F11** | — |
-
-1. **Take an order.** Approach the front customer and press **E** when their prompt appears. Their order bubble shows the requested dish as they head to a booth. Up to three customers can wait in line, and up to three orders can be active.
-2. **Enter the kitchen.** Walk through the south service door. The HUD marks the oldest uncooked ticket **NEXT**. Use the station for that dish.
-3. **Fill the tray belt.** Each finished dish enters the first empty slot, up to three. Ready tickets stay in the queue while you cook the next order. Closing a station saves your progress as the shift, patience, and active cooking timers continue.
-4. **Deliver your plates.** Return through the south service door and choose a plate with **2**, **3**, **4**, or its tray circle. Serve ready orders in any order. Interact at the selected plate's customer to open **Tray Trail**, then connect the arrows from the chef to the table. Canceling keeps the plate while its ticket is active. A handoff or expiration clears just that plate's slot.
-
-| Dish | Station | Minigame |
-| --- | --- | --- |
-| **Burger** | Left grill | Press the top ingredient, drag it to another tray, and release anywhere inside that tray. You can drop onto an empty tray or a larger layer. Follow the bottom-to-top recipe and finish on any tray. |
-| **Fried Chicken** | Right fryer | Use **Coat** and **Load Basket**, then **Lift Front** while the cursor is in gold. Each ticket requests two or three pieces with distinct saved gold zones. The front basket fries while the rest wait. Use **Discard & Retry** for an undercooked or burnt piece. Good pieces count toward the plate while you cook replacements. |
-| **Pizza** | Center brick oven | Toggle toppings until the front dough matches its recipe exactly, then bake it when the oven is free. Bake the ticket's two or three segments in belt order. Each segment has a different recipe with two to four ingredients from the station's bins. You can top the next dough while the current segment bakes. |
-
-### Presentation and Audio
-
-- The opening animates the chef and title lettering over an illustrated restaurant, with synchronized sound effects and music that carries into the main menu. The main menu has animated buttons and a diner scene where the chef serves burgers, pizza, and fried chicken. During a shift, **Game Levels** in the pause menu returns to level select.
-- Each shift draws from a shuffled cast without repeating a sprite sheet. Customers keep their assigned appearance from arrival to departure. The updated sprite sheets include four-direction walks, idle and seated blinking, and happy or angry reactions. Seated customers step into the aisle before reacting.
-- A chime plays when a customer enters. The results screen plays a reward cue when you earn at least one star and a closing cue when you earn zero stars.
-- All six dining rooms share the original booth proportions, seating positions, and tabletop layering. Each day has its own finishes, window lighting, and stitched entrance mat. Day 2 uses green booths and alternating gingham runners, Day 3 has turquoise booths and cream tickets on a chrome rail beside the register, and Day 4 has blue booths, walnut tables, and rainy windows. Animated chandeliers, plants, and window details add motion around the edges of the room.
-- **Day 5 · Lamplit Supper Club** has espresso tile, mulberry booth backs, dusty-rose cushions, and two honey-shaded lamps that light the walnut tabletops. Brass fans decorate the register counter, and a wine-colored woven mat marks the entrance.
-- **Day 6 · Midnight Pepper Diner** has a pink neon chili in the right-hand window, charcoal-blue tile, stitched cherry-red vinyl, and smoked-silver tabletops. The brushed-metal counter has a thin teal strip, and the charcoal mat carries a stitched pepper emblem.
-- The kitchen has a spinning wall fan, a hanging pan that rocks when the door opens, flickering oven fire, grill smoke, and bubbling fryer oil. Day 6 lights the kitchen with three hanging lamps. Baking and frying have sound cues and active cooking sounds routed through the **Effects** volume setting. Appliance audio stops on leaving the kitchen.
-
-### Shift Progression
-
-| Level | Shift | Time limit | Regular customers | Arrival gaps | Patience | ★ | ★★ | ★★★ |
-| --- | --- | --- | ---: | --- | ---: | ---: | ---: | ---: |
-| 1 | Cozy Diner | 5:00 | 6 | 11 s | 165 s | 500 | 1,250 | 2,100 |
-| 2 | Pizza Bistro | 5:05 | 7 | 10 s | 170 s | 600 | 1,550 | 2,550 |
-| 3 | Chicken Rush | 5:20 | 8 | 9 / 15 s | 180 s | 700 | 1,800 | 3,025 |
-| 4 | Fryer Frenzy | 5:35 | 9 | 8 / 6 / 17 s | 190 s | 800 | 2,050 | 3,525 |
-| 5 | Dinner Crowd | 5:55 | 10 | 7 / 6 / 18 s | 205 s | 900 | 2,350 | 4,050 |
-| 6 | Final Shift | 6:15 | 11 | 7 / 5 / 19 s | 220 s | 1,000 | 2,700 | 4,600 |
-
-Customers also arrive on their own at the listed intervals when you are away from the register. Your final score determines your stars even if the clock runs out with open tickets. One star unlocks the next level. Speed tips use the time from when a ticket is first in line to cook to its handoff. Consecutive correct orders earn combo bonuses. The HUD tracks your score, next star target, and **Petot**. Unlocked levels, best stars, total Petot, achievements, and settings are saved locally. **Reset Progress** on the main menu asks for confirmation before clearing levels, stars, Petot, and achievements.
-
-Halfway through each shift, a bell rings and the soundtrack switches to rush music. Deliveries accepted from the **halfway mark until the clock runs out** earn **2× points**, including any speed tips and combo bonuses. Petot and delivery counts are unaffected. At **0:10**, the timer turns red, the whole screen pulses lightly, and a short–long beep pair repeats every two seconds until the shift ends.
-
-### Cleaning Events
-
-Equip the scanner in slot **1** and press **Q** in the diner. The scan dims the room and reveals spills and their tree connections for three seconds, with a five-second cooldown. Spills leave faint residue outside a scan and draw beneath the chef. Event timing and locations vary, and late shifts can spawn anywhere from three to six spills. Stand near the visible spill and press **E** when prompted. The same interaction range drives the prompt and cleaning, including tabletop spills you can reach from the aisle. Clear a spill's children before cleaning it, and finish with the source. Each spill is worth 25 base points, with a 75-point completion bonus on the source. Spawn locations are checked against the diner's collision layout using the chef's full collision shape.
-
-### Customer Satisfaction
-
-Every shift starts at 100%. A new mess gets 10 seconds of grace, then drains one percentage point every three seconds until cleanup. The mess timer pauses in tutorials, menus, and station overlays. An accepted order that expires costs 15 percentage points. Customers who leave the register before ordering have no effect.
-
-Food and cleaning points are multiplied by rush and the current satisfaction percentage, then rounded once. Serving a dish refills satisfaction after the score is awarded. Petot earnings use their normal rules.
-
-### Station Progression
-
-Level numbers match the day numbers shown in the game. The difficulty tiers are Levels 1–2, Levels 3–4, and Levels 5–6. Adjust station difficulty in [station_difficulty.h](native/src/station_difficulty.h).
-
-| Level | Burger trays | Spare ingredients | Gold zone starts | Time to lift | Pizza rules | Tray Trail slides |
-| --- | ---: | ---: | ---: | ---: | --- | ---: |
-| 1 | 5 | 0 | 1.7 / 4.0 / 7.3 s | 1.8 s | Fixed bins and normal topping toggles | 2–3 |
-| 2 | 5 | 0–1 | 1.7 / 4.0 / 7.3 s | 1.6 s | Fixed bins and normal topping toggles | 2–3 |
-| 3 | 4 | 1 | 1.7 / 4.0 / 7.3 s | 1.5 s | A wrong topping clears the current dough | 3–5 |
-| 4 | 4 | 1–2 | 1.7 / 4.0 / 7.3 s | 1.4 s | A wrong topping clears the current dough | 3–5 |
-| 5 | 3 | 1–2 | 1.7 / 4.0 / 7.3 s | 1.3 s | Same reset, randomized swaps after 3.0–4.5 s | 4–6 |
-| 6 | 3 | 1–2 | 1.7 / 4.0 / 7.3 s | 1.2 s | Same reset, randomized swaps after 2.5–4.0 s | 4–6 |
-
-- **Burger.** Drag the top ingredient onto another tray and build the displayed recipe exactly. Keep spare ingredients on other trays or move them to uncover a recipe layer. An invalid drop or canceled drag returns the ingredient to where it started. Press **Esc** during a drag to cancel it. Difficulty uses the shortest solution to any valid finish.
-- **Fried Chicken.** The front basket's cursor moves through white, gold, and black for undercooked, golden, and burnt. The front basket continues cooking while the station is closed and freezes when the game is paused. Discard a bad piece and load a replacement with that piece's saved target.
-- **Pizza.** From Level 3, a wrong topping clears only the toppings on the current dough. Baked pizzas, oven timers, and queue order are preserved. On Levels 5–6, two bins briefly highlight before swapping positions, with each ingredient's icon, label, and click target moving together.
-
-Each new ticket uses its level's rules and keeps its progress when the station reopens. Pizza bins retain their positions and get a fresh interval before the next swap on reopening.
-
-Tray Trail uses four verified layouts per tier. The first delivery on Level 6 starts with a four-slide layout. Match the arrows and patterned marks at tile edges to connect the route. The slide counts in the table are shortest solutions. The linked list checks the finished route and supplies the plate animation path.
-
-## Data Structure Implementation
-
-The game exposes its C++ data structures to GDScript through [Godot GDExtension](game/model/kitchen_adt.gdextension). [`kitchen_adt.h`](native/src/kitchen_adt.h) defines the queue and stack, and [`cooking_job.h`](native/src/cooking_job.h) uses them to enforce the station rules.
-
-| Where | Structure | How it works |
-| --- | --- | --- |
-| Customer line | FIFO queue | Arrivals join the back. The cashier takes the order from the customer at the front. |
-| Order tickets | FIFO queue | Accepted tickets join the back. Cooking takes the oldest ticket that still needs food. Delivering a selected ready plate removes its own ticket. |
-| Burger trays | Three to five LIFO stacks | A legal move pops the top layer from one tray and pushes it onto another. The puzzle is solved when any tray matches the target stack. |
-| Fryer baskets | FIFO queue | Loading adds a basket at the back. Its timer starts at the front, where lifting grades it against its own saved gold zone. |
-| Pizza belt | FIFO queue | Each segment keeps a distinct saved recipe and its selected toppings. Baking the final requested segment completes the plate. |
-| Cleaning spills | Tree | Leaves can be cleaned immediately. A parent unlocks after all its children are clean, and cleaning the root completes the event. |
-| Tray Trail serving route | Singly linked list | The chef is the head. Each tile links to its neighbor when its outgoing arrow meets that neighbor's incoming edge. The customer is the tail, with a null next link. |
-
-- **Queue (first in, first out).** `KitchenQueue` uses `std::deque<Variant>`. `enqueue()` adds an item to the back, `front()` reads the oldest item, and `dequeue()` removes it. `withdraw()` lets a customer leave the line or an expired ticket leave the queue without changing the order of the remaining entries.
-- **Stack (last in, first out).** `IngredientStack` uses `std::vector<int64_t>`, with the last element as the top. `push()` adds a layer, `top()` reads it, and `pop()` removes it.
-- **Singly linked list.** In [`tray_trail.h`](native/src/tray_trail.h), `tray_trail::trace_route()` follows the `next` pointers from the chef and checks that the route visits the required tiles in order before reaching the customer. `NativeTrayTrail::solved_route()` gives Godot the resulting cell sequence for animating the plate.
-
-## Platform Support
-
-The repository includes Windows x86-64 debug and release libraries. Android and Web have export presets and require native extension builds for their target platforms. See the build instructions below.
-
-## Project Documentation
-
-| Read | What's inside |
+| Station | What to do |
 | --- | --- |
-| [Prototype status notes](docs/current_status.md) | Earlier implementation and verification notes. |
-| [Project plan](docs/plan.md) | Original design goals, implementation approach, and demo checklist. |
-| [Character reference](assets/CHARACTERS.md) | Character IDs, sprite sheets, animation timings, and instructions for adding a customer. |
+| **Burger · left grill** | Drag the top layer between trays. Place it on an empty tray or a larger layer, and match the bottom-to-top recipe on any tray. Later shifts reduce the tray count and add spare layers. |
+| **Fried Chicken · right fryer** | Coat and load two or three pieces per order. Lift the front basket in its golden window, which narrows on later days. Discard and replace undercooked or burnt pieces. |
+| **Pizza · center oven** | Match the toppings and bake two or three segments in belt order. You can top the next dough while the oven runs. Wrong toppings clear the current dough from Day 3, and bins swap positions on Days 5–6. |
+
+### Controls
+
+| Action | Keyboard and mouse | Android touch layout |
+| --- | --- | --- |
+| Move | **WASD** or arrow keys | On-screen arrows |
+| Take orders, use stations, deliver, or clean | **E** | **USE** |
+| Select a plate | **2–4** or click its tray slot | Tap its tray slot |
+| Scan for spills in the diner | Select **1**, then press **Q**. You can also click slot **1** when selected or press **E** when no other interaction takes priority. | Tap slot **1** to select it, then tap it again or press **USE** when no other interaction takes priority. |
+| Use cooking controls and move puzzle pieces | Click buttons, drag burger layers, and click or drag Tray Trail tiles | Tap buttons, drag burger layers, and tap or drag Tray Trail tiles |
+| Close a station or Tray Trail | **Esc** or the close button | Close button |
+| Pause or resume a shift | **P**, **Esc** outside a station, or the HUD pause button | HUD pause button |
+| Toggle fullscreen | **F11** or the main menu's **Settings** | — |
+
+### Shifts, scoring, and progression
+
+- **Six days.** The campaign runs from *Cozy Diner* through *Final Shift*, with 5:00–6:15 time limits, fixed daily menus, and 6–11 regular guests per shift. Customers use a shuffled cast of animated sprites. The game includes an animated opening, day-specific diner and kitchen visuals, and sound cues for arrivals, cooking, deliveries, and results.
+- **Stars and rush.** Fast deliveries earn tips, and consecutive successful orders build a combo. Halfway Rush doubles food and cleaning points, including delivery bonuses. A warning plays in the final ten seconds. Resolving all scheduled guests before time runs out earns a time bonus based on remaining time and satisfaction if at least one guest was served successfully. Earn one star to unlock the next day.
+- **Cleaning and satisfaction.** Use the scanner to reveal spills for three seconds, then clean each branch from its leaves toward the source. Unresolved spills and expired accepted orders lower satisfaction, which scales food and cleaning points. A completed handoff restores satisfaction after scoring.
+- **Local progress.** The game saves unlocked days, best stars, Petot, tutorial completion, the hidden Day 1 achievement, and audio and screen-shake preferences. The secret guest can return on a Day 1 replay until the achievement is earned. **Reset Progress** clears campaign progress and keeps preferences.
+
+## Platform and build status
+
+The six-day campaign is implemented and replayable. Petot accumulates as a local reward. The upgrade shop and post-campaign mode are planned. Every delivery currently opens Tray Trail.
+
+| Target | Status |
+| --- | --- |
+| **Windows x86-64** | Debug and release DLLs are tracked. A Windows Desktop export preset is included. |
+| **Android** | Touch controls and an export preset are included. An export requires a native build for each enabled architecture (`arm64` and `x86_64`) and target-device verification. |
+| **Web** | A single-threaded GDExtension export preset is included. An export requires a WebAssembly native build and browser verification. |
 
 <details>
-<summary>Build and test the native extension</summary>
+<summary>Build the native extension and run tests</summary>
 
-### Building the C++ extension
-
-Install SCons and a C++ compiler. From the project root, use the following to get the tested Godot C++ bindings and build with MinGW on Windows. Skip the clone and checkout if that dependency is already available at `native/godot-cpp`.
+Install **SCons** and a C++ compiler. For Windows with MinGW, run the following from the repository root. Skip the dependency clone if the pinned checkout is already in `native/godot-cpp`.
 
 ```powershell
 git clone https://github.com/godotengine/godot-cpp.git native/godot-cpp
@@ -148,32 +72,55 @@ scons -C native platform=windows arch=x86_64 target=template_debug use_mingw=yes
 scons -C native platform=windows arch=x86_64 target=template_release use_mingw=yes build_profile=build_profile.json
 ```
 
-Use `template_debug` for the editor and debug exports, and `template_release` for release exports. For Android, install the Android SDK and NDK, then build with `platform=android` and each of `arch=arm64` and `arch=x86_64`. For Web, activate Emscripten and build with `platform=web arch=wasm32 threads=no`. Use the same build profile for both platforms. The Web preset enables GDExtension support and uses the single-threaded template.
+Use `template_debug` for the editor and debug exports, and `template_release` for release exports. Use the same build profile for Android with the Android SDK and NDK (`platform=android`, one build per architecture) or Web with Emscripten (`platform=web arch=wasm32 threads=no`). Install the matching Godot export templates before exporting.
 
-### Verification
-
-With Godot on PATH, run the following from the project root. Use a separate test profile or back up your local save first. The integration test writes progression data and removes `user://save_data.cfg` at the end.
+With `godot` on PATH, run the test scenes from the repository root. Use a disposable Godot user-data profile or back up your save first. `ShiftTest` writes progression and deletes `user://save_data.cfg` during cleanup.
 
 ```powershell
 godot --headless --editor --import
 godot --headless --max-fps 120 res://tests/ShiftTest.tscn
 godot --headless --fixed-fps 60 res://tests/CustomerTest.tscn
+godot --headless --fixed-fps 60 res://tests/CleaningRecipesTest.tscn
+godot --headless --fixed-fps 60 res://tests/PunchTest.tscn
 godot --fixed-fps 60 res://tests/BurgerDragTest.tscn
 godot --fixed-fps 60 res://tests/TrayInventoryTest.tscn
 godot --headless --fixed-fps 60 --time-scale 3 res://tests/RebalanceTest.tscn
 ```
 
-The integration scene checks the title transition, the Day 1 tutorial, native stacks and queues, all three cooking stations, Tray Trail cancel and reopen, exact score and star thresholds, the final warning, timeout, and retry. The customer test covers sprite frames, blinking, seating, reactions, and departures. The active kitchen is [`game/world/Kitchen.tscn`](game/world/Kitchen.tscn), which loads through the shift. The root-level `kitchen.tscn` is an older prototype.
-
 </details>
 
-## Team Capscicum
+## Development roadmap
 
-[Axel](https://github.com/apvillarubin-prog)
+| Status | Scope |
+| --- | --- |
+| **Implemented in the current source** | Six-day campaign, all cooking and delivery puzzles, tree-based cleaning, local progression, touch and mouse scanner activation, repeat attempts at the Day 1 achievement, an early-finish score bonus, and clearer station and tutorial labels. |
+| **Planned · Core gameplay and UI** | Clearer Tray Trail routes and fewer puzzle interruptions, legible ticket numbers and persistent station status, burger drop previews, contextual onboarding, and shared pause and main-menu settings. |
+| **Planned · Campaign and replayability** | A reception bell and varied daily menus, a Petot upgrade shop, expanded booth seating and customer archetypes, a medal gallery, and an unlockable Endless Night Shift. |
+| **Planned · Release polish** | Overlapping sound effects, off-screen patience alerts, faster service-door transitions, and an itemized results breakdown. |
 
-Zhea Kathreen
+## Technology and project layout
 
-Lester Shane
+[Godot and GDScript](project.godot) drive input, scenes, animation, audio, and UI. The [C++ GDExtension](game/model/kitchen_adt.gdextension) supplies the data structures and puzzle rules, and [SCons](native/SConstruct) builds the native libraries. FIFO queues handle the customer line, ticket order, fryer baskets, and pizza belt. LIFO stacks enforce burger moves, a tree enforces spill cleanup order, and a singly linked list validates the Tray Trail route and supplies the path for the plate animation.
 
-[Neiljan](https://github.com/neiljan-dev)
+| Path | Contents |
+| --- | --- |
+| [game/world](game/world) | Shift, diner, kitchen, chef, customers, and cleaning |
+| [game/stations](game/stations), [game/model](game/model), [game/ui](game/ui) | Puzzles, session and save state, menus, and HUD |
+| [native/src](native/src), [tests](tests) | C++ rules and data structures, automated test scenes, and native checks |
+| [assets](assets), [tools](tools) | Runtime art, fonts, video, audio, and asset generation and indexing scripts |
 
+### Design and references
+
+Figma holds the design system, wireframes, prototypes, and pixel-art catalog. The project's art workflow used Photoshop for room layouts and Aseprite for character sprites. [Open the Figma design](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
+
+[![Push, Pop & Plate project cover from Figma](docs/images/figma-preview.png)](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
+
+- [Original project plan](docs/plan.md)
+- [Historical prototype and verification notes](docs/current_status.md)
+- [Character sprite reference and indexing instructions](assets/CHARACTERS.md)
+
+## Credits
+
+**Team Capsicum** — [Axel](https://github.com/apvillarubin-prog), Zhea Kathreen, Lester Shane, and [Neiljan](https://github.com/neiljan-dev).
+
+Pixel art, original diner loops, and bell by the Push, Pop & Plate team. [Hyperfun](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400038) and [Pixelland](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500076) by Kevin MacLeod, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

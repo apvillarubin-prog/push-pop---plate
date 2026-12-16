@@ -29,7 +29,7 @@ func build() -> void:
 
 	# Summary strip
 	var summary := _box_panel(board, Rect2(0, 0, 1312, 88), C_PANEL_ALT, C_INK, 4)
-	_text(summary, "FRYER QUEUE (FIFO)", Rect2(24, 0, 420, 88), FONT_BOLD, 24, C_INK)
+	_text(summary, "FRYER BASKETS • OLDEST FIRST", Rect2(24, 0, 520, 88), FONT_BOLD, 24, C_INK)
 	count_label = _text(summary, "", Rect2(460, 0, 828, 88), FONT_SEMIBOLD, 22, C_MUTED)
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 

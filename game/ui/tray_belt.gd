@@ -1,5 +1,7 @@
 extends Control
 
+signal scan_requested
+
 const UI = preload("res://game/ui/style.gd")
 const SLOT_SIZE := Vector2(94, 94)
 const GAP := 11.0
@@ -24,7 +26,7 @@ func _ready() -> void:
 		var button := Button.new()
 		button.focus_mode = Control.FOCUS_NONE
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		button.pressed.connect(Session.select_slot.bind(i - 1))
+		button.pressed.connect(_press_slot.bind(i - 1))
 		UI.place(button, self, Rect2(Vector2(i * (SLOT_SIZE.x + GAP), 0), SLOT_SIZE))
 		buttons.append(button)
 		var key := UI.label(button, str(i + 1), Rect2(0, 7, SLOT_SIZE.x, 21), 21, Color.WHITE)
@@ -59,9 +61,15 @@ func _input(event: InputEvent) -> void:
 	elif not event.pressed and touch_id == event.index:
 		var center := buttons[touch_slot].position + SLOT_SIZE / 2.0
 		if not event.canceled and center.distance_to(point) <= SLOT_SIZE.x / 2.0:
-			Session.select_slot(touch_slot - 1)
+			_press_slot(touch_slot - 1)
 		_clear_touch()
 		get_viewport().set_input_as_handled()
+
+
+func _press_slot(slot: int) -> void:
+	var already_selected := Session.selected_slot == slot
+	if Session.select_slot(slot) and slot == Session.SCANNER_SLOT and already_selected:
+		scan_requested.emit()
 
 
 func _clear_touch() -> void:

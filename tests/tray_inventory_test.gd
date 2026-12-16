@@ -59,8 +59,16 @@ func enter_shift() -> void:
 func accept_orders() -> Array:
 	game.diner.menu = [Job.BURGER, Job.PIZZA, Job.PIZZA, Job.CHICKEN]
 	for i in 3:
+		game.diner.spawn_guest()
+		var guest: Node2D = game.diner.line.snapshot().back()
+		guest.position = game.diner.LINE_HEAD - game.diner.LINE_STEP * i
+		guest.queue_at(guest.position)
+	for i in 3:
+		game.chef.position = game.diner.line.front().position + Vector2(-35, 0)
 		await interact()
 	await interact()
+	Session.scanner_cooldown = 0.0
+	game.cleaning.message_left = 0.0
 	check(Session.orders.size() == 3 and game.diner.next_guest == 4,
 		"Three rapid presses accept orders without waiting for arrivals, and the fourth is capped")
 	return Session.orders.snapshot()
@@ -313,6 +321,35 @@ func test_expiration() -> void:
 		get_viewport().push_input(touch, true)
 		await get_tree().process_frame
 	check(Session.selected_slot == 0, "A touch tap selects the first tray circle")
+	var scanner_btn: Button = game.hud.tray_belt.buttons[0]
+	Session.scanner_cooldown = 0.0
+	click_button(scanner_btn)
+	check(Session.selected_slot == Session.SCANNER_SLOT and Session.scanner_cooldown == 0.0,
+		"Clicking Slot 1 from a plate equips the scanner")
+	click_button(scanner_btn)
+	check(Session.scanner_cooldown == 5.0 and game.cleaning.message == "No dirt detected",
+		"Clicking Slot 1 while already selected triggers a scan")
+	Session.scanner_cooldown = 0.0
+	game.cleaning.message = ""
+	game.cleaning.message_left = 0.0
+	var scanner_point := scanner_btn.get_global_transform_with_canvas() * (scanner_btn.size / 2.0)
+	for pressed in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.index = 0
+		touch.position = scanner_point
+		touch.pressed = pressed
+		get_viewport().push_input(touch, true)
+		await get_tree().process_frame
+	check(Session.scanner_cooldown > 4.5 and (game.cleaning.message == "No dirt detected" or game.cleaning.scan_left > 0.0),
+		"Tapping Slot 1 while already selected triggers a scan")
+	Session.scanner_cooldown = 0.0
+	game.cleaning.message = ""
+	game.cleaning.message_left = 0.0
+	await interact()
+	check(Session.scanner_cooldown > 4.5 and (game.cleaning.message == "No dirt detected" or game.cleaning.scan_left > 0.0),
+		"Pressing interact while Slot 1 is selected triggers a scan")
+	Session.scanner_cooldown = 0.0
+	game.cleaning.message_left = 0.0
 	select_key(KEY_3)
 	var before := Session.tray.duplicate(true)
 	Audio.customer_voice_player.stop()
@@ -327,6 +364,11 @@ func test_expiration() -> void:
 	check(Audio.customer_voice_player.stream != null
 		and Audio.customer_voice_player.stream.resource_path.ends_with("customer_unserved.wav"),
 		"Expiration plays the unhappy voice line")
+	game.diner.spawn_guest()
+	var next_guest: Node2D = game.diner.line.front()
+	next_guest.position = game.diner.LINE_HEAD
+	next_guest.queue_at(next_guest.position)
+	game.chef.position = next_guest.position + Vector2(-35, 0)
 	await interact()
 	check(Session.orders.size() == 3 and Session.orders.snapshot().back().id == 4
 		and Session.tray == before, "Expiration immediately frees an order slot without moving either plate")

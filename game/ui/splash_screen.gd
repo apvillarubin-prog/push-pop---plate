@@ -62,7 +62,7 @@ func _input(event: InputEvent) -> void:
 func _skip() -> void:
 	state = State.IDLE
 	elapsed = INTRO_SECONDS
-	input_delay = .23
+	input_delay = .08
 	$Sound.start_music()
 
 

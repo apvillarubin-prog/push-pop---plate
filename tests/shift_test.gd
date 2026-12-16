@@ -212,6 +212,44 @@ func check_star_thresholds() -> void:
 				"Day %d star %d exact score boundary" % [day + 1, i + 1])
 
 
+func check_early_finish_bonus() -> void:
+	Session.select_day(0)
+	Session.new_shift()
+	check(Session.time_bonus == 0, "new_shift resets time_bonus to 0")
+
+	# 0-serve / expired-all run earns no bonus and no free star
+	Session.time_left = 200.0
+	check(Session.award_early_finish_bonus(false) == 0 and Session.time_bonus == 0
+		and Session.score == 0 and Session.stars_for_points(Session.score) == 0,
+		"Expired-all / 0-serve run earns no early finish bonus")
+
+	# Timed-out or zero time_left earns no bonus
+	Session.timed_out = true
+	Session.time_left = 100.0
+	check(Session.award_early_finish_bonus(true) == 0 and Session.time_bonus == 0 and Session.score == 0,
+		"Timed-out shift earns no early finish bonus")
+	Session.timed_out = false
+	Session.time_left = 0.0
+	check(Session.award_early_finish_bonus(true) == 0 and Session.time_bonus == 0 and Session.score == 0,
+		"Zero time_left earns no early finish bonus")
+
+	# Clean early finish scales by time_left and satisfaction and emits stats_changed
+	Session.new_shift()
+	var stats_emitted := [0]
+	var on_stats := func(): stats_emitted[0] += 1
+	Session.stats_changed.connect(on_stats)
+	Session.time_left = 100.0
+	Session.satisfaction = 50
+	var bonus := Session.award_early_finish_bonus(true)
+	Session.stats_changed.disconnect(on_stats)
+	check(bonus == 150 and Session.time_bonus == 150 and Session.score == 150 and stats_emitted[0] == 1,
+		"Early finish bonus scales by time_left and satisfaction and emits stats_changed")
+	check(Session.award_early_finish_bonus(true) == 0 and Session.score == 150,
+		"Early finish bonus is not awarded twice in one shift")
+	Session.new_shift()
+	check(Session.time_bonus == 0 and Session.score == 0, "new_shift clears time_bonus and score")
+
+
 func click_tile(tray: Control, cell: Vector2i) -> void:
 	var point: Vector2 = tray.board.get_global_transform_with_canvas() * (Vector2(cell) * 128 + Vector2(64, 64))
 	for pressed in [true, false]:
@@ -235,6 +273,7 @@ func run() -> void:
 	check_native_models()
 	check_station_progression()
 	check_star_thresholds()
+	check_early_finish_bonus()
 	Session.select_day(0)
 	Session.final_seconds_beat.connect(func(_phase): warning_pairs += 1)
 

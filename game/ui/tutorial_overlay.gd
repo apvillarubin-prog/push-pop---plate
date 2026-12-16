@@ -4,7 +4,7 @@ signal finished
 
 const STEPS := [
 	{
-		"title": "TAKE FIFO ORDERS",
+		"title": "TAKE ORDERS IN LINE",
 		"body": "Move with [W][A][S][D] or Arrow Keys. Approach the front customer and press [E] when prompted. Their order bubble shows the dish to prepare.",
 	},
 	{

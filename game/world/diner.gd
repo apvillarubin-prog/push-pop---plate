@@ -12,7 +12,8 @@ const BOOTH_SEATS := [
 	{"position": Vector2(849, 203), "aisle": Vector2(849, 253), "facing": 1},
 ]
 const TABLE_LIPS := [Rect2(912, 287, 78, 9), Rect2(1199, 287, 78, 9)]
-const ORDER_REACH := 72.0
+# Reach across the counter from the chef's cashier position to the line head.
+const ORDER_REACH := 180.0
 const LINE_STEP := Vector2(0, 61)
 const MAX_WAITING_GUESTS := 3
 const AFTER_PUNCH_SPACING := 0.5
@@ -40,8 +41,9 @@ func _ready() -> void:
 	menu = cfg.menu.duplicate()
 	daily_cast = CUSTOMER_ART.regular_cast()
 	if Session.can_spawn_punch():
-		daily_cast.push_front(CUSTOMER_ART.PUNCH)
-		menu.push_front(Session.BANANA)
+		var punch_index := menu.size() - 1
+		daily_cast.insert(punch_index, CUSTOMER_ART.PUNCH)
+		menu.insert(punch_index, Session.BANANA)
 	assert(menu.size() <= daily_cast.size(), "The shift needs one unique character sheet per customer.")
 	arrival_spacing = cfg.arrival_spacing
 	Session.customer_resolved.connect(_on_resolved)
@@ -100,10 +102,13 @@ func _process(delta: float) -> void:
 		var spawned := next_guest
 		spawn_guest()
 		if next_guest != spawned:
-			if spawned == 1 and menu[0] == Session.BANANA:
+			var punch_index := menu.find(Session.BANANA)
+			if spawned - 1 == punch_index:
 				arrival_in = AFTER_PUNCH_SPACING
 			else:
-				var regular_index := spawned - (2 if menu[0] == Session.BANANA else 1)
+				var regular_index := spawned - 1
+				if punch_index >= 0 and spawned - 1 > punch_index:
+					regular_index -= 1
 				arrival_in = float(arrival_spacing[regular_index % arrival_spacing.size()])
 
 func spawn_guest(food := "") -> void:
@@ -253,6 +258,7 @@ func _on_departed(guest) -> void:
 func check_finished() -> void:
 	if Session.running and resolved_count() == menu.size():
 		Session.running = false
+		Session.award_early_finish_bonus(correct > 0)
 		Audio.stop_music()
 		var tree := get_tree()
 		await tree.create_timer(1.75, false).timeout

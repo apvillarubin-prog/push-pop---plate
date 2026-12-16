@@ -228,6 +228,7 @@ func run() -> void:
 	Session.screen_shake = false
 	Session.sound_on = false
 	Session.punch_seen = true
+	Session.punch_unlocked = true
 	Audio.set_music_volume(0.0)
 	Session.unlocked_day = 6
 	Session.stats_changed.connect(grade)
@@ -247,7 +248,7 @@ func run() -> void:
 				if recovery:
 					await wait(2.5)
 				var waited := 0.0
-				while Session.running and not game.diner.prompt_at(game.chef.position).begins_with("E   Take order") and waited < 45.0:
+				while Session.running and not game.diner.update_order_prompt(game.chef.position, not game.in_kitchen) and waited < 45.0:
 					await wait(.5)
 					waited += .5
 				if not Session.running:

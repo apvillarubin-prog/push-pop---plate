@@ -52,6 +52,7 @@ func _ready() -> void:
 	rush_overlay = RUSH_OVERLAY.new()
 	add_child(rush_overlay)
 	hud.sync()
+	hud.tray_belt.scan_requested.connect(_scan_from_belt)
 	diner.shift_finished.connect(_finish_shift)
 	diner.delivery_requested.connect(_open_delivery)
 	Session.shift_timed_out.connect(_finish_shift)
@@ -277,6 +278,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	_interact()
 	get_viewport().set_input_as_handled()
 
+func _scan_from_belt() -> void:
+	if _can_interact():
+		cleaning.scan(in_kitchen)
+
 func _interact() -> void:
 	if not _can_interact():
 		return
@@ -301,6 +306,8 @@ func _interact() -> void:
 			var hint: String = diner.prompt_at(chef.position)
 			if hint.begins_with("This plate belongs"):
 				Session.notice.emit(hint)
+			elif Session.selected_slot == Session.SCANNER_SLOT:
+				cleaning.scan(in_kitchen)
 
 func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 	if station or not diner.can_deliver(ticket, guest):

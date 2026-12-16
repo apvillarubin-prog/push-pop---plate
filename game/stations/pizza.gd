@@ -30,7 +30,7 @@ func build() -> void:
 
 	# Top Conveyor Belt (FIFO)
 	var belt_panel := _box_panel(board, Rect2(0, 0, 1312, 232), C_PANEL_ALT, C_INK, 4)
-	_text(belt_panel, "CONVEYOR BELT (FIFO)", Rect2(24, 14, 420, 32), FONT_BOLD, 20, C_INK)
+	_text(belt_panel, "PIZZA BELT • FRONT DOUGH FIRST", Rect2(24, 14, 520, 32), FONT_BOLD, 20, C_INK)
 	lane = _box_panel(belt_panel, Rect2(24, 52, 1264, 160), C_BG_DARK, C_INK, 4)
 	lane.clip_contents = true
 

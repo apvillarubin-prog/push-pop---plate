@@ -71,13 +71,38 @@ func cross_door(to_kitchen: bool) -> void:
 	check(game.in_kitchen == to_kitchen and not game.transitioning, "Used the service doorway")
 
 
+func reach_punch() -> Node:
+	game.diner.arrival_in = INF
+	var punch_number: int = game.diner.menu.size() - 1
+	for number in range(1, punch_number):
+		game.diner.spawn_guest()
+		var guest: Node = game.diner.guests[number]
+		check(guest.desired != Session.BANANA and not Session.punch_seen,
+			"Regular customer %d arrives before Punch" % number)
+		guest.position = game.diner.LINE_HEAD
+		guest.speed = 2000
+		guest.line_patience = 0.001
+		for frame in 240:
+			if game.diner.line.is_empty():
+				break
+			await get_tree().physics_frame
+		check(game.diner.line.is_empty(), "Earlier customer leaves the line")
+	game.diner.spawn_guest()
+	var punch: Node = game.diner.guests.get(punch_number)
+	check(punch != null and Session.punch_seen, "Punch appears second to last and marks the save")
+	return punch
+
+
 func test_delivery() -> void:
 	start_shift(0)
 	check(game.diner.daily_cast.count(CUSTOMER_ART.PUNCH) == 1, "Fresh Level 1 reserves one appearance")
-	check(game.diner.menu.slice(1) == Session.current_level().menu, "Regular Level 1 orders remain in order")
-	await wait(.62)
-	var punch = game.diner.guests.get(1)
-	check(punch != null and Session.punch_seen, "Punch appears and marks the save")
+	var regular_menu: Array = game.diner.menu.duplicate()
+	regular_menu.erase(Session.BANANA)
+	check(regular_menu == Session.current_level().menu, "Regular Level 1 orders remain in order")
+	check(game.diner.menu[-2] == Session.BANANA
+		and game.diner.daily_cast[game.diner.menu.size() - 2] == CUSTOMER_ART.PUNCH,
+		"Punch and the Banana order occupy the second-to-last slot")
+	var punch = await reach_punch()
 	if punch == null:
 		await close_shift()
 		return
@@ -101,7 +126,7 @@ func test_delivery() -> void:
 		and card.get_node("VBox/SummaryRow/DishIcon").texture == game.banana.texture,
 		"Existing ticket shows the Banana name and icon")
 	game.diner.spawn_guest()
-	var other = game.diner.guests[2]
+	var other = game.diner.guests[game.diner.menu.size()]
 	other.speed = 500
 	other.position = game.diner.LINE_HEAD
 	press_e()
@@ -138,7 +163,7 @@ func test_delivery() -> void:
 	check(punch.sprite.animation == &"happy" and punch.state == punch.State.REACT,
 		"Punch reaches the aisle and plays his Happy animation")
 	await wait(2.8)
-	check(not game.diner.guests.has(1), "Punch leaves by the normal departure route")
+	check(not game.diner.guests.has(game.diner.menu.size() - 1), "Punch leaves by the normal departure route")
 
 	Session.punch_seen = false
 	Session.punch_unlocked = false
@@ -189,8 +214,7 @@ func test_reset_menu() -> void:
 
 func test_expiration() -> void:
 	start_shift(0)
-	await wait(.62)
-	game.diner.arrival_in = INF
+	await reach_punch()
 	game.chef.position = game.diner.line.front().position + Vector2(-35, 0)
 	press_e()
 	var ticket := Session.current()
@@ -209,14 +233,15 @@ func test_expiration() -> void:
 	Session.punch_seen = false
 	Session.load_progress()
 	check(Session.punch_seen and not Session.punch_unlocked, "An unsuccessful appearance is still persisted")
-	await test_absent_after_appearance()
+	start_shift(0)
+	check(game.diner.daily_cast.has(CUSTOMER_ART.PUNCH), "Punch can still spawn on Day 1 when not unlocked")
+	await close_shift()
 
 
 func test_leave_with_banana() -> void:
 	check(Session.reset_progress() == OK, "Started another isolated playthrough")
 	start_shift(0)
-	await wait(.62)
-	game.diner.arrival_in = INF
+	await reach_punch()
 	game.chef.position = game.diner.line.front().position + Vector2(-35, 0)
 	press_e()
 	await cross_door(true)

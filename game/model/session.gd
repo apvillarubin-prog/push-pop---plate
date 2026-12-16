@@ -115,6 +115,7 @@ var petot := 0
 var _banked_petot := 0
 var speed_tips := 0
 var combo_bonus := 0
+var time_bonus := 0
 var streak := 0
 var running := false
 
@@ -170,6 +171,7 @@ func new_shift() -> void:
 	_banked_petot = 0
 	speed_tips = 0
 	combo_bonus = 0
+	time_bonus = 0
 	streak = 0
 	next_id = 1
 	running = true
@@ -212,7 +214,7 @@ func next_to_cook() -> Dictionary:
 
 
 func can_spawn_punch() -> bool:
-	return current_day == 0 and not punch_seen and not punch_unlocked
+	return current_day == 0 and not punch_unlocked
 
 
 func record_punch_appearance() -> void:
@@ -221,7 +223,7 @@ func record_punch_appearance() -> void:
 
 
 func banana_order() -> Dictionary:
-	if not running or current_day != 0 or not punch_seen or punch_unlocked or time_left <= 0.0:
+	if not running or current_day != 0 or punch_unlocked or time_left <= 0.0:
 		return {}
 	for ticket in orders.snapshot():
 		if ticket.dish == BANANA and ticket.status == "Waiting" and ticket.left > 0.0:
@@ -403,6 +405,18 @@ func award_points(base_points: int) -> int:
 	var points := roundi(float(base_points * multiplier * satisfaction) / MAX_SATISFACTION)
 	score += points
 	return points
+
+
+func award_early_finish_bonus(all_guests_served: bool) -> int:
+	if not all_guests_served or timed_out or time_left <= 0.0 or time_bonus > 0:
+		return 0
+	var bonus := roundi(time_left * 3.0 * float(satisfaction) / MAX_SATISFACTION)
+	if bonus <= 0:
+		return 0
+	time_bonus = bonus
+	score += time_bonus
+	stats_changed.emit()
+	return time_bonus
 
 
 func reduce_satisfaction(amount: int) -> void:

@@ -94,8 +94,10 @@ func _ready() -> void:
 			check(not diner.update_order_prompt(outside, true) and not guest.order_prompt.visible,
 				"Walking away hides the prompt")
 			check(not diner.interact_at(outside), "Cannot take the order out of range")
-			diner.update_order_prompt(diner.LINE_HEAD, true)
-			check(diner.interact_at(diner.LINE_HEAD) and not guest.order_prompt.visible,
+			var cashier: Vector2 = diner.get_node("Register").position
+			check(diner.update_order_prompt(cashier, true) and guest.order_prompt.visible,
+				"Chef sees the customer prompt from behind the cashier counter")
+			check(diner.interact_at(cashier) and not guest.order_prompt.visible,
 				"Taking the order hides the prompt immediately")
 			check(guest.order_icon == DinerUI.dish_icon(guest.ticket.dish), "Order bubble uses the ticket's dish sprite")
 			check(not diner.update_order_prompt(diner.LINE_HEAD, true) and not diner.interact_at(diner.LINE_HEAD),
