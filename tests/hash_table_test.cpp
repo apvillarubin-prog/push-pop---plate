@@ -3,37 +3,44 @@
 #include <cassert>
 #include <string>
 
-struct Collision {
+struct ConstantCollisionHasher {
     std::size_t operator()(int) const { return 1; }
 };
 
 int main() {
-    kitchen::HashTable<int, std::string, Collision> table(0);
-    assert(table.capacity() >= 2 && table.size() == 0 && table.load_factor() == 0);
-    assert(!table.find(0) && !table.remove(0) && !table.update(0, "missing"));
-    assert(table.insert(0, "zero"));
-    auto *original = table.find(0);
-    assert(!table.insert(0, "duplicate") && *original == "zero");
-    for (int i = 1; i < 256; ++i) {
-        assert(table.insert(i, std::to_string(i)));
-        assert(table.load_factor() <= 0.75);
+    kitchen::HashTable<int, std::string, ConstantCollisionHasher> collision_table(0);
+    assert(collision_table.capacity() >= 2 && collision_table.size() == 0 && collision_table.load_factor() == 0);
+    assert(!collision_table.find(0) && !collision_table.remove(0) && !collision_table.update(0, "missing"));
+    assert(collision_table.insert(0, "zero"));
+    auto *original_value_ptr = collision_table.find(0);
+    assert(!collision_table.insert(0, "duplicate") && *original_value_ptr == "zero");
+    for (int key_index = 1; key_index < 256; ++key_index) {
+        assert(collision_table.insert(key_index, std::to_string(key_index)));
+        assert(collision_table.load_factor() <= 0.75);
     }
-    assert(table.capacity() == 512 && table.size() == 256 && table.load_factor() == 0.5);
-    assert(table.find(0) == original && table.update(0, "0"));
-    const auto copy = table;
-    for (int i = 0; i < 256; ++i) assert(*copy.find(i) == std::to_string(i));
-    for (int i : {0, 127, 255}) {
-        assert(table.remove(i) && !table.contains(i) && !table.remove(i));
-        assert(copy.contains(i));
+    assert(collision_table.capacity() == 512 && collision_table.size() == 256 && collision_table.load_factor() == 0.5);
+    assert(collision_table.find(0) == original_value_ptr && collision_table.update(0, "0"));
+    const auto copied_table = collision_table;
+    for (int key_index = 0; key_index < 256; ++key_index) {
+        assert(*copied_table.find(key_index) == std::to_string(key_index));
     }
-    int seen = 0;
-    table.for_each([&](int key, const std::string &value) {
+    for (int key_to_remove : {0, 127, 255}) {
+        assert(collision_table.remove(key_to_remove) && !collision_table.contains(key_to_remove) &&
+               !collision_table.remove(key_to_remove));
+        assert(copied_table.contains(key_to_remove));
+    }
+    int visited_entry_count = 0;
+    collision_table.for_each([&](int key, const std::string &value) {
         assert(value == std::to_string(key));
-        ++seen;
+        ++visited_entry_count;
     });
-    assert(seen == 253 && table.size() == 253);
+    assert(visited_entry_count == 253 && collision_table.size() == 253);
 
-    kitchen::HashTable<std::string, int> normal;
-    for (int i = 0; i < 1000; ++i) assert(normal.insert(std::to_string(i), i));
-    for (int i = 0; i < 1000; ++i) assert(*normal.find(std::to_string(i)) == i);
+    kitchen::HashTable<std::string, int> string_to_int_table;
+    for (int key_index = 0; key_index < 1000; ++key_index) {
+        assert(string_to_int_table.insert(std::to_string(key_index), key_index));
+    }
+    for (int key_index = 0; key_index < 1000; ++key_index) {
+        assert(*string_to_int_table.find(std::to_string(key_index)) == key_index);
+    }
 }

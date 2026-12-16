@@ -12,9 +12,9 @@ void NativeGuestRegistry::_bind_methods() {
     ClassDB::bind_method(D_METHOD("entries"), &NativeGuestRegistry::entries);
 }
 
-void NativeGuestRegistry::insert(int64_t id, const Variant &guest) { guests[id] = guest; }
-Variant NativeGuestRegistry::find(int64_t id) const { return guests.get(id, Variant()); }
-void NativeGuestRegistry::erase(int64_t id) { guests.erase(id); }
+void NativeGuestRegistry::insert(int64_t guest_id, const Variant &guest_data) { guests[guest_id] = guest_data; }
+Variant NativeGuestRegistry::find(int64_t guest_id) const { return guests.get(guest_id, Variant()); }
+void NativeGuestRegistry::erase(int64_t guest_id) { guests.erase(guest_id); }
 Array NativeGuestRegistry::values() const { return guests.values(); }
 Dictionary NativeGuestRegistry::entries() const { return guests; }
 

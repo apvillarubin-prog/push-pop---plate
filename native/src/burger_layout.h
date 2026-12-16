@@ -4,6 +4,6 @@
 
 namespace godot::burger_layout {
 
-std::vector<int> distances(int trays, const std::vector<bool> &required);
+std::vector<int> calculate_minimum_moves_per_state(int tray_count, const std::vector<bool> &is_required_layer);
 
 } // namespace godot::burger_layout

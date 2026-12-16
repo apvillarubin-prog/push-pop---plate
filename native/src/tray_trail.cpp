@@ -5,18 +5,18 @@
 
 namespace godot {
 
-bool NativeTrayTrail::on_board(Vector2i cell) {
-    return decltype(grid)::contains(cell.x, cell.y);
+bool NativeTrayTrail::is_cell_on_board(Vector2i grid_cell) {
+    return decltype(grid)::contains(grid_cell.x, grid_cell.y);
 }
 
-void NativeTrayTrail::update_links() {
-    for (auto &node : nodes) {
-        node.next = nullptr;
-        Vector2i neighbor = node.cell + node.outgoing;
-        if (node.outgoing != Vector2i() && on_board(neighbor)) {
-            auto *candidate = at(neighbor);
-            if (candidate && tray_trail::edges_connect(node, *candidate)) {
-                node.next = candidate;
+void NativeTrayTrail::rebuild_tile_connections() {
+    for (auto &tile_node : nodes) {
+        tile_node.next = nullptr;
+        Vector2i neighbor_cell = tile_node.cell + tile_node.outgoing;
+        if (tile_node.outgoing != Vector2i() && is_cell_on_board(neighbor_cell)) {
+            auto *neighbor_tile = tile_at_cell(neighbor_cell);
+            if (neighbor_tile && tray_trail::edges_connect(tile_node, *neighbor_tile)) {
+                tile_node.next = neighbor_tile;
             }
         }
     }
@@ -32,96 +32,100 @@ void NativeTrayTrail::_bind_methods() {
 }
 
 bool NativeTrayTrail::setup(int layout, int level) {
-    constexpr int finish = tray_trail::ROUTE_SIZE - 1;
-    const int tier = std::clamp(level, 0, 5) / 2;
-    const auto &preset = tray_trail::LEVEL_LAYOUTS[tier * 4 + (layout & 3)];
-    const auto from_index = [layout](int index) {
-        const int x = index % WIDTH;
-        const int y = index / WIDTH;
-        return Vector2i(layout & 4 ? WIDTH - 1 - x : x,
-                        layout & 8 ? WIDTH - 1 - y : y);
+    constexpr int customer_tile_index = tray_trail::ROUTE_SIZE - 1;
+    const int difficulty_tier = std::clamp(level, 0, 5) / 2;
+    const auto &level_preset = tray_trail::LEVEL_LAYOUTS[difficulty_tier * 4 + (layout & 3)];
+    const auto index_to_board_cell = [layout](int flat_cell_index) {
+        const int column = flat_cell_index % WIDTH;
+        const int row = flat_cell_index / WIDTH;
+        return Vector2i(layout & 4 ? WIDTH - 1 - column : column,
+                        layout & 8 ? WIDTH - 1 - row : row);
     };
     grid.fill(nullptr);
-    empty = from_index(preset.hole);
-    for (int i = 0; i < tray_trail::ROUTE_SIZE; ++i) {
-        const Vector2i cell = from_index(preset.route[i]);
-        nodes[i] = {i, cell, i > 0 ? from_index(preset.route[i - 1]) - cell : Vector2i(),
-                    i < finish ? from_index(preset.route[i + 1]) - cell : Vector2i()};
-        at(cell) = &nodes[i];
+    empty = index_to_board_cell(level_preset.hole);
+    for (int route_index = 0; route_index < tray_trail::ROUTE_SIZE; ++route_index) {
+        const Vector2i cell = index_to_board_cell(level_preset.route[route_index]);
+        nodes[route_index] = {
+            route_index,
+            cell,
+            route_index > 0 ? index_to_board_cell(level_preset.route[route_index - 1]) - cell : Vector2i(),
+            route_index < customer_tile_index ? index_to_board_cell(level_preset.route[route_index + 1]) - cell : Vector2i()
+        };
+        tile_at_cell(cell) = &nodes[route_index];
     }
-    int id = tray_trail::ROUTE_SIZE;
-    for (int y = 0; y < WIDTH; ++y) {
-        for (int x = 0; x < WIDTH; ++x) {
-            const Vector2i cell(x, y);
-            if (cell != empty && at(cell) == nullptr) {
-                nodes[id] = {id, cell, {}, {}};
-                at(cell) = &nodes[id++];
+    int next_floor_tile_id = tray_trail::ROUTE_SIZE;
+    for (int row = 0; row < WIDTH; ++row) {
+        for (int column = 0; column < WIDTH; ++column) {
+            const Vector2i cell(column, row);
+            if (cell != empty && tile_at_cell(cell) == nullptr) {
+                nodes[next_floor_tile_id] = {next_floor_tile_id, cell, {}, {}};
+                tile_at_cell(cell) = &nodes[next_floor_tile_id++];
             }
         }
     }
     ready = true;
-    update_links();
+    rebuild_tile_connections();
     ready = !solved_route().is_empty();
-    for (int i = 0; i < preset.slides && ready; ++i) {
-        ready = slide(from_index(preset.scramble[i]));
+    for (int scramble_index = 0; scramble_index < level_preset.slides && ready; ++scramble_index) {
+        ready = slide(index_to_board_cell(level_preset.scramble[scramble_index]));
     }
     ready = ready && solved_route().is_empty();
     return ready;
 }
 
 bool NativeTrayTrail::slide(Vector2i cell) {
-    if (!ready || !on_board(cell) || empty.distance_squared_to(cell) != 1) {
+    if (!ready || !is_cell_on_board(cell) || empty.distance_squared_to(cell) != 1) {
         return false;
     }
-    auto *node = at(cell);
-    if (!node || node->id == 0 || node->id == tray_trail::ROUTE_SIZE - 1) {
+    auto *tile_node = tile_at_cell(cell);
+    if (!tile_node || tile_node->id == 0 || tile_node->id == tray_trail::ROUTE_SIZE - 1) {
         return false;
     }
-    at(empty) = node;
-    at(cell) = nullptr;
-    node->cell = empty;
+    tile_at_cell(empty) = tile_node;
+    tile_at_cell(cell) = nullptr;
+    tile_node->cell = empty;
     empty = cell;
-    update_links();
+    rebuild_tile_connections();
     return true;
 }
 
 Vector2i NativeTrayTrail::empty_cell() const { return empty; }
 
 Array NativeTrayTrail::tiles() const {
-    Array result;
-    for (const auto &node : nodes) {
-        Dictionary tile;
-        tile["id"] = node.id;
-        tile["cell"] = node.cell;
-        tile["incoming"] = node.incoming;
-        tile["outgoing"] = node.outgoing;
-        tile["kind"] = node.id == 0 ? "chef" :
-                node.id == tray_trail::ROUTE_SIZE - 1 ? "customer" : "floor";
-        result.append(tile);
+    Array tile_dictionaries;
+    for (const auto &tile_node : nodes) {
+        Dictionary tile_info;
+        tile_info["id"] = tile_node.id;
+        tile_info["cell"] = tile_node.cell;
+        tile_info["incoming"] = tile_node.incoming;
+        tile_info["outgoing"] = tile_node.outgoing;
+        tile_info["kind"] = tile_node.id == 0 ? "chef" :
+                tile_node.id == tray_trail::ROUTE_SIZE - 1 ? "customer" : "floor";
+        tile_dictionaries.append(tile_info);
     }
-    return result;
+    return tile_dictionaries;
 }
 
 PackedVector2Array NativeTrayTrail::solved_route() const {
-    PackedVector2Array cells;
+    PackedVector2Array route_cells;
     if (ready) {
-        const auto path = tray_trail::trace_route(&nodes.front(), &nodes[tray_trail::ROUTE_SIZE - 1]);
-        for (const auto *node : path) {
-            cells.append(Vector2(node->cell));
+        const auto traced_nodes = tray_trail::trace_route(&nodes.front(), &nodes[tray_trail::ROUTE_SIZE - 1]);
+        for (const auto *tile_node : traced_nodes) {
+            route_cells.append(Vector2(tile_node->cell));
         }
     }
-    return cells;
+    return route_cells;
 }
 
 PackedVector2Array NativeTrayTrail::connected_cells() const {
-    PackedVector2Array cells;
+    PackedVector2Array connected_board_cells;
     if (ready) {
-        const auto path = tray_trail::trace_connected(&nodes.front());
-        for (const auto *node : path) {
-            cells.append(Vector2(node->cell));
+        const auto traced_nodes = tray_trail::trace_connected(&nodes.front());
+        for (const auto *tile_node : traced_nodes) {
+            connected_board_cells.append(Vector2(tile_node->cell));
         }
     }
-    return cells;
+    return connected_board_cells;
 }
 
 } // namespace godot

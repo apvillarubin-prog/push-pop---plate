@@ -10,7 +10,7 @@ void IngredientStack::_bind_methods() {
     ClassDB::bind_method(D_METHOD("layers"), &IngredientStack::layers);
 }
 
-void IngredientStack::push(int64_t layer) { ingredients.push(layer); }
+void IngredientStack::push(int64_t ingredient_layer) { ingredients.push(ingredient_layer); }
 
 int64_t IngredientStack::top() const { return ingredients.empty() ? -1 : ingredients.top(); }
 
@@ -20,17 +20,17 @@ int64_t IngredientStack::pop() {
     if (ingredients.empty()) {
         return -1;
     }
-    const int64_t layer = ingredients.top();
+    const int64_t top_layer = ingredients.top();
     ingredients.pop();
-    return layer;
+    return top_layer;
 }
 
 TypedArray<int64_t> IngredientStack::layers() const {
-    TypedArray<int64_t> result;
-    for (int64_t layer : ingredients) {
-        result.append(layer);
+    TypedArray<int64_t> layer_array;
+    for (int64_t ingredient_layer : ingredients) {
+        layer_array.append(ingredient_layer);
     }
-    return result;
+    return layer_array;
 }
 
 } // namespace godot

@@ -10,10 +10,10 @@ void NativeDrawPile::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_empty"), &NativeDrawPile::is_empty);
 }
 
-void NativeDrawPile::refill(const Array &values) {
+void NativeDrawPile::refill(const Array &card_values) {
     items.clear();
-    for (int64_t index = 0; index < values.size(); ++index) {
-        items.push(values[index]);
+    for (int64_t card_index = 0; card_index < card_values.size(); ++card_index) {
+        items.push(card_values[card_index]);
     }
 }
 
@@ -21,9 +21,9 @@ Variant NativeDrawPile::draw() {
     if (items.empty()) {
         return {};
     }
-    Variant value = items.top();
+    Variant drawn_card = items.top();
     items.pop();
-    return value;
+    return drawn_card;
 }
 
 bool NativeDrawPile::is_empty() const { return items.empty(); }

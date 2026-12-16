@@ -51,11 +51,11 @@ class NativeCookingJob : public RefCounted {
     inline static std::array<int, STATION_DIFFICULTY.size()> previous_deal{};
     inline static int previous_burger = -1;
 
-    void start_front_basket(double now);
+    void start_front_basket_timer(double current_time);
 
-    int next_variant(int count, int &previous);
+    int pick_non_repeating_variant_index(int variant_count, int &previous_variant_index);
 
-    void deal_burger(int level, const StationDifficulty &settings);
+    void deal_initial_burger_puzzle(int difficulty_level, const StationDifficulty &difficulty_settings);
 
 protected:
     static void _bind_methods();

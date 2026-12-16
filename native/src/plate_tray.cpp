@@ -16,54 +16,54 @@ void NativePlateTray::_bind_methods() {
     ClassDB::bind_method(D_METHOD("next_occupied", "after"), &NativePlateTray::next_occupied);
 }
 
-void NativePlateTray::assign(const TypedArray<Dictionary> &values) {
-    for (int index = 0; index < plates.size(); ++index) {
-        plates[index] = index < values.size() ? Dictionary(values[index]) : Dictionary();
+void NativePlateTray::assign(const TypedArray<Dictionary> &initial_plates) {
+    for (int slot_index = 0; slot_index < plates.size(); ++slot_index) {
+        plates[slot_index] = slot_index < initial_plates.size() ? Dictionary(initial_plates[slot_index]) : Dictionary();
     }
 }
 
 TypedArray<Dictionary> NativePlateTray::snapshot() const {
-    TypedArray<Dictionary> values;
-    for (const auto &plate : plates) {
-        values.append(plate);
+    TypedArray<Dictionary> plate_snapshots;
+    for (const auto &plate_data : plates) {
+        plate_snapshots.append(plate_data);
     }
-    return values;
+    return plate_snapshots;
 }
 
-Dictionary NativePlateTray::plate_at(int index) const {
-    return plates.contains(index) ? plates[index] : Dictionary();
+Dictionary NativePlateTray::plate_at(int slot_index) const {
+    return plates.contains(slot_index) ? plates[slot_index] : Dictionary();
 }
 
-void NativePlateTray::store(int index, const Dictionary &plate) {
-    if (plates.contains(index)) {
-        plates[index] = plate;
+void NativePlateTray::store(int slot_index, const Dictionary &plate_data) {
+    if (plates.contains(slot_index)) {
+        plates[slot_index] = plate_data;
     }
 }
 
 int NativePlateTray::first_empty() const {
-    return plates.find_if([](const Dictionary &plate) { return plate.is_empty(); });
+    return plates.find_if([](const Dictionary &plate_data) { return plate_data.is_empty(); });
 }
 
 int NativePlateTray::carried_count() const {
-    return plates.count_if([](const Dictionary &plate) { return !plate.is_empty(); });
+    return plates.count_if([](const Dictionary &plate_data) { return !plate_data.is_empty(); });
 }
 
-int NativePlateTray::remove_order(int64_t order) {
-    const int index = plates.find_if([order](const Dictionary &plate) {
-        return plate.get("order", Variant()) == Variant(order);
+int NativePlateTray::remove_order(int64_t order_id) {
+    const int matching_slot_index = plates.find_if([order_id](const Dictionary &plate_data) {
+        return plate_data.get("order", Variant()) == Variant(order_id);
     });
-    if (index >= 0) {
-        plates[index] = Dictionary();
+    if (matching_slot_index >= 0) {
+        plates[matching_slot_index] = Dictionary();
     }
-    return index;
+    return matching_slot_index;
 }
 
-int NativePlateTray::next_occupied(int after) const {
-    if (plates.contains(after)) {
-        for (int step = 1; step < plates.size(); ++step) {
-            const int index = (after + step) % plates.size();
-            if (!plates[index].is_empty()) {
-                return index;
+int NativePlateTray::next_occupied(int starting_slot_index) const {
+    if (plates.contains(starting_slot_index)) {
+        for (int slot_offset = 1; slot_offset < plates.size(); ++slot_offset) {
+            const int candidate_slot_index = (starting_slot_index + slot_offset) % plates.size();
+            if (!plates[candidate_slot_index].is_empty()) {
+                return candidate_slot_index;
             }
         }
     }

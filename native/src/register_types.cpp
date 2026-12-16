@@ -15,9 +15,9 @@ extern "C" GDExtensionBool GDE_EXPORT kitchen_adt_init(
         GDExtensionInterfaceGetProcAddress get_proc_address,
         GDExtensionClassLibraryPtr library,
         GDExtensionInitialization *initialization) {
-    GDExtensionBinding::InitObject init(get_proc_address, library, initialization);
-    init.register_initializer([](ModuleInitializationLevel level) {
-        if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+    GDExtensionBinding::InitObject init_object(get_proc_address, library, initialization);
+    init_object.register_initializer([](ModuleInitializationLevel initialization_level) {
+        if (initialization_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
             GDREGISTER_CLASS(NativeChefSkins);
             GDREGISTER_CLASS(KitchenQueue);
             GDREGISTER_CLASS(IngredientStack);
@@ -30,7 +30,7 @@ extern "C" GDExtensionBool GDE_EXPORT kitchen_adt_init(
             GDREGISTER_CLASS(NativePlateTray);
         }
     });
-    init.register_terminator([](ModuleInitializationLevel) {});
-    init.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
-    return init.init();
+    init_object.register_terminator([](ModuleInitializationLevel) {});
+    init_object.set_minimum_library_initialization_level(MODULE_INITIALIZATION_LEVEL_SCENE);
+    return init_object.init();
 }

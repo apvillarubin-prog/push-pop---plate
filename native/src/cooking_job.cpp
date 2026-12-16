@@ -5,78 +5,87 @@
 
 namespace godot {
 
-void NativeCookingJob::start_front_basket(double now) {
+void NativeCookingJob::start_front_basket_timer(double current_time) {
     if (!baskets->is_empty()) {
-        Dictionary front = baskets->front();
-        if (static_cast<double>(front["since"]) < 0.0) {
-            front["since"] = now;
+        Dictionary front_basket = baskets->front();
+        if (static_cast<double>(front_basket["since"]) < 0.0) {
+            front_basket["since"] = current_time;
         }
     }
 }
 
-int NativeCookingJob::next_variant(int count, int &previous) {
-    int choice = std::uniform_int_distribution<int>(0, count - 1)(random);
-    if (choice == previous) {
-        choice = (choice + 1 + std::uniform_int_distribution<int>(0, count - 2)(random)) % count;
+int NativeCookingJob::pick_non_repeating_variant_index(int variant_count, int &previous_variant_index) {
+    int chosen_variant_index = std::uniform_int_distribution<int>(0, variant_count - 1)(random);
+    if (chosen_variant_index == previous_variant_index) {
+        chosen_variant_index = (chosen_variant_index + 1 +
+                std::uniform_int_distribution<int>(0, variant_count - 2)(random)) % variant_count;
     }
-    previous = choice;
-    return choice;
+    previous_variant_index = chosen_variant_index;
+    return chosen_variant_index;
 }
 
-void NativeCookingJob::deal_burger(int level, const StationDifficulty &settings) {
-    static const std::vector<std::vector<int>> fillings{
+void NativeCookingJob::deal_initial_burger_puzzle(int difficulty_level, const StationDifficulty &difficulty_settings) {
+    static const std::vector<std::vector<int>> burger_filling_recipes{
         {1}, {4}, {4, 4}, {1, 2, 4}, {2, 4}, {1, 3, 4}, {1, 2, 3, 4},
     };
-    const int variant = next_variant(level < 2 ? 3 : (level < 4 ? 6 : 7), previous_burger);
-    std::vector<int> ingredients = fillings[variant];
-    ingredients.insert(ingredients.begin(), 0);
-    ingredients.push_back(5);
-    for (auto layer = ingredients.rbegin(); layer != ingredients.rend(); ++layer) {
-        goal.append(*layer);
+    const int chosen_recipe_index = pick_non_repeating_variant_index(
+            difficulty_level < 2 ? 3 : (difficulty_level < 4 ? 6 : 7), previous_burger);
+    std::vector<int> burger_layers = burger_filling_recipes[chosen_recipe_index];
+    burger_layers.insert(burger_layers.begin(), 0);
+    burger_layers.push_back(5);
+    for (auto layer_iter = burger_layers.rbegin(); layer_iter != burger_layers.rend(); ++layer_iter) {
+        goal.append(*layer_iter);
     }
-    std::vector<int> extras;
-    for (int ingredient = 1; ingredient < 5; ++ingredient) {
-        if (!goal.has(ingredient)) {
-            extras.push_back(ingredient);
+    std::vector<int> unused_extra_layers;
+    for (int layer_id = 1; layer_id < 5; ++layer_id) {
+        if (!goal.has(layer_id)) {
+            unused_extra_layers.push_back(layer_id);
         }
     }
-    std::shuffle(extras.begin(), extras.end(), random);
-    const int count = std::min<int>({static_cast<int>(extras.size()), 6 - static_cast<int>(ingredients.size()),
-            std::uniform_int_distribution<int>(settings.min_extras, settings.max_extras)(random)});
-    ingredients.insert(ingredients.end(), extras.begin(), extras.begin() + count);
-    std::sort(ingredients.begin(), ingredients.end());
-    std::vector<bool> required;
-    for (int ingredient : ingredients) {
-        required.push_back(goal.has(ingredient));
+    std::shuffle(unused_extra_layers.begin(), unused_extra_layers.end(), random);
+    const int extra_layer_count = std::min<int>({
+        static_cast<int>(unused_extra_layers.size()),
+        6 - static_cast<int>(burger_layers.size()),
+        std::uniform_int_distribution<int>(difficulty_settings.min_extras, difficulty_settings.max_extras)(random)
+    });
+    burger_layers.insert(burger_layers.end(), unused_extra_layers.begin(), unused_extra_layers.begin() + extra_layer_count);
+    std::sort(burger_layers.begin(), burger_layers.end());
+    std::vector<bool> is_required_layer;
+    for (int layer_id : burger_layers) {
+        is_required_layer.push_back(goal.has(layer_id));
     }
-    const auto distances = burger_layout::distances(settings.trays, required);
-    const int uniform_stack = (distances.size() - 1) / (settings.trays - 1);
-    std::vector<int> candidates;
-    for (int state = 1; state < static_cast<int>(distances.size()); ++state) {
-        if (state != previous_deal[level] && state % uniform_stack != 0 &&
-                distances[state] >= settings.min_moves && distances[state] <= settings.max_moves) {
-            candidates.push_back(state);
+    const auto min_moves_per_state = burger_layout::calculate_minimum_moves_per_state(
+            difficulty_settings.trays, is_required_layer);
+    const int all_same_tray_stride = (min_moves_per_state.size() - 1) / (difficulty_settings.trays - 1);
+    std::vector<int> valid_starting_states;
+    for (int encoded_state = 1; encoded_state < static_cast<int>(min_moves_per_state.size()); ++encoded_state) {
+        if (encoded_state != previous_deal[difficulty_level] && encoded_state % all_same_tray_stride != 0 &&
+                min_moves_per_state[encoded_state] >= difficulty_settings.min_moves &&
+                min_moves_per_state[encoded_state] <= difficulty_settings.max_moves) {
+            valid_starting_states.push_back(encoded_state);
         }
     }
-    if (candidates.empty()) {
+    if (valid_starting_states.empty()) {
         // The farthest reachable unsolved board works if the target range was edited.
-        int best = 0;
-        for (int state = 1; state < static_cast<int>(distances.size()); ++state) {
-            if (state % uniform_stack != 0 && distances[state] > distances[best]) {
-                best = state;
+        int farthest_starting_state = 0;
+        for (int encoded_state = 1; encoded_state < static_cast<int>(min_moves_per_state.size()); ++encoded_state) {
+            if (encoded_state % all_same_tray_stride != 0 &&
+                    min_moves_per_state[encoded_state] > min_moves_per_state[farthest_starting_state]) {
+                farthest_starting_state = encoded_state;
             }
         }
-        candidates.push_back(best);
+        valid_starting_states.push_back(farthest_starting_state);
     }
-    int state = candidates[std::uniform_int_distribution<size_t>(0, candidates.size() - 1)(random)];
-    previous_deal[level] = state;
-    std::vector<int> locations(ingredients.size());
-    for (size_t layer = 0; layer < ingredients.size(); ++layer) {
-        locations[layer] = state % settings.trays;
-        state /= settings.trays;
+    int encoded_state = valid_starting_states[
+            std::uniform_int_distribution<size_t>(0, valid_starting_states.size() - 1)(random)];
+    previous_deal[difficulty_level] = encoded_state;
+    std::vector<int> tray_index_per_layer(burger_layers.size());
+    for (size_t layer_index = 0; layer_index < burger_layers.size(); ++layer_index) {
+        tray_index_per_layer[layer_index] = encoded_state % difficulty_settings.trays;
+        encoded_state /= difficulty_settings.trays;
     }
-    for (size_t layer = ingredients.size(); layer > 0; --layer) {
-        stacks[locations[layer - 1]]->push(ingredients[layer - 1]);
+    for (size_t layer_index = burger_layers.size(); layer_index > 0; --layer_index) {
+        stacks[tray_index_per_layer[layer_index - 1]]->push(burger_layers[layer_index - 1]);
     }
 }
 
@@ -132,94 +141,96 @@ void NativeCookingJob::_bind_methods() {
 #undef BIND_STATE
 }
 
-void NativeCookingJob::setup(const String &food, int64_t batch, double bake, int64_t level_index,
-        int64_t seed, const Dictionary &pizza_recipes, const Array &toppings){
+void NativeCookingJob::setup(const String &dish_name, int64_t requested_batch_count, double bake_duration_seconds,
+        int64_t difficulty_level_index, int64_t random_seed, const Dictionary &pizza_recipes, const Array &available_toppings) {
     if (baskets.is_valid()) {
         return;
     }
     baskets.instantiate();
     belt.instantiate();
-    dish = food;
-    batch_count = std::clamp<int64_t>(batch, 2, 3);
-    const int level = std::clamp<int64_t>(level_index, 0, STATION_DIFFICULTY.size() - 1);
-    const auto &settings = STATION_DIFFICULTY[level];
-    random.seed(seed);
+    dish = dish_name;
+    batch_count = std::clamp<int64_t>(requested_batch_count, 2, 3);
+    const int clamped_level = std::clamp<int64_t>(difficulty_level_index, 0, STATION_DIFFICULTY.size() - 1);
+    const auto &difficulty_settings = STATION_DIFFICULTY[clamped_level];
+    random.seed(random_seed);
     if (dish == "Fried Chicken") {
-        std::array<double, 3> starts{1.7, 4.0, 7.3};
-        std::shuffle(starts.begin(), starts.end(), random);
-        chicken_targets.assign(starts.begin(), starts.begin() + batch_count);
-        for (int piece = 0; piece < batch_count; ++piece) {
-            pending_pieces.enqueue(piece);
+        std::array<double, 3> fry_duration_options{1.7, 4.0, 7.3};
+        std::shuffle(fry_duration_options.begin(), fry_duration_options.end(), random);
+        chicken_targets.assign(fry_duration_options.begin(), fry_duration_options.begin() + batch_count);
+        for (int chicken_piece_index = 0; chicken_piece_index < batch_count; ++chicken_piece_index) {
+            pending_pieces.enqueue(chicken_piece_index);
         }
     }
-    gold_window = settings.lift_window;
-    reset_toppings = settings.reset_toppings;
-    min_bin_interval = settings.min_bin_interval;
-    max_bin_interval = settings.max_bin_interval;
+    gold_window = difficulty_settings.lift_window;
+    reset_toppings = difficulty_settings.reset_toppings;
+    min_bin_interval = difficulty_settings.min_bin_interval;
+    max_bin_interval = difficulty_settings.max_bin_interval;
     reset_bin_timer();
-    bake_seconds = bake;
+    bake_seconds = bake_duration_seconds;
 
     if (dish == "Burger") {
-        stacks.resize(settings.trays);
-        for (auto &stack : stacks) {
-            stack.instantiate();
+        stacks.resize(difficulty_settings.trays);
+        for (auto &tray_stack : stacks) {
+            tray_stack.instantiate();
         }
-        deal_burger(level, settings);
+        deal_initial_burger_puzzle(clamped_level, difficulty_settings);
     } else if (dish == "Pizza") {
         (void)pizza_recipes;
-        allowed_toppings = toppings;
+        allowed_toppings = available_toppings;
 
         // Recipes reference the station's topping bins in their original order.
-        static const std::vector<std::vector<int>> combinations{
+        static const std::vector<std::vector<int>> pizza_recipe_combinations{
             {0, 1}, {1, 2}, {1, 3}, {0, 2, 5}, {1, 4, 5}, {0, 1, 2},
             {0, 1, 3, 4}, {0, 2, 4, 5},
         };
-        std::vector<size_t> variants;
-        for (size_t i = 0; i < combinations.size(); ++i) {
-            const auto &combination = combinations[i];
-            if (combination.back() < toppings.size() && (level >= 2 || combination.size() <= 3)) {
-                variants.push_back(i);
+        std::vector<size_t> eligible_recipe_indices;
+        for (size_t recipe_index = 0; recipe_index < pizza_recipe_combinations.size(); ++recipe_index) {
+            const auto &recipe_bin_indices = pizza_recipe_combinations[recipe_index];
+            if (recipe_bin_indices.back() < available_toppings.size() &&
+                    (clamped_level >= 2 || recipe_bin_indices.size() <= 3)) {
+                eligible_recipe_indices.push_back(recipe_index);
             }
         }
-        for (int64_t i = 0; i < toppings.size(); ++i) {
-            bin_order.append(i);
+        for (int64_t bin_index = 0; bin_index < available_toppings.size(); ++bin_index) {
+            bin_order.append(bin_index);
         }
-        std::shuffle(variants.begin(), variants.end(), random);
-        const int segment_count = std::min<int>(variants.size(),
+        std::shuffle(eligible_recipe_indices.begin(), eligible_recipe_indices.end(), random);
+        const int segment_count = std::min<int>(eligible_recipe_indices.size(),
                 std::uniform_int_distribution<int>(2, 3)(random));
-        for (int index = 0; index < segment_count; ++index) {
-            Array target;
-            for (int ingredient : combinations[variants[index]]) {
-                target.append(toppings[ingredient]);
+        for (int segment_index = 0; segment_index < segment_count; ++segment_index) {
+            Array required_toppings;
+            for (int topping_bin_index : pizza_recipe_combinations[eligible_recipe_indices[segment_index]]) {
+                required_toppings.append(available_toppings[topping_bin_index]);
             }
-            recipes.append(target);
-            Dictionary pizza;
-            pizza["recipe"] = "Segment " + String::num_int64(index + 1);
-            pizza["segment"] = index;
-            pizza["added"] = Array();
-            belt->enqueue(pizza);
+            recipes.append(required_toppings);
+            Dictionary pizza_segment;
+            pizza_segment["recipe"] = "Segment " + String::num_int64(segment_index + 1);
+            pizza_segment["segment"] = segment_index;
+            pizza_segment["added"] = Array();
+            belt->enqueue(pizza_segment);
         }
     }
 }
 
-bool NativeCookingJob::can_move(int64_t source, int64_t dest) const {
-    if (dish != "Burger" || finished || source == dest ||
-            source < 0 || source >= static_cast<int64_t>(stacks.size()) ||
-            dest < 0 || dest >= static_cast<int64_t>(stacks.size())) {
+bool NativeCookingJob::can_move(int64_t source_tray_index, int64_t destination_tray_index) const {
+    if (dish != "Burger" || finished || source_tray_index == destination_tray_index ||
+            source_tray_index < 0 || source_tray_index >= static_cast<int64_t>(stacks.size()) ||
+            destination_tray_index < 0 || destination_tray_index >= static_cast<int64_t>(stacks.size())) {
         return false;
     }
-    return !stacks[source]->is_empty() &&
-            (stacks[dest]->is_empty() || stacks[source]->top() <= stacks[dest]->top());
+    return !stacks[source_tray_index]->is_empty() &&
+            (stacks[destination_tray_index]->is_empty() ||
+             stacks[source_tray_index]->top() <= stacks[destination_tray_index]->top());
 }
 
-bool NativeCookingJob::transfer(int64_t source, int64_t dest) {
-    if (!can_move(source, dest)) {
+bool NativeCookingJob::transfer(int64_t source_tray_index, int64_t destination_tray_index) {
+    if (!can_move(source_tray_index, destination_tray_index)) {
         return false;
     }
-    stacks[dest]->push(stacks[source]->pop());
-    for (size_t i = 0; i < stacks.size(); ++i) {
-        if (stacks[i]->layers() == goal) {
-            winning_tray = i;
+    stacks[destination_tray_index]->push(stacks[source_tray_index]->pop());
+    for (size_t tray_index = 0; tray_index < stacks.size(); ++tray_index) {
+        if (stacks[tray_index]->layers() == goal) {
+            winning_tray = tray_index;
             finished = true;
             break;
         }
@@ -240,74 +251,74 @@ bool NativeCookingJob::coat() {
     return true;
 }
 
-bool NativeCookingJob::load_basket(double now) {
+bool NativeCookingJob::load_basket(double current_time) {
     if (coated == 0 || pending_pieces.empty()) {
         return false;
     }
     --coated;
     ++loaded;
-    Dictionary basket;
-    basket["number"] = loaded;
-    basket["since"] = -1.0;
-    basket["piece"] = pending_pieces.front();
+    Dictionary fryer_basket;
+    fryer_basket["number"] = loaded;
+    fryer_basket["since"] = -1.0;
+    fryer_basket["piece"] = pending_pieces.front();
     pending_pieces.dequeue();
-    baskets->enqueue(basket);
+    baskets->enqueue(fryer_basket);
     if (rejected_piece.is_empty()) {
-        start_front_basket(now);
+        start_front_basket_timer(current_time);
     }
     return true;
 }
 
-String NativeCookingJob::cooking_state(const Dictionary &basket, double now) const {
-    const double since = basket["since"];
-    if (since < 0.0) {
+String NativeCookingJob::cooking_state(const Dictionary &fryer_basket, double current_time) const {
+    const double fry_start_time = fryer_basket["since"];
+    if (fry_start_time < 0.0) {
         return "Queued";
     }
-    const double golden_at = since + chicken_targets[static_cast<int>(basket["piece"])];
-    if (now < golden_at) {
+    const double golden_ready_time = fry_start_time + chicken_targets[static_cast<int>(fryer_basket["piece"])];
+    if (current_time < golden_ready_time) {
         return "Undercooked";
     }
-    return now < golden_at + gold_window ? "Golden" : "Burnt";
+    return current_time < golden_ready_time + gold_window ? "Golden" : "Burnt";
 }
 
-bool NativeCookingJob::take_golden_cue(double now) {
+bool NativeCookingJob::take_golden_cue(double current_time) {
     if (!baskets.is_valid() || baskets->is_empty()) {
         return false;
     }
-    const Dictionary front = baskets->front();
-    const int64_t number = front["number"];
-    if (number == last_golden_cue || cooking_state(front, now) != "Golden") {
+    const Dictionary front_basket = baskets->front();
+    const int64_t basket_number = front_basket["number"];
+    if (basket_number == last_golden_cue || cooking_state(front_basket, current_time) != "Golden") {
         return false;
     }
-    last_golden_cue = number;
+    last_golden_cue = basket_number;
     return true;
 }
 
-String NativeCookingJob::lift(double now) {
+String NativeCookingJob::lift(double current_time) {
     if (!baskets.is_valid() || baskets->is_empty() || !rejected_piece.is_empty()) {
         return {};
     }
-    const Dictionary basket = baskets->dequeue();
-    const String result = cooking_state(basket, now);
+    const Dictionary fryer_basket = baskets->dequeue();
+    const String cook_outcome = cooking_state(fryer_basket, current_time);
     ++lifted;
-    if (result == "Golden") {
+    if (cook_outcome == "Golden") {
         ++golden_pieces;
         finished = golden_pieces == batch_count;
-        start_front_basket(now);
+        start_front_basket_timer(current_time);
     } else {
-        rejected_piece = result;
-        rejected_index = basket["piece"];
+        rejected_piece = cook_outcome;
+        rejected_index = fryer_basket["piece"];
     }
-    return result;
+    return cook_outcome;
 }
 
-bool NativeCookingJob::can_discard_piece(double now) const {
+bool NativeCookingJob::can_discard_piece(double current_time) const {
     return !rejected_piece.is_empty() ||
-            (baskets.is_valid() && !baskets->is_empty() && cooking_state(baskets->front(), now) == "Burnt");
+            (baskets.is_valid() && !baskets->is_empty() && cooking_state(baskets->front(), current_time) == "Burnt");
 }
 
-bool NativeCookingJob::discard_piece(double now) {
-    if (!can_discard_piece(now)) {
+bool NativeCookingJob::discard_piece(double current_time) {
+    if (!can_discard_piece(current_time)) {
         return false;
     }
     if (!rejected_piece.is_empty()) {
@@ -315,51 +326,51 @@ bool NativeCookingJob::discard_piece(double now) {
         pending_pieces.enqueue(rejected_index);
         rejected_index = -1;
     } else {
-        const Dictionary basket = baskets->dequeue();
-        pending_pieces.enqueue(basket["piece"]);
+        const Dictionary fryer_basket = baskets->dequeue();
+        pending_pieces.enqueue(fryer_basket["piece"]);
     }
-    start_front_basket(now);
+    start_front_basket_timer(current_time);
     return true;
 }
 
-String NativeCookingJob::toggle_topping(const String &ingredient) {
-    if (!belt.is_valid() || belt->is_empty() || !allowed_toppings.has(ingredient)) {
+String NativeCookingJob::toggle_topping(const String &topping_name) {
+    if (!belt.is_valid() || belt->is_empty() || !allowed_toppings.has(topping_name)) {
         return {};
     }
-    const Dictionary pizza = belt->front();
-    Array added = pizza["added"];
-    const Array target = recipes[pizza["segment"]];
-    const int64_t needed = target.count(ingredient);
-    if (reset_toppings && needed == 0) {
-        added.clear();
+    const Dictionary pizza_segment = belt->front();
+    Array added_toppings = pizza_segment["added"];
+    const Array required_toppings = recipes[pizza_segment["segment"]];
+    const int64_t required_count = required_toppings.count(topping_name);
+    if (reset_toppings && required_count == 0) {
+        added_toppings.clear();
         return "reset";
     }
-    if (added.count(ingredient) == std::max<int64_t>(1, needed)) {
-        while (added.has(ingredient)) {
-            added.erase(ingredient);
+    if (added_toppings.count(topping_name) == std::max<int64_t>(1, required_count)) {
+        while (added_toppings.has(topping_name)) {
+            added_toppings.erase(topping_name);
         }
     } else {
-        added.append(ingredient);
+        added_toppings.append(topping_name);
     }
     return "updated";
 }
 
-PackedInt32Array NativeCookingJob::advance_bins(double delta, bool input_held) {
+PackedInt32Array NativeCookingJob::advance_bins(double elapsed_seconds, bool input_held) {
     if (bin_interval <= 0.0 || bin_order.size() < 2 || belt->is_empty() ||
             !pending_swap.is_empty()) {
         return {};
     }
-    bin_elapsed += delta;
+    bin_elapsed += elapsed_seconds;
     if (bin_elapsed < bin_interval || input_held) {
         return {};
     }
-    const int first = std::uniform_int_distribution<int>(0, bin_order.size() - 1)(random);
-    int second = std::uniform_int_distribution<int>(0, bin_order.size() - 2)(random);
-    if (second >= first) {
-        ++second;
+    const int first_bin_index = std::uniform_int_distribution<int>(0, bin_order.size() - 1)(random);
+    int second_bin_index = std::uniform_int_distribution<int>(0, bin_order.size() - 2)(random);
+    if (second_bin_index >= first_bin_index) {
+        ++second_bin_index;
     }
-    pending_swap.append(first);
-    pending_swap.append(second);
+    pending_swap.append(first_bin_index);
+    pending_swap.append(second_bin_index);
     return pending_swap;
 }
 
@@ -368,11 +379,11 @@ bool NativeCookingJob::commit_bin_swap() {
         reset_bin_timer();
         return false;
     }
-    const int a = pending_swap[0];
-    const int b = pending_swap[1];
-    const int first = bin_order[a];
-    bin_order.set(a, bin_order[b]);
-    bin_order.set(b, first);
+    const int first_swap_index = pending_swap[0];
+    const int second_swap_index = pending_swap[1];
+    const int first_bin_value = bin_order[first_swap_index];
+    bin_order.set(first_swap_index, bin_order[second_swap_index]);
+    bin_order.set(second_swap_index, first_bin_value);
     reset_bin_timer();
     return true;
 }
@@ -388,28 +399,29 @@ bool NativeCookingJob::bake_front() {
     if (!belt.is_valid() || belt->is_empty() || oven_left > 0.0) {
         return false;
     }
-    const Dictionary pizza = belt->front();
-    const Array added = pizza["added"];
-    const Array target = recipes[pizza["segment"]];
-    if (target.size() != added.size()) {
+    const Dictionary pizza_segment = belt->front();
+    const Array added_toppings = pizza_segment["added"];
+    const Array required_toppings = recipes[pizza_segment["segment"]];
+    if (required_toppings.size() != added_toppings.size()) {
         return false;
     }
-    for (int64_t index = 0; index < target.size(); ++index) {
-        if (added.count(target[index]) != target.count(target[index])) {
+    for (int64_t topping_index = 0; topping_index < required_toppings.size(); ++topping_index) {
+        if (added_toppings.count(required_toppings[topping_index]) !=
+                required_toppings.count(required_toppings[topping_index])) {
             return false;
         }
     }
-    baking = pizza["recipe"];
+    baking = pizza_segment["recipe"];
     belt->dequeue();
     oven_left = bake_seconds;
     return true;
 }
 
-void NativeCookingJob::tick(double delta) {
+void NativeCookingJob::tick(double elapsed_seconds) {
     if (oven_left <= 0.0) {
         return;
     }
-    oven_left = std::max(0.0, oven_left - delta);
+    oven_left = std::max(0.0, oven_left - elapsed_seconds);
     if (oven_left == 0.0) {
         ++baked;
         baking = String();
@@ -420,13 +432,13 @@ void NativeCookingJob::tick(double delta) {
 String NativeCookingJob::get_dish() const { return dish; }
 
 Array NativeCookingJob::get_stacks() const {
-    Array result;
-    for (const auto &stack : stacks) {
-        if (stack.is_valid()) {
-            result.append(stack);
+    Array stack_list;
+    for (const auto &tray_stack : stacks) {
+        if (tray_stack.is_valid()) {
+            stack_list.append(tray_stack);
         }
     }
-    return result;
+    return stack_list;
 }
 
 TypedArray<int64_t> NativeCookingJob::get_goal() const { return goal.duplicate(); }
@@ -441,23 +453,23 @@ Array NativeCookingJob::get_pizza_toppings() const {
     if (!belt.is_valid() || belt->is_empty()) {
         return {};
     }
-    const Dictionary pizza = belt->front();
-    const Array target = recipes[pizza["segment"]];
-    return target.duplicate();
+    const Dictionary pizza_segment = belt->front();
+    const Array required_toppings = recipes[pizza_segment["segment"]];
+    return required_toppings.duplicate();
 }
 
 Array NativeCookingJob::get_fry_targets() const {
-    Array result;
-    for (double target : chicken_targets) {
-        result.append(target);
+    Array target_list;
+    for (double target_seconds : chicken_targets) {
+        target_list.append(target_seconds);
     }
-    return result;
+    return target_list;
 }
 
 int64_t NativeCookingJob::get_current_piece() const {
     if (baskets.is_valid() && !baskets->is_empty()) {
-        const Dictionary basket = baskets->front();
-        return basket["piece"];
+        const Dictionary front_basket = baskets->front();
+        return front_basket["piece"];
     }
     if (rejected_index >= 0) {
         return rejected_index;

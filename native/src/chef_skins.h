@@ -26,7 +26,7 @@ class NativeChefSkins : public RefCounted {
     kitchen::HashTable<String, Skin, StringHash> skins;
     String equipped = "default";
 
-    static Dictionary describe(const String &id, const Skin &skin);
+    static Dictionary build_skin_dictionary(const String &skin_id, const Skin &skin_data);
 
 protected:
     static void _bind_methods();

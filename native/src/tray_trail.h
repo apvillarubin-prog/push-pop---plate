@@ -20,11 +20,11 @@ class NativeTrayTrail : public RefCounted {
     Vector2i empty;
     bool ready = false;
 
-    static bool on_board(Vector2i cell);
+    static bool is_cell_on_board(Vector2i grid_cell);
 
-    tray_trail::Node *&at(Vector2i cell) { return grid(cell.x, cell.y); }
+    tray_trail::Node *&tile_at_cell(Vector2i grid_cell) { return grid(grid_cell.x, grid_cell.y); }
 
-    void update_links();
+    void rebuild_tile_connections();
 
 protected:
     static void _bind_methods();

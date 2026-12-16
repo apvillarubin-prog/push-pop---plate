@@ -10,13 +10,13 @@ void NativeCleaningTree::_bind_methods() {
     ClassDB::bind_method(D_METHOD("complete"), &NativeCleaningTree::complete);
 }
 
-bool NativeCleaningTree::add_spot(int parent) { return tree.add(parent); }
+bool NativeCleaningTree::add_spot(int parent_spot_id) { return tree.add(parent_spot_id); }
 
-int NativeCleaningTree::depth(int id) const { return tree.depth(id); }
+int NativeCleaningTree::depth(int spot_id) const { return tree.depth(spot_id); }
 
-bool NativeCleaningTree::is_dirty(int id) const { return tree.is_dirty(id); }
+bool NativeCleaningTree::is_dirty(int spot_id) const { return tree.is_dirty(spot_id); }
 
-bool NativeCleaningTree::clean(int id) { return tree.clean(id); }
+bool NativeCleaningTree::clean(int spot_id) { return tree.clean(spot_id); }
 
 bool NativeCleaningTree::complete() const { return tree.complete(); }
 

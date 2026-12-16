@@ -12,7 +12,7 @@ void KitchenQueue::_bind_methods() {
     ClassDB::bind_method(D_METHOD("withdraw", "value"), &KitchenQueue::withdraw);
 }
 
-void KitchenQueue::enqueue(const Variant &value) { items.enqueue(value); }
+void KitchenQueue::enqueue(const Variant &queued_item) { items.enqueue(queued_item); }
 
 Variant KitchenQueue::front() const { return items.empty() ? Variant() : items.front(); }
 
@@ -24,21 +24,21 @@ Variant KitchenQueue::dequeue() {
     if (items.empty()) {
         return {};
     }
-    Variant value = items.front();
+    Variant front_item = items.front();
     items.dequeue();
-    return value;
+    return front_item;
 }
 
 Array KitchenQueue::snapshot() const {
-    Array result;
-    for (const Variant &item : items) {
-        result.append(item);
+    Array queued_items;
+    for (const Variant &queued_item : items) {
+        queued_items.append(queued_item);
     }
-    return result;
+    return queued_items;
 }
 
-void KitchenQueue::withdraw(const Variant &value) {
-    items.withdraw(value);
+void KitchenQueue::withdraw(const Variant &queued_item) {
+    items.withdraw(queued_item);
 }
 
 } // namespace godot
