@@ -24,8 +24,8 @@ func wait(seconds: float) -> void:
 
 
 func press_e() -> void:
-	var event := InputEventAction.new()
-	event.action = &"interact"
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_E
 	event.pressed = true
 	get_viewport().push_input(event, true)
 	event.pressed = false
@@ -87,6 +87,7 @@ func test_delivery() -> void:
 	press_e()
 	check(game.banana.visible and Session.hand.is_empty(), "Displayed Banana cannot be picked up before accepting the order")
 	await cross_door(false)
+	punch.position = game.diner.LINE_HEAD
 	game.chef.position = game.diner.LINE_HEAD - Vector2(35, 0)
 	press_e()
 	var ticket: Dictionary = punch.ticket
@@ -102,6 +103,7 @@ func test_delivery() -> void:
 	game.diner.spawn_guest()
 	var other = game.diner.guests[2]
 	other.speed = 500
+	other.position = game.diner.LINE_HEAD
 	press_e()
 	check(Session.next_to_cook().get("dish") == "Burger", "The Banana leaves regular cooking available")
 	punch.speed = 500
@@ -189,6 +191,7 @@ func test_expiration() -> void:
 	start_shift(0)
 	await wait(.62)
 	game.diner.arrival_in = INF
+	game.chef.position = game.diner.line.front().position + Vector2(-35, 0)
 	press_e()
 	var ticket := Session.current()
 	check(Session.punch_seen and ticket.get("dish") == Session.BANANA, "Punch appears again after a full reset")
@@ -214,6 +217,7 @@ func test_leave_with_banana() -> void:
 	start_shift(0)
 	await wait(.62)
 	game.diner.arrival_in = INF
+	game.chef.position = game.diner.line.front().position + Vector2(-35, 0)
 	press_e()
 	await cross_door(true)
 	game.chef.position = Vector2(181, 247)

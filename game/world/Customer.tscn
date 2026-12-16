@@ -1,8 +1,16 @@
 [gd_scene format=3]
 [ext_resource type="Script" path="res://game/world/customer.gd" id="script"]
+[ext_resource type="FontFile" path="res://assets/fonts/PixelifySans-Bold.ttf" id="prompt_font"]
 [sub_resource type="CapsuleShape2D" id="feet"]
 radius = 5.0
 height = 19.0
+[sub_resource type="StyleBoxFlat" id="prompt_panel"]
+bg_color = Color(0.192, 0.149, 0.137, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.941, 0.792, 1)
 [node name="Customer" type="CharacterBody2D"]
 collision_layer = 4
 collision_mask = 0
@@ -12,3 +20,18 @@ rotation = 1.5707963
 shape = SubResource("feet")
 [node name="Sprite" type="AnimatedSprite2D" parent="."]
 texture_filter = 1
+
+[node name="OrderPrompt" type="Label" parent="."]
+visible = false
+z_index = 2
+offset_left = -74.0
+offset_top = -92.0
+offset_right = 74.0
+offset_bottom = -72.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.941, 0.792, 1)
+theme_override_fonts/font = ExtResource("prompt_font")
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("prompt_panel")
+horizontal_alignment = 1
+vertical_alignment = 1

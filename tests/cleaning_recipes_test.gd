@@ -110,6 +110,9 @@ func test_shift() -> void:
 	shift._unhandled_input(key(KEY_Q))
 	check(shift.cleaning.message == "No dirt detected", "Scanner reports an empty diner")
 	shift.cleaning.tick(5.0)
+	shift.diner.spawn_guest()
+	shift.diner.line.front().position = shift.diner.LINE_HEAD
+	shift.chef.position = shift.diner.LINE_HEAD
 	shift._interact()
 	check(Session.orders.size() == 1, "Can take the first order at the register")
 	shift.cleaning.event_in = 0.01
@@ -119,6 +122,8 @@ func test_shift() -> void:
 	check(shift.cleaning.tree == null, "Pause prevents the pending event from starting")
 	shift.cleaning.tick(0.02)
 	check(shift.cleaning.spots.size() == 3, "First easy event has three spots")
+	shift.diner.spawn_guest()
+	shift.diner.line.front().position = shift.diner.LINE_HEAD
 	shift._interact()
 	check(Session.orders.size() == 2, "The register still accepts orders during a cleaning event")
 	shift._unhandled_input(key(KEY_1))

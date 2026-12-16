@@ -179,14 +179,19 @@ func nearby_station() -> String:
 func _near_available_banana() -> bool:
 	return chef.position.distance_to(banana.position) <= BANANA_REACH and diner.can_pick_up_banana()
 
+func _can_interact() -> bool:
+	return (Session.running and not transitioning and not is_instance_valid(station)
+		and not hud.tutorial_overlay.visible and not get_tree().paused)
+
 func _process(delta: float) -> void:
 	rush_overlay.show_station_stats = is_instance_valid(station)
 	hud.update_guide(is_instance_valid(station), touch_controls != null)
 	if touch_controls:
 		touch_controls.visible = Session.running and not transitioning and not is_instance_valid(station)
-	if not Session.running or transitioning or station:
-		return
-	if hud.tutorial_overlay.visible or get_tree().paused:
+	var can_interact := _can_interact()
+	var order_prompt: bool = diner.update_order_prompt(chef.position, can_interact and not in_kitchen,
+		touch_controls != null)
+	if not can_interact:
 		return
 	cleaning.tick(delta, in_kitchen)
 	diner.tint_table_lips(cleaning.SCAN_DIM.a if cleaning.scan_left > 0.0 else 0.0)
@@ -216,22 +221,24 @@ func _process(delta: float) -> void:
 		elif Session.tray.count({}) < Session.TRAY_SIZE:
 			hint = "Choose a dish from the tray belt."
 		else:
-			hint = "Take an order at the diner register first."
+			hint = "Approach the next customer in the diner."
 	else:
 		hint = diner.prompt_at(chef.position)
-		if not hint.begins_with("E   ") and not hint.begins_with("This plate belongs") and not Session.hand.is_empty():
+		if order_prompt:
+			hint = ""
+		elif not hint.begins_with("E   ") and not hint.begins_with("This plate belongs") and not Session.hand.is_empty():
 			hint = "Bring plate #%02d to customer #%02d." % [Session.hand.order, Session.hand.customer]
 		elif hint.is_empty() and not Session.next_to_cook().is_empty():
 			hint = "Enter the kitchen through the south service door"
 		elif hint.is_empty() and Session.tray.count({}) < Session.TRAY_SIZE:
 			hint = "Choose a dish from the tray belt."
 		elif hint.is_empty():
-			hint = "Take an order at the register."
+			hint = "Approach the next customer."
 	var cleaning_hint := cleaning.hint_at(chef.position, in_kitchen)
 	if hint != BANANA_PICKUP_HINT:
 		if cleaning.message_left > 0.0:
 			hint = cleaning_hint
-		elif (not cleaning_hint.is_empty() and not hint.begins_with("E   Serve")
+		elif (not order_prompt and not cleaning_hint.is_empty() and not hint.begins_with("E   Serve")
 				and (cleaning_hint.begins_with("E   ") or not hint.begins_with("E   "))):
 			hint = cleaning_hint
 	if (Session.hand.get("dish") == Session.BANANA and cleaning_hint.is_empty()
@@ -271,7 +278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _interact() -> void:
-	if not Session.running or transitioning or station:
+	if not _can_interact():
 		return
 	if in_kitchen:
 		if _near_available_banana() and Session.pick_up_banana():
@@ -286,12 +293,14 @@ func _interact() -> void:
 		elif Session.tray_full():
 			hud.announce("Tray full — deliver a dish first")
 		elif Session.next_to_cook().is_empty():
-			hud.announce("Take an order at the diner register first.")
+			hud.announce("Approach the next customer in the diner.")
 		else:
 			hud.announce("Next ticket needs the %s station." % Session.next_to_cook().dish)
 	else:
-		if diner.prompt_at(chef.position).begins_with("E   Serve") or not cleaning.interact(chef.position):
-			diner.interact_at(chef.position)
+		if not diner.interact_at(chef.position) and not cleaning.interact(chef.position):
+			var hint: String = diner.prompt_at(chef.position)
+			if hint.begins_with("This plate belongs"):
+				Session.notice.emit(hint)
 
 func _open_delivery(ticket: Dictionary, guest: Node) -> void:
 	if station or not diner.can_deliver(ticket, guest):

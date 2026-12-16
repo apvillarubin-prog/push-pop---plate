@@ -28,11 +28,13 @@ var seat_aisle := Vector2.ZERO
 var seat_facing := 1
 var reaction_point := Vector2.ZERO
 var pleased := false
-var show_order_bubble := false
+var order_icon: Texture2D
+@onready var order_prompt: Label = $OrderPrompt
 
-func set_order_bubble(value: bool) -> void:
-	show_order_bubble = value
-	queue_redraw()
+func set_order_prompt(active: bool, use_touch := false) -> void:
+	order_prompt.visible = active and can_order()
+	if order_prompt.visible:
+		order_prompt.text = "Tap USE to Take Order" if use_touch else "Press [E] to Take Order"
 
 func setup(id: int, food: String, atlas: Texture2D) -> void:
 	number = id
@@ -60,6 +62,9 @@ func wait_for_food(order: Dictionary, place: int, seat: Dictionary) -> void:
 	# The floor between booth rows clears both the customer's feet and sprite.
 	reaction_point = Vector2(seat_aisle.x, 284)
 	state = State.WAIT
+	order_prompt.hide()
+	order_icon = DinerUI.dish_icon(ticket.dish)
+	queue_redraw()
 	route.assign([Vector2(position.x, 324), Vector2(620, 324),
 		Vector2(620, seat_aisle.y), seat_aisle, wait_point])
 
@@ -120,6 +125,7 @@ func react(happy: bool) -> void:
 
 func _start_reaction() -> void:
 	state = State.REACT
+	order_prompt.hide()
 	sprite.play(&"happy" if pleased else &"angry")
 	PIXEL_FX.attach(self, Vector2(24, -48) if pleased else Vector2(16, -12), "glint" if pleased else "puff")
 	queue_redraw()
@@ -178,7 +184,7 @@ func _draw() -> void:
 	if not ticket.is_empty():
 		draw_rect(Rect2(-17, -106, 34, 16), INK)
 		draw_string(PIXEL_FONT, Vector2(-16, -94), "#%02d" % ticket.id, HORIZONTAL_ALIGNMENT_CENTER, 32, 12, CREAM)
-	if state == State.WAIT or state == State.REACT or show_order_bubble:
+	if state == State.WAIT or state == State.REACT:
 		var x := -45.0 if ticket.is_empty() else (20.0 if seat_facing < 0 else -48.0)
 		_draw_bubble(Vector2(x, -115))
 	if state == State.REACT:
@@ -211,12 +217,10 @@ func _draw_bubble(origin: Vector2) -> void:
 	draw_rect(Rect2(tail, Vector2(7, 4)), INK)
 	draw_rect(Rect2(tail + Vector2(2, 2), Vector2(4, 5)), INK)
 	draw_rect(Rect2(tail + Vector2(2, 0), Vector2(3, 4)), CREAM)
-	if state == State.LINE:
-		draw_string(PIXEL_FONT, origin + Vector2(3, 18), "?", HORIZONTAL_ALIGNMENT_CENTER, 22, 16, INK)
-	elif state == State.WAIT:
-		var count := 1 + int(Session.clock / 0.33) % 3
-		for i in count:
-			draw_rect(Rect2(origin + Vector2(7 + i * 6, 13), Vector2(3, 3)), INK)
+	if state == State.WAIT:
+		var icon_size := order_icon.get_size()
+		icon_size *= 19.0 / maxf(icon_size.x, icon_size.y)
+		draw_texture_rect(order_icon, Rect2(origin + (Vector2(28, 24) - icon_size) / 2.0, icon_size), false)
 	else:
 		for eye in [Vector2(7, 8), Vector2(18, 8)]:
 			draw_rect(Rect2(origin + eye, Vector2(3, 4)), INK)

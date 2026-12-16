@@ -332,6 +332,7 @@ func run() -> void:
 	check(is_equal_approx(game.diner.LINE_HEAD.x, game.diner.get_node("Solids/RegisterBody").position.x),
 		"The head of the customer line is centered on the register")
 	for food in [Job.BURGER, Job.CHICKEN, Job.PIZZA]:
+		game.chef.position = game.diner.line.front().position + Vector2(-35, 0)
 		await press_action("interact")
 		check(Session.orders.snapshot().back().dish == food, "Cashier takes %s order into FIFO queue" % food)
 	check(Session.orders.size() == 3 and game.hud.cards.size() == 3, "Three live FIFO order tickets on HUD")
@@ -533,6 +534,7 @@ func run() -> void:
 
 	Session.time_left = Session.rush_threshold() + 20.0
 	await frames(255)
+	game.chef.position = game.diner.line.front().position + Vector2(-35, 0)
 	await press_action("interact")
 	var expiring := Session.current()
 	check(not expiring.is_empty(), "Retry accepts a customer for the expiration test")

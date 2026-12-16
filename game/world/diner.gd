@@ -12,7 +12,7 @@ const BOOTH_SEATS := [
 	{"position": Vector2(849, 203), "aisle": Vector2(849, 253), "facing": 1},
 ]
 const TABLE_LIPS := [Rect2(912, 287, 78, 9), Rect2(1199, 287, 78, 9)]
-const REGISTER_REACH := Rect2(375, 315, 315, 205)
+const ORDER_REACH := 72.0
 const LINE_STEP := Vector2(0, 61)
 const MAX_WAITING_GUESTS := 3
 const AFTER_PUNCH_SPACING := 0.5
@@ -29,7 +29,7 @@ var poor := 0
 var expired := 0
 var next_guest := 1
 var daily_cast: Array
-var order_bubble_guest: Node
+var order_prompt_guest: Node
 var table_lips: Array[Sprite2D] = []
 
 func resolved_count() -> int:
@@ -85,14 +85,6 @@ func tint_table_lips(scan_opacity: float) -> void:
 
 
 func _process(delta: float) -> void:
-	var front = line.front() if not line.is_empty() else null
-	var ready_guest = front if Session.running and slots.has(-1) and front and front.can_order() else null
-	if ready_guest != order_bubble_guest:
-		if is_instance_valid(order_bubble_guest):
-			order_bubble_guest.set_order_bubble(false)
-		order_bubble_guest = ready_guest
-		if ready_guest:
-			ready_guest.set_order_bubble(true)
 	if not Session.running:
 		return
 	var open := false
@@ -155,15 +147,28 @@ func prompt_at(point: Vector2) -> String:
 			if can_deliver(ticket, guest):
 				return "E   Serve #%02d  •  %s" % [ticket.id, ticket.dish]
 			return "This plate belongs to customer #%02d." % ticket.customer
-	if REGISTER_REACH.has_point(point):
-		if not line.is_empty() and not line.front().can_order():
-			return ""
-		if not slots.has(-1):
-			return "Order queue full. Deliver an order first."
-		if not line.is_empty() or next_guest <= menu.size():
-			return "E   Take order"
-		return "All orders taken."
 	return ""
+
+
+func _order_guest_at(point: Vector2) -> Node:
+	if not Session.running or line.is_empty() or not slots.has(-1):
+		return null
+	var guest = line.front()
+	if guest.can_order() and point.distance_squared_to(guest.position) <= ORDER_REACH * ORDER_REACH:
+		return guest
+	return null
+
+
+func update_order_prompt(point: Vector2, enabled: bool, use_touch := false) -> bool:
+	var guest := _order_guest_at(point) if enabled else null
+	if guest and prompt_at(point).begins_with("E   Serve"):
+		guest = null
+	if is_instance_valid(order_prompt_guest) and order_prompt_guest != guest:
+		order_prompt_guest.set_order_prompt(false)
+	order_prompt_guest = guest
+	if guest:
+		guest.set_order_prompt(true, use_touch)
+	return guest != null
 
 
 func _seated_guest_at(point: Vector2) -> Node:
@@ -179,25 +184,25 @@ func _seated_guest_at(point: Vector2) -> Node:
 	return nearest
 
 
-func interact_at(point: Vector2) -> void:
+func interact_at(point: Vector2) -> bool:
+	if not Session.running:
+		return false
 	var action := prompt_at(point)
 	if action.begins_with("E   Serve"):
 		var ticket := Session.selected_ticket()
 		delivery_requested.emit(ticket, guests[ticket.customer])
-	elif action.begins_with("This plate belongs"):
-		Session.notice.emit(action)
-	elif action == "E   Take order":
-		if line.is_empty():
-			spawn_guest()
-		if line.is_empty():
-			return
-		var guest = line.dequeue()
+		return true
+	var guest := _order_guest_at(point)
+	if guest:
+		line.dequeue()
 		var slot := slots.find(-1)
 		slots[slot] = guest.number
 		guest.wait_for_food(Session.take_order(guest.number, guest.desired), slot, BOOTH_SEATS[slot])
 		Audio.cue("order_received")
-		PIXEL_FX.attach(self, Vector2(610, 382), "glint").z_index = -2
+		PIXEL_FX.attach(self, guest.position, "glint").z_index = -2
 		_update_line()
+		return true
+	return false
 
 
 func can_deliver(ticket: Dictionary, guest: Node) -> bool:

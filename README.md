@@ -37,7 +37,7 @@ Wait for **Press Any Key**, then press a key or gamepad button, click, or tap to
 | Pause or resume during a shift | **P** anywhere, **Esc** outside a station, or the HUD pause button | Tap the HUD pause button |
 | Toggle fullscreen | **F11** | — |
 
-1. **Take an order.** Press **E** at the register to take an order. Up to three customers can wait in line, with the front customer ordering first. If the line is empty, the next customer can order immediately. You can also have up to three active orders.
+1. **Take an order.** Approach the front customer and press **E** when their prompt appears. Their order bubble shows the requested dish as they head to a booth. Up to three customers can wait in line, and up to three orders can be active.
 2. **Enter the kitchen.** Walk through the south service door. The HUD marks the oldest uncooked ticket **NEXT**. Use the station for that dish.
 3. **Fill the tray belt.** Each finished dish enters the first empty slot, up to three. Ready tickets stay in the queue while you cook the next order. Closing a station saves your progress as the shift, patience, and active cooking timers continue.
 4. **Deliver your plates.** Return through the south service door and choose a plate with **2**, **3**, **4**, or its tray circle. Serve ready orders in any order. Interact at the selected plate's customer to open **Tray Trail**, then connect the arrows from the chef to the table. Canceling keeps the plate while its ticket is active. A handoff or expiration clears just that plate's slot.

@@ -70,7 +70,8 @@ func _ready() -> void:
 		check(not seen.has(atlas), "The daily cast contains each sheet once")
 		seen[atlas] = true
 	seen.clear()
-	diner.menu = ["Burger", "Burger", "Burger", "Burger", "Burger"]
+	diner.menu = ["Burger", "Fried Chicken", "Pizza", "Burger", "Burger"]
+	check(not diner.interact_at(diner.LINE_HEAD), "An empty line cannot generate an order")
 	for i in 4:
 		diner.spawn_guest()
 		var guest = diner.guests[i + 1]
@@ -86,10 +87,24 @@ func _ready() -> void:
 		check(guest.sprite.animation == "idle", "Idle")
 		guest.position = diner.LINE_HEAD
 		if i < 3:
-			diner.interact_at(diner.LINE_HEAD)
+			var outside: Vector2 = diner.LINE_HEAD + Vector2(diner.ORDER_REACH + 1, 0)
+			check(diner.update_order_prompt(diner.LINE_HEAD, true) and guest.order_prompt.visible
+				and guest.order_prompt.text == "Press [E] to Take Order",
+				"Nearby customer shows the prompt")
+			check(not diner.update_order_prompt(outside, true) and not guest.order_prompt.visible,
+				"Walking away hides the prompt")
+			check(not diner.interact_at(outside), "Cannot take the order out of range")
+			diner.update_order_prompt(diner.LINE_HEAD, true)
+			check(diner.interact_at(diner.LINE_HEAD) and not guest.order_prompt.visible,
+				"Taking the order hides the prompt immediately")
+			check(guest.order_icon == DinerUI.dish_icon(guest.ticket.dish), "Order bubble uses the ticket's dish sprite")
+			check(not diner.update_order_prompt(diner.LINE_HEAD, true) and not diner.interact_at(diner.LINE_HEAD),
+				"An accepted order cannot be taken again")
 			await get_tree().create_timer(1.0).timeout
 			check(guest.seated and guest.sprite.animation == ("seat_left" if i == 1 else "seat_right"), "Seat")
 		else:
+			check(not diner.update_order_prompt(diner.LINE_HEAD, true) and not diner.interact_at(diner.LINE_HEAD),
+				"A full order queue blocks the prompt and interaction")
 			guest.line_patience = 0
 	for i in 3:
 		var guest = diner.guests[i + 1]
