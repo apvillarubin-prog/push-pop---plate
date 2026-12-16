@@ -11,6 +11,8 @@ const UI = preload("res://game/ui/style.gd")
 const SPARK_COLORS := [Color("#ffd36e"), Color("#fff0ca"), Color("#ef9167")]
 
 @onready var play_button: Button = $MarqueePanel/ButtonStack/PlayButton
+@onready var wardrobe_button: Button = $MarqueePanel/ButtonStack/WardrobeButton
+@onready var pot_button: Button = $MarqueePanel/ButtonStack/PotButton
 @onready var settings_button: Button = $MarqueePanel/ButtonStack/SettingsButton
 @onready var credits_button: Button = $MarqueePanel/ButtonStack/CreditsButton
 @onready var quit_button: Button = $MarqueePanel/ButtonStack/QuitButton
@@ -49,13 +51,15 @@ func _ready() -> void:
 	for index in 28:
 		dust.append(Vector2(randf_range(780.0, 1890.0), randf_range(60.0, 1040.0)))
 
-	buttons = [play_button, settings_button, credits_button, quit_button]
+	buttons = [play_button, wardrobe_button, pot_button, settings_button, credits_button, quit_button]
 	for button in buttons:
 		button.modulate.a = 0.0
 		button.mouse_entered.connect(_emit_sparks.bind(button, 4))
 		button.button_down.connect(_emit_sparks.bind(button, 9))
 
 	play_button.pressed.connect(_navigate_to.bind(LEVEL_SELECT_SCENE))
+	wardrobe_button.pressed.connect(_navigate_to.bind("res://game/ui/Wardrobe.tscn"))
+	pot_button.pressed.connect(_navigate_to.bind("res://game/ui/MysteryPot.tscn"))
 	settings_button.pressed.connect(_navigate_to.bind(SETTINGS_SCENE))
 	credits_button.pressed.connect(_navigate_to.bind(CREDITS_SCENE))
 	quit_button.pressed.connect(_on_quit_pressed)
@@ -209,7 +213,7 @@ func _open_reset() -> void:
 	for button in buttons:
 		button.disabled = true
 	reset_button.disabled = true
-	reset_message.text = "Clear unlocked levels, stars, Petot, and achievements?"
+	reset_message.text = "Clear unlocked levels, stars, Petot, skins, and achievements?"
 	reset_modal.show()
 	reset_cancel.grab_focus()
 

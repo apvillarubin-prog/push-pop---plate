@@ -367,7 +367,7 @@ func run() -> void:
 	await frames(32)
 	var title = tree.current_scene
 	check(title != null and title.scene_file_path == "res://game/ui/Title.tscn", "Opening reveals Title once")
-	check(title.buttons.size() == 4, "Main Menu has 4 buttons")
+	check(title.buttons.size() == 6 and title.buttons.slice(1, 3) == [title.wardrobe_button, title.pot_button], "Collection screens follow Play")
 
 	# 2. Menu navigation: Settings -> Main Menu, Credits -> Main Menu, Level Select -> Day 1
 	title.settings_button.pressed.emit()

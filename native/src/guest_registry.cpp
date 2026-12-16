@@ -12,10 +12,10 @@ void NativeGuestRegistry::_bind_methods() {
     ClassDB::bind_method(D_METHOD("entries"), &NativeGuestRegistry::entries);
 }
 
-void NativeGuestRegistry::insert(int64_t id, const Variant &guest) { guests.insert(id, guest); }
-Variant NativeGuestRegistry::find(int64_t id) const { return guests.find(id); }
+void NativeGuestRegistry::insert(int64_t id, const Variant &guest) { guests[id] = guest; }
+Variant NativeGuestRegistry::find(int64_t id) const { return guests.get(id, Variant()); }
 void NativeGuestRegistry::erase(int64_t id) { guests.erase(id); }
 Array NativeGuestRegistry::values() const { return guests.values(); }
-Dictionary NativeGuestRegistry::entries() const { return guests.shared_entries(); }
+Dictionary NativeGuestRegistry::entries() const { return guests; }
 
 } // namespace godot

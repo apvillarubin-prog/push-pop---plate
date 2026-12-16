@@ -1,6 +1,7 @@
 #pragma once
 
-#include "adt/hash_table.h"
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/array.hpp>
 
 #include <godot_cpp/classes/ref_counted.hpp>
 
@@ -9,7 +10,8 @@ namespace godot {
 class NativeGuestRegistry : public RefCounted {
     GDCLASS(NativeGuestRegistry, RefCounted)
 
-    kitchen::HashTable<int64_t, Variant> guests;
+    // The diner retains a live, insertion-ordered view through entries().
+    Dictionary guests;
 
 protected:
     static void _bind_methods();

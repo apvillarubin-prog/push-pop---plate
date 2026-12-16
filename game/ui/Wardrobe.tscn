@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/ui/wardrobe.gd" id="script"]
+[ext_resource type="Theme" path="res://game/ui/main_menu_theme.tres" id="theme"]
+
+[node name="Wardrobe" type="Control"]
+offset_right = 1920.0
+offset_bottom = 1080.0
+texture_filter = 1
+theme = ExtResource("theme")
+script = ExtResource("script")

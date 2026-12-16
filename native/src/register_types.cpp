@@ -1,3 +1,4 @@
+#include "chef_skins.h"
 #include "cooking_job.h"
 #include "customer_route.h"
 #include "draw_pile.h"
@@ -17,6 +18,7 @@ extern "C" GDExtensionBool GDE_EXPORT kitchen_adt_init(
     GDExtensionBinding::InitObject init(get_proc_address, library, initialization);
     init.register_initializer([](ModuleInitializationLevel level) {
         if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
+            GDREGISTER_CLASS(NativeChefSkins);
             GDREGISTER_CLASS(KitchenQueue);
             GDREGISTER_CLASS(IngredientStack);
             GDREGISTER_CLASS(NativeCookingJob);

@@ -22,6 +22,8 @@ var idle_bob_time := 0.0
 var grin_left := 0.0
 
 func _ready() -> void:
+	Session.chef_skin_changed.connect(_apply_skin)
+	_apply_skin()
 	face = Sprite2D.new()
 	face.texture = EXPRESSIONS
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -44,6 +46,10 @@ func _ready() -> void:
 	Session.inventory_changed.connect(_sync_plate)
 	Session.plated.connect(_on_plated)
 	_sync_plate()
+
+func _apply_skin() -> void:
+	Session.ChefArt.apply(sprite, Session.chef_skins.current())
+	sprite.play("idle")
 
 func _on_plated(_dish: String, slot: int) -> void:
 	if slot == Session.selected_slot:

@@ -52,6 +52,29 @@ The campaign spans six timed shifts, from **Cozy Diner** to **Final Shift**, wit
 | Pause or resume a shift | **P**, **Esc** outside a station, or the HUD pause button | HUD pause button |
 | Toggle fullscreen | **F11** or the main menu's **Settings** | — |
 
+## Chef Wardrobe
+
+Open **Chef Wardrobe** from the main menu. Filter by rarity or ownership, select a card and use the preview arrows to cycle through idle, four walking directions, happy and angry. Browse with the mouse, touch or keyboard. Press Escape to cancel a purchase or return to the title.
+
+Classic Pepper starts equipped. Mint Pepper costs 25 banked Petot. Golden Pepper costs 100 Petot once Day 6 opens. Review the price and remaining balance before choosing **Buy**. Choose **Equip** separately to wear an owned skin. Purchases and equipment save immediately. Resetting progress clears both.
+
+The six variants tint the original chef and expressions. Select a card to clear its NEW marker. The progress bar marks each quarter of the collection. The title diner, restaurant and Tray Trail share the equipped appearance. Skins have no effect on movement, scoring or cooking.
+
+Use `Session.chef_skins` for queries and `Session.unlock_chef_skin(id)` or `Session.equip_chef_skin(id)` for saved changes. [Hash table and registry notes](docs/hash_table.md) cover the API, save format, collision handling, and operation costs.
+
+## Mystery Pot
+
+Open **Mystery Pot** from the main menu or Chef Wardrobe. Each goal awards a specific cosmetic chef once, for free. The pot uses your saved progress, including goals completed before this update.
+
+| Goal | Reward | Rarity |
+| --- | --- | --- |
+| Complete your first delivery | Peach Pepper | Common |
+| Earn PUNCH! by serving a banana to Punch on Day 1 | Punch Pepper | Rare |
+| Unlock Day 3 | Berry Pepper | Epic |
+| Earn 12 stars across the six days, counting each day's best rating | Sunset Pepper | Legendary |
+
+Select a ready row and press **Claim Reward**. The game saves the skin before the reveal. **Skip** or Escape jumps to the result. **Equip Now** changes your chef, and **Continue** keeps the current choice. Use the arrow keys and Enter or click the controls. Turn off Screen Shake in Settings or launch with `-- --reduced-motion` for instant results. The Effects slider controls pot sounds.
+
 ## Data Structures
 
 | Data Structure | Header File (.h) | Implementation Files (.cpp) | Used For |
@@ -60,7 +83,7 @@ The campaign spans six timed shifts, from **Cozy Diner** to **Final Shift**, wit
 | Queue | `src/adt/queue.h` | `native/src/kitchen_queue.cpp`, `native/src/cooking_job.cpp`, `native/src/burger_layout.cpp` | Process customer arrivals, order tickets, chicken pieces, fryer baskets, pizza doughs, and fryer animation cues in order. The burger layout generator uses a queue to find minimum move counts. |
 | Deque | `src/adt/deque.h` | `native/src/customer_route.cpp` | Consume walking waypoints from the front and replace the destination at the back when a customer heads to a reaction spot. |
 | Fixed Array | `src/adt/fixed_array.h` | `native/src/plate_tray.cpp` | Store three independently selectable plates, fill the first free slot, and remove a served or expired plate without shifting the others. |
-| Hash Table | `src/adt/hash_table.h` | `native/src/guest_registry.cpp` | Find active guests by customer ID for deliveries, seating, and HUD status. Iteration follows arrival order. |
+| Hash Table | `src/adt/hash_table.h` | `native/src/chef_skins.cpp` | Index chef skins, milestone requirements, claim status and NEW markers by unique ID. Separate chains handle collisions. Find, insert, update, and remove average O(1), with O(n) worst case. Growth rehashes all entries. |
 | Cleaning Tree | `src/adt/cleaning_tree.h` | `native/src/native_cleaning_tree.cpp` | Track spill dependencies so each dirty child spot must be cleaned before its parent. |
 | Grid | `src/adt/grid.h` | `native/src/tray_trail.cpp` | Map each cell of the 4×4 Tray Trail board to its tile and check tile slides and neighboring links. |
 | Singly Linked List | `src/adt/linked_list.h` | `native/src/tray_trail.cpp`, `tests/tray_trail_native_test.cpp` | Trace connected Tray Trail tiles from the chef, reject loops, and pass a solved route to the plate animation. |
@@ -104,6 +127,10 @@ With `godot` on PATH, run the test scenes from the repository root. Run each tes
 
 ```powershell
 godot --headless --editor --import
+godot --headless res://tests/ChefSkinsTest.tscn
+godot --headless --fixed-fps 60 res://tests/WardrobeTest.tscn
+godot --headless --max-fps 120 res://tests/MysteryPotTest.tscn
+godot --headless --max-fps 120 res://tests/MysteryPotTest.tscn -- --reduced-motion
 godot --headless --max-fps 120 res://tests/ShiftTest.tscn
 godot --headless --fixed-fps 60 res://tests/CustomerTest.tscn
 godot --headless --fixed-fps 60 res://tests/CleaningRecipesTest.tscn

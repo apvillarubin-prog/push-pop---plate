@@ -2,6 +2,7 @@ extends Node
 
 signal orders_changed
 signal stats_changed
+signal chef_skin_changed
 signal customer_resolved(customer_id: int, happy: bool)
 signal notice(message: String)
 signal achievement_unlocked(title: String)
@@ -14,6 +15,7 @@ signal rush_ended
 signal final_seconds_beat(phase: float)
 
 const Job = preload("res://game/model/cooking_job.gd")
+const ChefArt = preload("res://game/world/chef_art.gd")
 const SAVE_PATH := "user://save_data.cfg"
 const BANANA := "Banana"
 const PUNCH_REWARD := 26
@@ -152,6 +154,7 @@ var current_day := 0
 var unlocked_day := 1
 var level_stars: Array[int] = [0, 0, 0, 0, 0, 0]
 var total_petot := 0
+var chef_skins := NativeChefSkins.new()
 var best_endless_score := 0
 var best_endless_served := 0
 var tutorial_seen := false
@@ -694,11 +697,75 @@ func mark_tip_seen(tip_id: String) -> bool:
 	return true
 
 
+func chef_progress() -> Dictionary:
+	var stars := 0
+	for earned in level_stars:
+		stars += earned
+	return {"day": unlocked_day, "stars": stars, "delivery": int(first_delivery_done), "punch": int(punch_unlocked)}
+
+
+func claim_chef_reward(id: String) -> bool:
+	if not ChefArt.frames(chef_skins.get_skin(id)):
+		return false
+	var previous := chef_skins.save_state()
+	if not chef_skins.claim_reward(id, chef_progress()):
+		return false
+	# Commit ownership before any presentation, including skip or scene exit.
+	if save_progress() != OK:
+		chef_skins.restore(previous)
+		return false
+	stats_changed.emit()
+	return true
+
+
+func mark_skin_seen(id: String) -> bool:
+	var previous := chef_skins.save_state()
+	if not chef_skins.mark_seen(id):
+		return false
+	if save_progress() != OK:
+		chef_skins.restore(previous)
+		return false
+	return true
+
+
+func unlock_chef_skin(id: String) -> bool:
+	if chef_skins.get_skin(id).get("method") == "milestone":
+		return claim_chef_reward(id)
+	if not ChefArt.frames(chef_skins.get_skin(id)):
+		return false
+	var previous := chef_skins.save_state()
+	var balance := chef_skins.unlock(id, total_petot, unlocked_day)
+	if balance < 0:
+		return false
+	var old_balance := total_petot
+	total_petot = balance
+	if save_progress() != OK:
+		total_petot = old_balance
+		chef_skins.restore(previous)
+		return false
+	stats_changed.emit()
+	return true
+
+
+func equip_chef_skin(id: String) -> bool:
+	if not ChefArt.frames(chef_skins.get_skin(id)):
+		return false
+	var previous := chef_skins.save_state()
+	if not chef_skins.equip(id):
+		return false
+	if save_progress() != OK:
+		chef_skins.restore(previous)
+		return false
+	chef_skin_changed.emit()
+	return true
+
+
 func save_progress() -> Error:
 	var cfg := _settings_config()
 	cfg.set_value("progress", "unlocked_day", unlocked_day)
 	cfg.set_value("progress", "level_stars", level_stars)
 	cfg.set_value("progress", "total_petot", total_petot)
+	cfg.set_value("progress", "chef_skins", chef_skins.save_state())
 	cfg.set_value("progress", "best_endless_score", best_endless_score)
 	cfg.set_value("progress", "best_endless_served", best_endless_served)
 	cfg.set_value("progress", "tutorial_seen", tutorial_seen)
@@ -747,6 +814,10 @@ func _read_progress(cfg: ConfigFile) -> void:
 		for i in LEVELS.size():
 			level_stars[i] = clampi(int(saved_stars[i]), 0, 3)
 	total_petot = maxi(0, int(cfg.get_value("progress", "total_petot", 0)))
+	chef_skins.restore(cfg.get_value("progress", "chef_skins", {}))
+	if not ChefArt.frames(chef_skins.current()):
+		chef_skins.equip("default")
+	chef_skin_changed.emit()
 	best_endless_score = maxi(0, int(cfg.get_value("progress", "best_endless_score", 0)))
 	best_endless_served = maxi(0, int(cfg.get_value("progress", "best_endless_served", 0)))
 	tutorial_seen = bool(cfg.get_value("progress", "tutorial_seen", false))
