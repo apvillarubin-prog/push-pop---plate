@@ -156,8 +156,6 @@ Figma holds the design system, wireframes, prototypes, and pixel-art catalog. Th
 - [Version 1.0 — Initial Release Notes (Markdown)](docs/RELEASE_NOTES_v1.0.md)
 - [Version 1.0 — Initial Release Notes (PDF)](docs/RELEASE_NOTES_v1.0.pdf)
 - [Hash table and chef skin registry notes](docs/hash_table.md)
-- [Original project plan](docs/plan.md)
-- [Historical prototype and build notes](docs/current_status.md)
 - [Character sprite reference and indexing instructions](assets/CHARACTERS.md)
 
 ## Credits
