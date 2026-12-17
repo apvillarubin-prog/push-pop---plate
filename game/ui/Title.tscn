@@ -82,8 +82,7 @@ offset_top = 67.0
 offset_right = 567.0
 offset_bottom = 219.0
 theme_type_variation = &"DisplayLabel"
-text = "PUSH, POP
-& PLATE"
+text = "PUSH, POP\n& PLATE"
 
 [node name="Tagline" type="Label" parent="MarqueePanel/TitleBanner" unique_id=547936730]
 layout_mode = 0
@@ -98,16 +97,16 @@ vertical_alignment = 1
 [node name="ButtonStack" type="VBoxContainer" parent="MarqueePanel" unique_id=82086230]
 layout_mode = 0
 offset_left = 52.0
-offset_top = 365.0
+offset_top = 341.0
 offset_right = 580.0
-offset_bottom = 765.0
-theme_override_constants/separation = 32
+offset_bottom = 801.0
+theme_override_constants/separation = 15
 
 [node name="PlayButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=708753311]
-custom_minimum_size = Vector2(528, 76)
+custom_minimum_size = Vector2(528, 64)
 layout_mode = 2
 focus_neighbor_top = NodePath("../QuitButton")
-focus_neighbor_bottom = NodePath("../SettingsButton")
+focus_neighbor_bottom = NodePath("../WardrobeButton")
 mouse_default_cursor_shape = 2
 theme_type_variation = &"PrimaryButton"
 text = "PLAY"
@@ -125,10 +124,54 @@ grow_horizontal = 2
 mouse_filter = 2
 color = Color(1, 1, 1, 0.35)
 
-[node name="SettingsButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=968158563]
-custom_minimum_size = Vector2(528, 76)
+[node name="WardrobeButton" type="Button" parent="MarqueePanel/ButtonStack"]
+custom_minimum_size = Vector2(528, 64)
 layout_mode = 2
 focus_neighbor_top = NodePath("../PlayButton")
+focus_neighbor_bottom = NodePath("../PotButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "CHEF WARDROBE"
+
+[node name="HoverHighlight" type="ColorRect" parent="MarqueePanel/ButtonStack/WardrobeButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="PotButton" type="Button" parent="MarqueePanel/ButtonStack"]
+custom_minimum_size = Vector2(528, 64)
+layout_mode = 2
+focus_neighbor_top = NodePath("../WardrobeButton")
+focus_neighbor_bottom = NodePath("../SettingsButton")
+mouse_default_cursor_shape = 2
+theme_type_variation = &"SecondaryButton"
+text = "MYSTERY POT"
+
+[node name="HoverHighlight" type="ColorRect" parent="MarqueePanel/ButtonStack/PotButton"]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = 8.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(1, 0.784314, 0.341176, 0.8)
+
+[node name="SettingsButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=968158563]
+custom_minimum_size = Vector2(528, 64)
+layout_mode = 2
+focus_neighbor_top = NodePath("../PotButton")
 focus_neighbor_bottom = NodePath("../CreditsButton")
 mouse_default_cursor_shape = 2
 theme_type_variation = &"SecondaryButton"
@@ -148,7 +191,7 @@ mouse_filter = 2
 color = Color(1, 0.784314, 0.341176, 0.8)
 
 [node name="CreditsButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=1832180815]
-custom_minimum_size = Vector2(528, 76)
+custom_minimum_size = Vector2(528, 64)
 layout_mode = 2
 focus_neighbor_top = NodePath("../SettingsButton")
 focus_neighbor_bottom = NodePath("../QuitButton")
@@ -170,7 +213,7 @@ mouse_filter = 2
 color = Color(1, 0.784314, 0.341176, 0.8)
 
 [node name="QuitButton" type="Button" parent="MarqueePanel/ButtonStack" unique_id=1063331632]
-custom_minimum_size = Vector2(528, 76)
+custom_minimum_size = Vector2(528, 64)
 layout_mode = 2
 focus_neighbor_top = NodePath("../CreditsButton")
 focus_neighbor_bottom = NodePath("../PlayButton")

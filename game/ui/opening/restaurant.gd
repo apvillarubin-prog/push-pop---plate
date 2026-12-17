@@ -3,16 +3,23 @@ extends Node2D
 # Work in the original painting's coordinates. The camera only moves this
 # branch, leaving type and the illustrator's framing independent of the lens.
 const ROOM := preload("res://assets/title/restaurant.jpg")
+const CUSTOMER_ART := preload("res://game/world/customer_art.gd")
 const CENTER := Vector2(1360, 765)
 const FIXTURES := [Vector2(1690, 359), Vector2(1614, 333), Vector2(1410, 273),
 	Vector2(2045, 252), Vector2(2254, 78), Vector2(553, 442), Vector2(465, 18)]
 const WINDOW_LEFT := [0,467, 426,456, 573,900, 0,1170]
 const WINDOW_RIGHT := [549,452, 950,439, 985,725, 978,779, 752,865, 674,902]
-const DOOR := [2424,412, 2493,410, 2441,680, 2410,716, 2368,716]
+const ENTRANCE_GLASS := [1134,627, 1204,604, 1216,709, 1154,739]
+const HEADLIGHT_START := Vector2(-400, 1125)
+const HEADLIGHT_STOP := Vector2(1196, 686)
+const CAR_SECONDS := 2.6
+const WALK_START := Vector2(1060, 647)
+const WALK_END := Vector2(-150, 991)
+const WALK_SECONDS := 8.5
+const WALK_ANIMATION := &"walk_left"
 var clock := 0.0
 var car := -1.0
-var walker := -3.0
-var staff := -1.0
+var walker := -.55
 var still := false
 var rng := RandomNumberGenerator.new()
 var lights: Array[Sprite2D] = []
@@ -22,8 +29,11 @@ var seat: Polygon2D
 var signboard: Polygon2D
 var plant: Polygon2D
 var street: Node2D
-var kitchen: Node2D
 var details: Node2D
+var passerby: AnimatedSprite2D
+var passerby_cast: Array
+var passerby_atlas: Texture2D
+var passerby_frame_height := 1.0
 
 
 func _ready() -> void:
@@ -40,8 +50,12 @@ func _ready() -> void:
 	glow.gradient = Gradient.new()
 	glow.gradient.offsets = PackedFloat32Array([0, 0.35, 1])
 	glow.gradient.colors = PackedColorArray([Color.WHITE, Color(1,1,1,0.45), Color.TRANSPARENT])
-	street = _masked([WINDOW_LEFT, WINDOW_RIGHT], _draw_street)
-	kitchen = _masked([DOOR], _draw_kitchen)
+	street = _masked([WINDOW_LEFT, WINDOW_RIGHT, ENTRANCE_GLASS], _draw_street)
+	passerby = AnimatedSprite2D.new()
+	passerby.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	passerby.self_modulate = Color(.57, .58, .69)
+	passerby.hide()
+	street.add_child(passerby)
 	# Thin overlaps along the black ink hide the limited travel of the cutouts.
 	plant = _cut([2054,519, 2090,456, 2102,420, 2130,439, 2180,402, 2157,441,
 		2210,463, 2164,461, 2185,511], Vector2(2128,515))
@@ -104,9 +118,9 @@ func frame(intro: float, travel: float, delta: float, reduced: bool) -> void:
 	still = reduced
 	if not still:
 		clock += delta
-		car = _cycle(car,delta,2.6)
-		walker = _cycle(walker,delta,8.5)
-		staff = _cycle(staff,delta,4.8)
+		car = _cycle(car,delta,CAR_SECONDS)
+		walker = _cycle(walker,delta,WALK_SECONDS)
+	_update_passerby()
 	var power := smoothstep(0.18,1.0,intro)
 	var lens := 1.013
 	var focus := CENTER
@@ -138,43 +152,60 @@ func frame(intro: float, travel: float, delta: float, reduced: bool) -> void:
 		lights[i].self_modulate = Color(gain,.83*gain,.5*gain,on * (glow_level+.47*(1-power)))
 	if not still:
 		street.queue_redraw()
-		kitchen.queue_redraw()
 		details.queue_redraw()
 
 
+func _update_passerby() -> void:
+	if still or walker < 0.0:
+		passerby.hide()
+		return
+	if not passerby.visible:
+		if passerby_cast.is_empty():
+			passerby_cast = CUSTOMER_ART.regular_cast()
+			if passerby_cast.back() == passerby_atlas:
+				passerby_cast.push_front(passerby_cast.pop_back())
+		passerby_atlas = passerby_cast.pop_back()
+		passerby.sprite_frames = CUSTOMER_ART.animations(passerby_atlas)
+		passerby.animation = WALK_ANIMATION
+		passerby_frame_height = passerby.sprite_frames.get_frame_texture(WALK_ANIMATION, 0).get_height()
+		passerby.offset.y = -passerby_frame_height * .5
+		passerby.show()
+
+	var progress := walker / WALK_SECONDS
+	passerby.position = WALK_START.lerp(WALK_END, progress)
+	passerby.scale = Vector2.ONE * lerpf(108.0, 185.0, progress) / passerby_frame_height
+	# Use the same clock for walking and movement so both pause with the opening.
+	var walk_frame := int(walker * passerby.sprite_frames.get_animation_speed(WALK_ANIMATION))
+	passerby.frame = walk_frame % passerby.sprite_frames.get_frame_count(WALK_ANIMATION)
+
+
 func _draw_street() -> void:
-	if still:
-		return
-	if car > 0:
-		var x := lerpf(-500,1480,car/2.6)
-		for dx in [0,98]:
-			var p := Vector2(x+dx,951-(x+dx)*.29)
-			street.draw_texture_rect(glow, Rect2(p-Vector2(189,64),Vector2(378,128)),false,Color(1,.79,.42,.42))
-			street.draw_line(p-Vector2(28,-7),p,Color(1,.93,.71,.74),8,true)
-	if walker > 0:
-		var x := 1080 - walker*144
-		var hip := Vector2(x,818-x*.22+4*sin(walker*12))
-		street.draw_set_transform(hip,0,Vector2.ONE*(1.0-x*.00036))
-		var ink := Color(.035,.026,.054,.78)
-		var stride := sin(walker*6.0)
-		street.draw_circle(Vector2(-6,-105),22,ink)
-		street.draw_line(Vector2(0,-84),Vector2(6,0),ink,48,true)
-		for s in [-1,1]:
-			street.draw_line(Vector2(5,-11),Vector2(s*stride*41,96),ink,17,true)
-			street.draw_line(Vector2(-5,-70),Vector2(-s*stride*35,8),ink,14,true)
-		street.draw_set_transform(Vector2.ZERO)
+	if car > 0.0:
+		_draw_headlights()
+	if passerby.visible:
+		var shadow_size := Vector2(64, 17) * lerpf(.65, 1.0, walker / WALK_SECONDS)
+		street.draw_texture_rect(glow, Rect2(passerby.position - shadow_size * .5, shadow_size),
+			false, Color(.03, .02, .06, .42))
 
 
-func _draw_kitchen() -> void:
-	if still or staff < 0:
+func _draw_headlights() -> void:
+	if still or car <= 0.0:
 		return
-	var p := Vector2(2340 + 47*staff,520+4*sin(staff*8))
-	var ink := Color("#1c1415")
-	kitchen.draw_circle(p,24,ink)
-	kitchen.draw_rect(Rect2(p-Vector2(26,38),Vector2(52,24)),ink)
-	for i in 3:
-		kitchen.draw_circle(p+Vector2(i*18-18,-39),14,ink)
-	kitchen.draw_line(p+Vector2(0,21),p+Vector2(7,120),ink,66,true)
+	var progress := car / CAR_SECONDS
+	var intensity := smoothstep(0.0, .14, progress) * (1.0 - smoothstep(.86, 1.0, progress))
+	for offset_y in [-11.0, 11.0]:
+		var offset := Vector2(0, offset_y)
+		var origin := HEADLIGHT_START.lerp(HEADLIGHT_STOP, progress) + offset
+		var target := HEADLIGHT_STOP + offset
+		var beam := target - origin
+		var reach := minf(beam.length(), 430.0)
+		# Project the light along the road and shorten it as it approaches the glass.
+		street.draw_set_transform(origin, beam.angle())
+		street.draw_texture_rect(glow, Rect2(0, -45, reach, 90), false,
+			Color(1.0, .82, .54, .32 * intensity))
+		street.draw_texture_rect(glow, Rect2(-22, -11, 44, 22), false,
+			Color(1.0, .91, .71, .48 * intensity))
+	street.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_details() -> void:
@@ -195,7 +226,3 @@ func _draw_details() -> void:
 		var p := Vector2(2425 + sin(clock*2+i)*12,586-117*phase)
 		var size := Vector2(23,32)*(1.0+phase)
 		details.draw_texture_rect(glow,Rect2(p-size*.5,size),false,Color(1,.94,.81,.24*sin(phase*PI)))
-	if car > 0:
-		var x := 2000 - car*970
-		details.draw_texture_rect(glow,Rect2(x-480,920-x*.07,960,230),false,
-			Color(1,.76,.43,.125*sin(car*PI/2.6)))

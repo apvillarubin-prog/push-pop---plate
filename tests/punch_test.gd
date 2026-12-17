@@ -122,8 +122,8 @@ func test_delivery() -> void:
 		await close_shift()
 		return
 	var card: Control = game.hud.cards[0]
-	check(card.get_node("VBox/SummaryRow/DishBox/DishLabel").text == "Banana"
-		and card.get_node("VBox/SummaryRow/DishIcon").texture == game.banana.texture,
+	check(card.get_node("%DishLabel").text == "Banana"
+		and card.get_node("%DishIcon").texture == game.banana.texture,
 		"Existing ticket shows the Banana name and icon")
 	game.diner.spawn_guest()
 	var other = game.diner.guests[game.diner.menu.size()]

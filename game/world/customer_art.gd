@@ -15,8 +15,26 @@ const BLINK_FRAMES := {
 	"customer7.png": [3, 2, 2],
 	"customer-11.png": [4, 2, 1],
 }
+# Head bounds within the first idle frame, ending at the chin.
+const HEAD_REGIONS := {
+	"customer1.png": Rect2(50, 10, 128, 96),
+	"customer2.png": Rect2(35, 12, 104, 93),
+	"customer3.png": Rect2(55, 14, 104, 90),
+	"customer4.png": Rect2(60, 14, 105, 95),
+	"customer5.png": Rect2(34, 8, 100, 93),
+	"customer6.png": Rect2(57, 8, 113, 99),
+	"customer7.png": Rect2(59, 7, 105, 97),
+	"customer8.png": Rect2(55, 8, 114, 90),
+	"customer9.png": Rect2(57, 13, 112, 94),
+	"customer-10.png": Rect2(31, 17, 104, 93),
+	"customer-11.png": Rect2(64, 16, 98, 95),
+	"customer-12.png": Rect2(54, 7, 112, 86),
+	"customer-13.png": Rect2(49, 7, 123, 99),
+	"customer-14.png": Rect2(37, 11, 112, 89),
+}
 static var frames_by_texture: Dictionary = {}
 static var rest_frames_by_texture: Dictionary = {}
+static var portraits_by_texture: Dictionary = {}
 static var blink_random := RandomNumberGenerator.new()
 
 static func regular_cast() -> Array:
@@ -24,6 +42,20 @@ static func regular_cast() -> Array:
 	cast.erase(PUNCH)
 	cast.shuffle()
 	return cast
+
+static func head_portrait(idle_frame: AtlasTexture) -> Texture2D:
+	var atlas := idle_frame.atlas
+	var head: Rect2 = HEAD_REGIONS.get(atlas.resource_path.get_file(), Rect2())
+	if not head.has_area():
+		return null
+	if not portraits_by_texture.has(atlas):
+		var portrait := AtlasTexture.new()
+		portrait.atlas = atlas
+		portrait.region = Rect2(idle_frame.region.position + head.position, head.size)
+		portrait.filter_clip = true
+		portraits_by_texture[atlas] = portrait
+	return portraits_by_texture[atlas]
+
 
 static func assign(sprite: AnimatedSprite2D, atlas: Texture2D) -> void:
 	sprite.sprite_frames = _with_spaced_blinks(atlas)

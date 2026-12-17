@@ -11,6 +11,10 @@ var previous_mode := Window.MODE_WINDOWED
 var windowed_rect := Rect2i()
 
 func _ready() -> void:
+	Input.set_custom_mouse_cursor(preload("res://assets/cursors/pointer.png"), Input.CURSOR_ARROW, Vector2(1, 1))
+	Input.set_custom_mouse_cursor(preload("res://assets/cursors/glove.png"), Input.CURSOR_POINTING_HAND, Vector2(11, 1))
+	Input.set_custom_mouse_cursor(preload("res://assets/cursors/blocked.png"), Input.CURSOR_FORBIDDEN, Vector2(16, 16))
+
 	var window := get_window()
 	window.content_scale_factor = ART_SCALE
 	window.global_canvas_transform = Transform2D(0, Vector2(0, EXTRA_HEIGHT))

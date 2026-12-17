@@ -21,7 +21,7 @@ var state := State.LINE
 var desired: String
 var ticket: Dictionary = {}
 var slot := -1
-var route: Array[Vector2] = []
+var route := NativeCustomerRoute.new()
 var eating_left := 0.0
 var reaction_comment := ""
 var release_line_x := -INF
@@ -49,7 +49,7 @@ func setup(id: int, food: String, atlas: Texture2D, guest_archetype := Session.A
 	ART.assign(sprite, atlas)
 
 func queue_at(point: Vector2) -> void:
-	route.assign([point])
+	route.assign(PackedVector2Array([point]))
 
 func can_order() -> bool:
 	return state == State.LINE
@@ -80,7 +80,7 @@ func wait_for_food(order: Dictionary, place: int, seat: Dictionary) -> void:
 	if not is_equal_approx(seat_aisle.y, MAIN_AISLE_Y):
 		path.append(seat_aisle)
 	path.append(wait_point)
-	route.assign(path)
+	route.assign(PackedVector2Array(path))
 
 func _sit() -> void:
 	if seated:
@@ -92,7 +92,7 @@ func _sit() -> void:
 func _start_departure() -> void:
 	state = State.EXIT
 	if slot >= 0:
-		route.assign([Vector2(reaction_point.x, MAIN_AISLE_Y), Vector2(495, 245), Vector2(495, 155)])
+		route.assign(PackedVector2Array([Vector2(reaction_point.x, MAIN_AISLE_Y), Vector2(495, 245), Vector2(495, 155)]))
 	queue_redraw()
 
 func reaction_pending() -> bool:
@@ -101,12 +101,7 @@ func reaction_pending() -> bool:
 func _walk_to_reaction() -> void:
 	if meal:
 		meal.queue_free()
-	if seated or route.is_empty():
-		route.assign([seat_aisle])
-	else:
-		# A ticket can expire while its customer is still approaching the booth.
-		route.pop_back()
-	route.append(reaction_point)
+	route.redirect(seat_aisle, reaction_point, seated)
 	seated = false
 	collision_layer = 4
 	state = State.WALK_TO_REACTION
@@ -117,7 +112,10 @@ func react(happy: bool) -> void:
 		return
 	pleased = happy
 	Audio.cue("handoff" if happy else "grumble")
-	reaction_comment = Audio.customer_voice(happy)
+	if happy and Session.current_day == 0 and not Session.endless_mode and number in [2, 4]:
+		reaction_comment = "Convict\nSara Duterte"
+	else:
+		reaction_comment = Audio.customer_voice(happy)
 	if seated and ticket.get("status") in ["Served", "Disappointed"]:
 		state = State.EAT
 		eating_left = EAT_SECONDS
@@ -147,9 +145,8 @@ func _physics_process(delta: float) -> void:
 	if state == State.LINE:
 		line_patience -= delta
 		if line_patience <= 0:
-			route.clear()
 			var aisle_y := maxf(215, position.y)
-			route.assign([Vector2(position.x, aisle_y), Vector2(430, aisle_y), Vector2(430, 215), Vector2(495, 215), Vector2(495, 155)])
+			route.assign(PackedVector2Array([Vector2(position.x, aisle_y), Vector2(430, aisle_y), Vector2(430, 215), Vector2(495, 215), Vector2(495, 155)]))
 			release_line_x = position.x - 32
 			react(false)
 		queue_redraw()
@@ -163,7 +160,7 @@ func _physics_process(delta: float) -> void:
 			_start_departure()
 		return
 	if not route.is_empty():
-		var step := position.direction_to(route[0]) * minf(speed * delta, position.distance_to(route[0]))
+		var step := position.direction_to(route.front()) * minf(speed * delta, position.distance_to(route.front()))
 		# Customer paths and the two doorway lanes are authored against the room's solid footprints.
 		position += step
 		if position.x <= release_line_x:
@@ -171,8 +168,8 @@ func _physics_process(delta: float) -> void:
 			abandoned_line.emit(self)
 		if not step.is_zero_approx():
 			animate(step)
-		if position.distance_squared_to(route[0]) < 0.01:
-			route.pop_front()
+		if position.distance_squared_to(route.front()) < 0.01:
+			route.advance()
 			if route.is_empty() and state == State.WALK_TO_REACTION:
 				_start_reaction()
 	else:

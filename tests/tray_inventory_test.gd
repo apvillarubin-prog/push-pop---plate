@@ -84,6 +84,11 @@ func cross_door(to_kitchen: bool) -> void:
 	var panel: Control = game.hud.satisfaction_panel
 	var stars: Control = game.hud.star_panel
 	var stats: Control = game.hud.get_node("HudRoot/StatsHUD")
+	var belt: Control = game.hud.tray_belt
+	var hint: Control = game.hud.hint_panel
+	var portal: Control = (game.kitchen if to_kitchen else game.diner).get_node("PortalGlow")
+	if to_kitchen:
+		check(belt.bell_button.disabled, "The HUD bell is disabled in the kitchen")
 	var window := get_window()
 	var original_size := window.size
 	var original_time := Session.time_left
@@ -97,16 +102,21 @@ func cross_door(to_kitchen: bool) -> void:
 			and not bounds.intersects(screen_rect(stars, Rect2(Vector2.ZERO, stars.size)))
 			and not bounds.intersects(screen_rect(stats, Rect2(Vector2.ZERO, stats.size))),
 			"Satisfaction panel fits in rush at %s" % dimensions)
+		var belt_rect := screen_rect(belt, Rect2(Vector2.ZERO, belt.size))
+		var portal_rect := screen_rect(portal, Rect2(Vector2.ZERO, portal.size))
+		check(is_equal_approx(belt.position.x + belt.size.x, Display.DESIGN_SIZE.x - belt.RIGHT_INSET)
+			and get_viewport().get_visible_rect().encloses(belt_rect.grow(2))
+			and belt_rect.position.x > portal_rect.end.x
+			and not belt_rect.intersects(screen_rect(hint, Rect2(Vector2.ZERO, hint.size))),
+			"Tray stays in the bottom-right corner and clears the service entrance at %s" % dimensions)
+		if game.touch_controls:
+			for pad in game.touch_controls.get_children():
+				var pad_panel: Panel = pad.get_child(0)
+				check(not belt_rect.intersects(screen_rect(pad_panel, Rect2(Vector2.ZERO, pad_panel.size))),
+					"Tray clears the touch controls at %s" % dimensions)
 	window.size = original_size
 	Session.time_left = original_time
 	await get_tree().process_frame
-	var belt: Control = game.hud.tray_belt
-	var hint: Control = game.hud.hint_panel
-	var belt_rect := screen_rect(belt, Rect2(Vector2.ZERO, belt.size))
-	check(is_equal_approx(belt.position.x + belt.size.x / 2.0, Display.DESIGN_SIZE.x / 2.0)
-		and get_viewport().get_visible_rect().encloses(belt_rect)
-		and not belt_rect.intersects(screen_rect(hint, Rect2(Vector2.ZERO, hint.size))),
-		"Larger belt stays centered, on-screen, and clear of the hint")
 
 
 func screen_rect(item: CanvasItem, bounds: Rect2) -> Rect2:
@@ -224,6 +234,10 @@ func test_trip() -> void:
 		return
 	game.cleaning.event_in = 0.0
 	await get_tree().process_frame
+	if game.cleaning.tree != null:
+		# Keep the spill active without placing a cleaning target beside the test customers.
+		var locations: Array = game.cleaning.LOCATIONS
+		game.cleaning.spots = [locations[3], locations[5], locations[9]]
 	await cross_door(true)
 	check(game.cleaning.tree != null, "Cleaning event stays active while the chef cooks and serves")
 	check(belt.position == original_position, "Belt keeps the same anchor in the kitchen")

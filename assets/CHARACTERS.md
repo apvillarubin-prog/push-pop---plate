@@ -20,6 +20,12 @@
 
 The chef also uses [chef_expressions.png](characters/chef_expressions.png). Each shift shuffles the customer sheets and uses each sheet at most once. Customers keep their assigned sheet through departure.
 
+## Adding a chef skin
+
+Use [new_chef.tres](characters/new_chef.tres) as the SpriteFrames template. Keep its 128×128 atlas regions, frame order, animation timing, alignment and expression placement. The chef uses idle, walk_down, walk_left, walk_right, walk_up, happy and angry. The expression overlay shares the original sheet coordinates.
+
+Register a stable ID in [chef_skins.cpp](../native/src/chef_skins.cpp) with the sheet, SpriteFrames, tint, rarity, description, unlock method, Petot price and earliest day. The current variants reuse the default resources. Import any new assets, include them in exports and rebuild the extension. The wardrobe and Mystery Pot read the catalog directly. See [reward registration](../docs/hash_table.md#register-a-reward) for achievement goals and thresholds. Customer sheets use a different layout.
+
 ## Adding a customer
 
 Place a `customer*.png` file in `assets/characters/diner_cast/` and import it in Godot. From the project root run `godot --headless --script tools/index_customers.gd` to refresh the sheet list. The indexer detects 12 or 16 columns independently for each of nine equal-height rows. Extra cells are ignored.

@@ -58,7 +58,11 @@ func _ready() -> void:
 	rush_overlay = RUSH_OVERLAY.new()
 	add_child(rush_overlay)
 	hud.sync()
+	hud.tray_belt.can_select = _can_interact
 	hud.tray_belt.scan_requested.connect(_scan_from_belt)
+	hud.tray_belt.bell_requested.connect(_ring_bell_from_hud)
+	hud.tray_belt.interact_requested.connect(_interact)
+	hud.tray_belt.set_bell_bonus(diner.BELL_BONUS)
 	diner.shift_finished.connect(_finish_shift)
 	diner.delivery_requested.connect(_open_delivery)
 	Session.shift_timed_out.connect(_finish_shift)
@@ -66,8 +70,8 @@ func _ready() -> void:
 	Session.customer_resolved.connect(_on_customer_resolved)
 	if OS.has_feature("mobile") or "--touch-controls" in OS.get_cmdline_user_args():
 		touch_controls = preload("res://game/ui/touch_controls.gd").new()
-		touch_controls.connect("interact", _interact)
 		$Interface.add_child(touch_controls)
+		hud.tray_belt.set_touch_mode(true)
 	$Interface/Fade.color.a = 1.0
 	var intro_fade := create_tween()
 	intro_fade.tween_property($Interface/Fade,"color:a",0.0,0.24)
@@ -167,6 +171,7 @@ func _transition() -> void:
 		transitioning = false
 		return
 	in_kitchen = not in_kitchen
+	hud.tray_belt.set_kitchen(in_kitchen)
 	diner.visible = not in_kitchen
 	kitchen.visible = in_kitchen
 	diner.get_node("Solids").collision_layer = 0 if in_kitchen else 1
@@ -206,7 +211,7 @@ func _process(delta: float) -> void:
 	var can_interact := _can_interact()
 	var order_prompt: bool = diner.update_order_prompt(chef.position, can_interact and not in_kitchen,
 		touch_controls != null)
-	diner.set_bell_ready(can_interact and not in_kitchen and not order_prompt and diner.can_ring_bell(chef.position))
+	hud.tray_belt.set_bell_status(_bell_block_reason())
 	if not can_interact:
 		return
 	cleaning.tick(delta, in_kitchen)
@@ -234,7 +239,7 @@ func _process(delta: float) -> void:
 			hint = "Next order: %s — head to the %s." % [needed, STATION_NAMES[needed]]
 		elif not Session.hand.is_empty():
 			hint = "Take plate #%02d through the south service door." % Session.hand.order
-		elif Session.tray.count({}) < Session.TRAY_SIZE:
+		elif Session.carried_plate_count() > 0:
 			hint = "Choose a dish from the tray belt."
 		else:
 			hint = "Approach the next customer in the diner."
@@ -246,11 +251,11 @@ func _process(delta: float) -> void:
 			hint = "Bring plate #%02d to customer #%02d." % [Session.hand.order, Session.hand.customer]
 		elif hint.is_empty() and not Session.next_to_cook().is_empty():
 			hint = "Enter the kitchen through the south service door"
-		elif hint.is_empty() and Session.tray.count({}) < Session.TRAY_SIZE:
+		elif hint.is_empty() and Session.carried_plate_count() > 0:
 			hint = "Choose a dish from the tray belt."
 		elif hint.is_empty():
 			hint = "Approach the next customer."
-	var cleaning_hint := cleaning.hint_at(chef.position, in_kitchen)
+	var cleaning_hint := cleaning.hint_at(chef.position, in_kitchen, touch_controls != null)
 	if hint != BANANA_PICKUP_HINT:
 		if cleaning.message_left > 0.0:
 			hint = cleaning_hint
@@ -269,10 +274,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if ((event.keycode == KEY_Q or event.physical_keycode == KEY_Q) and Session.running and not station and not transitioning
 				and not get_tree().paused and not hud.tutorial_overlay.visible):
 			if Session.return_banana():
-				get_viewport().set_input_as_handled()
-				return
-			if Session.selected_slot == Session.SCANNER_SLOT:
-				cleaning.scan(in_kitchen)
 				get_viewport().set_input_as_handled()
 				return
 		var index := [KEY_1, KEY_2, KEY_3, KEY_4].find(event.keycode)
@@ -296,6 +297,18 @@ func _unhandled_input(event: InputEvent) -> void:
 func _scan_from_belt() -> void:
 	if _can_interact():
 		cleaning.scan(in_kitchen)
+
+func _bell_block_reason() -> String:
+	if in_kitchen:
+		return "Available in the diner"
+	if not _can_interact():
+		return "Bell unavailable"
+	return diner.bell_block_reason(chef.position)
+
+func _ring_bell_from_hud() -> void:
+	if _can_interact() and not in_kitchen:
+		diner.ring_bell(chef.position)
+	hud.tray_belt.set_bell_status(_bell_block_reason())
 
 func _interact() -> void:
 	if not _can_interact():
@@ -322,8 +335,6 @@ func _interact() -> void:
 			var hint: String = diner.prompt_at(chef.position)
 			if hint.begins_with("This plate belongs"):
 				Session.notice.emit(hint)
-			elif Session.selected_slot == Session.SCANNER_SLOT:
-				cleaning.scan(in_kitchen)
 
 func _use_smart_tray_pacing() -> bool:
 	return smart_tray_pacing and not Session.always_open_tray_trail

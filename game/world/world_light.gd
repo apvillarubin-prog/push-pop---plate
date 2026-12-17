@@ -51,7 +51,7 @@ var oven_baking := false
 var oven_flare := 0.0
 var active_well := -1
 var pan_motion := 0.0
-var basket_lifts: Array[int] = []
+var basket_lifts := KitchenQueue.new()
 var lift_well := -1
 var lift_left := 0.0
 var appliance_audio: Array[AudioStreamPlayer] = []
@@ -110,7 +110,7 @@ func stoke_oven() -> void:
 
 
 func queue_basket_lift(piece: int) -> void:
-	basket_lifts.append(piece % FRYER_WELLS.size())
+	basket_lifts.enqueue(piece % FRYER_WELLS.size())
 
 
 func _sync_appliance_audio(active: int) -> void:
@@ -156,7 +156,7 @@ func _update_appliances(delta: float) -> void:
 	if not panel_open:
 		lift_left = maxf(0.0, lift_left - delta)
 		if lift_left <= 0.0 and not basket_lifts.is_empty():
-			lift_well = basket_lifts.pop_front()
+			lift_well = basket_lifts.dequeue()
 			lift_left = BASKET_LIFT_TIME
 
 

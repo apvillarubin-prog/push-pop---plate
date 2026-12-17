@@ -5,6 +5,8 @@ enum State { INITIALIZING, INTRO, IDLE, INPUT_CONFIRMED, TRANSITION, MAIN_MENU }
 const MENU := preload("res://game/ui/Title.tscn")
 const Press := preload("res://game/ui/opening/press.gd")
 const INTRO_SECONDS := 6.0
+const CHEF_ENTRY_START := 2.92
+const CHEF_ENTRY_END := 3.35
 const EXIT_SECONDS := 1.08
 @export var chef_home := Vector2(1170,963)
 @export var chef_scale := .5
@@ -21,7 +23,7 @@ func _ready() -> void:
 	Session.running = false
 	position = Display.FRAME.position
 	scale = Vector2.ONE / Display.ART_SCALE
-	reduced_motion = reduced_motion or not Session.screen_shake or OS.get_cmdline_user_args().has("--reduced-motion")
+	reduced_motion = reduced_motion or OS.get_cmdline_user_args().has("--reduced-motion")
 	$Sweep.reduced = reduced_motion
 	state = State.INTRO
 	if reduced_motion:
@@ -55,7 +57,7 @@ func _input(event: InputEvent) -> void:
 			_render(0)
 		State.IDLE:
 			state = State.INPUT_CONFIRMED
-			$Chef.celebrate()
+			$Chef.snap()
 			$Lettering.frame(elapsed,.001,0,reduced_motion)
 
 
@@ -92,18 +94,21 @@ func _process(delta: float) -> void:
 func _render(delta: float) -> void:
 	var travel := smoothstep(.29,1.15,exit)
 	$Restaurant.frame(elapsed,travel,delta,reduced_motion)
-	var arrival := smoothstep(2.92,3.35,elapsed)
-	var follow := sin(maxf(0,elapsed-3.35)*19)*exp(-maxf(0,elapsed-3.35)*9)
-	$Chef.visible = arrival > 0
+	var arrival := 1.0 if reduced_motion else smoothstep(CHEF_ENTRY_START,CHEF_ENTRY_END,elapsed)
+	$Chef.visible = arrival > 0.0
 	$Chef.position = chef_home
 	$Chef.scale = Vector2.ONE*chef_scale
-	if not reduced_motion:
-		$Chef.position += Vector2(1060,-122)*(1.0-arrival) + Vector2(-22,7)*follow
-		$Chef.position += Vector2(-510,151)*travel
-		$Chef.rotation = .21*(1.0-arrival) - follow*.067
-		$Chef.scale *= 1.0 + (1.0-arrival)*1.15 + travel*.5 - follow*.047
+	if not reduced_motion and state == State.INTRO:
+		var remaining := 1.0 - arrival
+		var settle_age := maxf(0.0,elapsed-CHEF_ENTRY_END)
+		var settle := sin(settle_age*19.0) * exp(-settle_age*9.0)
+		$Chef.position += Vector2(1060,-122)*remaining + Vector2(-22,7)*settle
+		$Chef.rotation = .21*remaining - .067*settle
+		$Chef.scale *= 1.0 + 1.15*remaining - .047*settle
+	else:
+		$Chef.rotation = 0.0
 	if $Chef.visible:
-		$Chef.frame(delta,state == State.IDLE,reduced_motion)
+		$Chef.frame(delta,reduced_motion)
 	$Lettering.frame(elapsed,exit,delta,reduced_motion)
 	$Sweep.seek(smoothstep(.52,EXIT_SECONDS,exit))
 

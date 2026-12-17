@@ -1,7 +1,5 @@
 extends Node2D
 
-signal interact
-
 const UI = preload("res://game/ui/style.gd")
 
 func _ready() -> void:
@@ -9,8 +7,6 @@ func _ready() -> void:
 	add_pad(Vector2(31, 441), "◀", &"move_left")
 	add_pad(Vector2(133, 441), "▶", &"move_right")
 	add_pad(Vector2(82, 492), "▼", &"move_down")
-	var use := add_pad(Vector2(918, 473), "USE", &"", 100.0)
-	use.pressed.connect(func(): interact.emit())
 
 func add_pad(center: Vector2, caption: String, action: StringName, width := 56.0) -> TouchScreenButton:
 	var pad := TouchScreenButton.new()

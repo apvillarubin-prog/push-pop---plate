@@ -25,6 +25,7 @@ const NO_CELL := Vector2i(-1, -1)
 var puzzle := NativeTrayTrail.new()
 var ticket: Dictionary
 var still_current: Callable
+var chef_tint := Color.WHITE
 var chef_art: Texture2D
 var guest_art: Texture2D
 var food_art: Texture2D
@@ -46,6 +47,7 @@ func setup(order: Dictionary, chef_sprite: AnimatedSprite2D, guest_sprite: Anima
 		validate: Callable, first_delivery: bool) -> bool:
 	ticket = order
 	still_current = validate
+	chef_tint = chef_sprite.modulate
 	chef_art = chef_sprite.sprite_frames.get_frame_texture(&"idle", 0)
 	guest_art = guest_sprite.sprite_frames.get_frame_texture(&"idle", 0)
 	food_art = UI.dish_icon(ticket.dish)
@@ -281,7 +283,7 @@ func _draw_tile(tile: Dictionary, offset: Vector2, is_connected: bool) -> void:
 			board.draw_rect(Rect2(middle - extent, extent * 2), arrow_color)
 	match tile.kind:
 		"chef":
-			_draw_actor(chef_art, center, 88)
+			_draw_actor(chef_art, center, 88, chef_tint)
 		"customer":
 			_draw_actor(TABLE, center + Vector2(0, 11), 90)
 			_draw_actor(guest_art, center - Vector2(0, 18), 84)
@@ -294,7 +296,7 @@ func _draw_path_leg(center: Vector2, direction: Vector2, width: int, color: Colo
 	board.draw_rect(Rect2(tail - half, edge - tail + half * 2).abs(), color)
 
 
-func _draw_actor(texture: Texture2D, center: Vector2, span: float) -> void:
+func _draw_actor(texture: Texture2D, center: Vector2, span: float, tint := Color.WHITE) -> void:
 	var dimensions := texture.get_size()
 	var fit := dimensions * span / maxf(dimensions.x, dimensions.y)
-	board.draw_texture_rect(texture, Rect2(center - fit / 2.0, fit), false)
+	board.draw_texture_rect(texture, Rect2(center - fit / 2.0, fit), false, tint)

@@ -35,6 +35,8 @@ func _ready() -> void:
 	gameplay_chef.remove_child(chef_sprite)
 	gameplay_chef.free()
 	chef.add_child(chef_sprite)
+	Session.ChefArt.apply(chef_sprite, Session.chef_skins.current())
+	Session.chef_skin_changed.connect(_refresh_chef)
 	add_child(chef)
 	for dish in DISHES:
 		var guest := AnimatedSprite2D.new()
@@ -184,3 +186,7 @@ func _process(_delta: float) -> void:
 		&"walk_up":
 			hand = Vector2(11, -32)
 	tray.position = hand + Vector2(0, chef_sprite.frame % 2 * 2)
+
+
+func _refresh_chef() -> void:
+	Session.ChefArt.apply(chef_sprite, Session.chef_skins.current())

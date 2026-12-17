@@ -2,6 +2,7 @@ extends Node
 
 signal orders_changed
 signal stats_changed
+signal chef_skin_changed
 signal customer_resolved(customer_id: int, happy: bool)
 signal notice(message: String)
 signal achievement_unlocked(title: String)
@@ -14,14 +15,16 @@ signal rush_ended
 signal final_seconds_beat(phase: float)
 
 const Job = preload("res://game/model/cooking_job.gd")
+const ChefArt = preload("res://game/world/chef_art.gd")
 const SAVE_PATH := "user://save_data.cfg"
 const BANANA := "Banana"
 const PUNCH_REWARD := 26
 const CRITICAL_SECONDS := 10.0
 const WARNING_INTERVAL := 2.0
 const MAX_SATISFACTION := 100
-const TRAY_SIZE := 3
+const TRAY_SIZE := NativePlateTray.CAPACITY
 const SCANNER_SLOT := -1
+const SCANNER_RECHARGE_SECONDS := 5.0
 const INVENTORY_SIZE := TRAY_SIZE + 1
 const SPEED_TIP_TIME := {Job.BURGER: 17.0, Job.CHICKEN: 19.0, Job.PIZZA: 22.5}
 const SPEED_TIP_LEVEL_ALLOWANCE := [0.0, 0.3, 0.8, 1.0, 1.3, 1.5]
@@ -107,14 +110,19 @@ const LEVELS := [
 
 var save_path := SAVE_PATH
 var orders := KitchenQueue.new()
-var tray: Array[Dictionary] = [{}, {}, {}]
+var _plate_tray := NativePlateTray.new()
+var tray: Array[Dictionary]:
+	get:
+		return _plate_tray.snapshot()
+	set(value):
+		_plate_tray.assign(value)
 var selected_slot := -1
 var scanner_cooldown := 0.0
 var scanner_equipped := false
 var delivery_order := 0
 var hand: Dictionary:
 	get:
-		return tray[selected_slot] if selected_slot >= 0 else {}
+		return _plate_tray.plate_at(selected_slot)
 var next_id := 1
 var clock := 0.0
 var shift_duration := 300.0
@@ -146,6 +154,7 @@ var current_day := 0
 var unlocked_day := 1
 var level_stars: Array[int] = [0, 0, 0, 0, 0, 0]
 var total_petot := 0
+var chef_skins := NativeChefSkins.new()
 var best_endless_score := 0
 var best_endless_served := 0
 var tutorial_seen := false
@@ -266,7 +275,7 @@ func take_order(customer: int, food: String, remaining := -1.0, slot := -1, arch
 	_mark_next_to_cook()
 	orders_changed.emit()
 	if food != BANANA:
-		notice.emit("#%02d %s · %s" % [ticket.id, food, ticket.recipe])
+		notice.emit("#%02d %s ordered" % [ticket.id, food])
 	return ticket
 
 
@@ -301,7 +310,7 @@ func banana_order() -> Dictionary:
 
 func pick_up_banana() -> bool:
 	var ticket := banana_order()
-	var index := tray.find({})
+	var index := _plate_tray.first_empty()
 	if ticket.is_empty() or index < 0 or delivery_order != 0 or get_tree().paused:
 		return false
 	scanner_equipped = false
@@ -330,11 +339,11 @@ func _mark_next_to_cook() -> void:
 
 
 func tray_full() -> bool:
-	return tray.find({}) == -1
+	return _plate_tray.first_empty() == -1
 
 
 func carried_plate_count() -> int:
-	return TRAY_SIZE - tray.count({})
+	return _plate_tray.carried_count()
 
 
 func mark_first_delivery_done() -> void:
@@ -345,7 +354,7 @@ func mark_first_delivery_done() -> void:
 
 func select_slot(index: int) -> bool:
 	if (not running or time_left <= 0.0 or delivery_order != 0 or get_tree().paused
-			or index < SCANNER_SLOT or index >= tray.size()):
+			or index < SCANNER_SLOT or index >= TRAY_SIZE):
 		return false
 	scanner_equipped = index == SCANNER_SLOT
 	if index != selected_slot:
@@ -456,10 +465,10 @@ func warning_phase() -> float:
 
 
 func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
-	var index := tray.find({})
+	var index := _plate_tray.first_empty()
 	if index == -1 or not running or not is_same(ticket, next_to_cook()):
 		return
-	var first_plate := tray.count({}) == TRAY_SIZE
+	var first_plate := carried_plate_count() == 0
 	if first_plate and not scanner_equipped:
 		selected_slot = index
 	_store_ticket(ticket, quality, index)
@@ -470,7 +479,7 @@ func _plate_ticket(ticket: Dictionary, quality: bool) -> void:
 
 func _store_ticket(ticket: Dictionary, quality: bool, index: int) -> void:
 	ticket.status = "Ready"
-	tray[index] = {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality}
+	_plate_tray.store(index, {"order": ticket.id, "customer": ticket.customer, "dish": ticket.dish, "quality": quality})
 	_mark_next_to_cook()
 	inventory_changed.emit()
 
@@ -623,19 +632,12 @@ func _resolve(ticket: Dictionary, happy: bool, status: String, puzzle_bonus := f
 
 
 func _remove_plate(id: int) -> void:
-	for index in tray.size():
-		if tray[index].get("order") != id:
-			continue
-		tray[index] = {}
-		if selected_slot == index:
-			selected_slot = -1
-			for step in range(1, tray.size()):
-				var next := (index + step) % tray.size()
-				if not tray[next].is_empty():
-					selected_slot = next
-					break
-		inventory_changed.emit()
+	var index := _plate_tray.remove_order(id)
+	if index < 0:
 		return
+	if selected_slot == index:
+		selected_slot = _plate_tray.next_occupied(index)
+	inventory_changed.emit()
 
 
 func stars_for_points(points: int) -> int:
@@ -695,11 +697,75 @@ func mark_tip_seen(tip_id: String) -> bool:
 	return true
 
 
+func chef_progress() -> Dictionary:
+	var stars := 0
+	for earned in level_stars:
+		stars += earned
+	return {"day": unlocked_day, "stars": stars, "delivery": int(first_delivery_done), "punch": int(punch_unlocked)}
+
+
+func claim_chef_reward(id: String) -> bool:
+	if not ChefArt.frames(chef_skins.get_skin(id)):
+		return false
+	var previous := chef_skins.save_state()
+	if not chef_skins.claim_reward(id, chef_progress()):
+		return false
+	# Commit ownership before any presentation, including skip or scene exit.
+	if save_progress() != OK:
+		chef_skins.restore(previous)
+		return false
+	stats_changed.emit()
+	return true
+
+
+func mark_skin_seen(id: String) -> bool:
+	var previous := chef_skins.save_state()
+	if not chef_skins.mark_seen(id):
+		return false
+	if save_progress() != OK:
+		chef_skins.restore(previous)
+		return false
+	return true
+
+
+func unlock_chef_skin(id: String) -> bool:
+	if chef_skins.get_skin(id).get("method") == "milestone":
+		return claim_chef_reward(id)
+	if not ChefArt.frames(chef_skins.get_skin(id)):
+		return false
+	var previous := chef_skins.save_state()
+	var balance := chef_skins.unlock(id, total_petot, unlocked_day)
+	if balance < 0:
+		return false
+	var old_balance := total_petot
+	total_petot = balance
+	if save_progress() != OK:
+		total_petot = old_balance
+		chef_skins.restore(previous)
+		return false
+	stats_changed.emit()
+	return true
+
+
+func equip_chef_skin(id: String) -> bool:
+	if not ChefArt.frames(chef_skins.get_skin(id)):
+		return false
+	var previous := chef_skins.save_state()
+	if not chef_skins.equip(id):
+		return false
+	if save_progress() != OK:
+		chef_skins.restore(previous)
+		return false
+	chef_skin_changed.emit()
+	return true
+
+
 func save_progress() -> Error:
 	var cfg := _settings_config()
 	cfg.set_value("progress", "unlocked_day", unlocked_day)
 	cfg.set_value("progress", "level_stars", level_stars)
 	cfg.set_value("progress", "total_petot", total_petot)
+	cfg.set_value("progress", "chef_skins", chef_skins.save_state())
 	cfg.set_value("progress", "best_endless_score", best_endless_score)
 	cfg.set_value("progress", "best_endless_served", best_endless_served)
 	cfg.set_value("progress", "tutorial_seen", tutorial_seen)
@@ -748,6 +814,10 @@ func _read_progress(cfg: ConfigFile) -> void:
 		for i in LEVELS.size():
 			level_stars[i] = clampi(int(saved_stars[i]), 0, 3)
 	total_petot = maxi(0, int(cfg.get_value("progress", "total_petot", 0)))
+	chef_skins.restore(cfg.get_value("progress", "chef_skins", {}))
+	if not ChefArt.frames(chef_skins.current()):
+		chef_skins.equip("default")
+	chef_skin_changed.emit()
 	best_endless_score = maxi(0, int(cfg.get_value("progress", "best_endless_score", 0)))
 	best_endless_served = maxi(0, int(cfg.get_value("progress", "best_endless_served", 0)))
 	tutorial_seen = bool(cfg.get_value("progress", "tutorial_seen", false))

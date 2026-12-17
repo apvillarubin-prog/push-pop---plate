@@ -30,8 +30,8 @@ theme = ExtResource("theme_hud")
 layout_mode = 0
 offset_left = 56.0
 offset_top = 48.0
-offset_right = 1088.0
-offset_bottom = 260.0
+offset_right = 376.0
+offset_bottom = 386.0
 mouse_filter = 2
 
 [node name="QueueBadge" type="PanelContainer" parent="HudRoot/OrderQueueArea"]
@@ -45,16 +45,17 @@ theme_type_variation = &"QueueBadge"
 [node name="QueueLabel" type="Label" parent="HudRoot/OrderQueueArea/QueueBadge"]
 layout_mode = 2
 theme_type_variation = &"PromptLabel"
+theme_override_font_sizes/font_size = 18
 text = "ORDER QUEUE"
 horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="EmptyQueueCard" type="PanelContainer" parent="HudRoot/OrderQueueArea"]
-custom_minimum_size = Vector2(264, 56)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 0
-offset_top = 59.0
-offset_right = 264.0
-offset_bottom = 115.0
+anchor_right = 1.0
+offset_top = 58.0
+offset_bottom = 106.0
 mouse_filter = 2
 theme_type_variation = &"TicketCard"
 
@@ -65,12 +66,12 @@ text = "NO ACTIVE ORDERS"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="TicketsRow" type="Control" parent="HudRoot/OrderQueueArea"]
+[node name="TicketStack" type="VBoxContainer" parent="HudRoot/OrderQueueArea"]
 layout_mode = 0
-offset_top = 59.0
-offset_right = 1032.0
-offset_bottom = 195.0
+anchor_right = 1.0
+offset_top = 58.0
 mouse_filter = 2
+theme_override_constants/separation = 8
 
 [node name="StatsHUD" type="HBoxContainer" parent="HudRoot"]
 layout_mode = 0

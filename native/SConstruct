@@ -1,3 +1,5 @@
+from os.path import splitext
+
 env = SConscript("godot-cpp/SConstruct")
 
 library_prefix = "lib" if env["platform"] == "android" else ""
@@ -7,8 +9,12 @@ if env["platform"] == "windows" and env["use_mingw"]:
 elif env["platform"] == "android":
     env.Append(LINKFLAGS=["-static-libstdc++"])
 
-objects = env.SharedObject(
-    target="src/register_types" + env["suffix"] + env["SHOBJSUFFIX"],
-    source="src/register_types.cpp",
-)
+env.Append(CPPPATH=[Dir("../src")])
+objects = [
+    env.SharedObject(
+        target=splitext(source.path)[0] + env["suffix"] + env["SHOBJSUFFIX"],
+        source=source,
+    )
+    for source in sorted(Glob("src/*.cpp"), key=lambda file: file.path)
+]
 Default(env.SharedLibrary(target=library_name, source=objects, SHLIBPREFIX=""))
