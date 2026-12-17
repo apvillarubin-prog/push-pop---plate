@@ -276,10 +276,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			if Session.return_banana():
 				get_viewport().set_input_as_handled()
 				return
-			if Session.selected_slot == Session.SCANNER_SLOT:
-				cleaning.scan(in_kitchen)
-				get_viewport().set_input_as_handled()
-				return
 		var index := [KEY_1, KEY_2, KEY_3, KEY_4].find(event.keycode)
 		if index == -1:
 			index = [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4].find(event.keycode)
@@ -339,8 +335,6 @@ func _interact() -> void:
 			var hint: String = diner.prompt_at(chef.position)
 			if hint.begins_with("This plate belongs"):
 				Session.notice.emit(hint)
-			elif Session.selected_slot == Session.SCANNER_SLOT:
-				cleaning.scan(in_kitchen)
 
 func _use_smart_tray_pacing() -> bool:
 	return smart_tray_pacing and not Session.always_open_tray_trail

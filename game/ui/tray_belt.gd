@@ -291,7 +291,7 @@ func _update_scanner() -> void:
 	elif remaining > 0.0:
 		caption = "%ds" % ceili(remaining)
 	elif Session.selected_slot == Session.SCANNER_SLOT:
-		caption = "TAP TO SCAN" if _touch_mode else "Q  SCAN"
+		caption = "TAP TO SCAN" if _touch_mode else "CLICK TO SCAN"
 	captions[0].text = caption
 	var charge := clampf(1.0 - remaining / Session.SCANNER_RECHARGE_SECONDS, 0.0, 1.0)
 	_scanner_meter.size.x = 0.0 if _in_kitchen else roundf(charge * METER_WIDTH)

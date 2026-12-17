@@ -5,7 +5,8 @@ enum State { INITIALIZING, INTRO, IDLE, INPUT_CONFIRMED, TRANSITION, MAIN_MENU }
 const MENU := preload("res://game/ui/Title.tscn")
 const Press := preload("res://game/ui/opening/press.gd")
 const INTRO_SECONDS := 6.0
-const CHEF_REVEAL_SECONDS := 2.97
+const CHEF_ENTRY_START := 2.92
+const CHEF_ENTRY_END := 3.35
 const EXIT_SECONDS := 1.08
 @export var chef_home := Vector2(1170,963)
 @export var chef_scale := .5
@@ -93,9 +94,19 @@ func _process(delta: float) -> void:
 func _render(delta: float) -> void:
 	var travel := smoothstep(.29,1.15,exit)
 	$Restaurant.frame(elapsed,travel,delta,reduced_motion)
-	$Chef.visible = elapsed >= CHEF_REVEAL_SECONDS
+	var arrival := 1.0 if reduced_motion else smoothstep(CHEF_ENTRY_START,CHEF_ENTRY_END,elapsed)
+	$Chef.visible = arrival > 0.0
 	$Chef.position = chef_home
 	$Chef.scale = Vector2.ONE*chef_scale
+	if not reduced_motion and state == State.INTRO:
+		var remaining := 1.0 - arrival
+		var settle_age := maxf(0.0,elapsed-CHEF_ENTRY_END)
+		var settle := sin(settle_age*19.0) * exp(-settle_age*9.0)
+		$Chef.position += Vector2(1060,-122)*remaining + Vector2(-22,7)*settle
+		$Chef.rotation = .21*remaining - .067*settle
+		$Chef.scale *= 1.0 + 1.15*remaining - .047*settle
+	else:
+		$Chef.rotation = 0.0
 	if $Chef.visible:
 		$Chef.frame(delta,reduced_motion)
 	$Lettering.frame(elapsed,exit,delta,reduced_motion)

@@ -2,7 +2,7 @@ extends Node2D
 
 signal spill_spawned
 
-const ALERT := "The restaurant is starting to get dirty! Equip your scanner [1] and press [Q] to find the source."
+const ALERT := "The restaurant is starting to get dirty! Use the scanner on your belt to find the source."
 const COLORS := [Color("#ff626e"), Color("#ffc45f"), Color("#62e9ff")]
 # Visible spill, interaction point, and optional bend from the center aisle.
 const AISLE := Vector2(495, 267)
@@ -147,7 +147,7 @@ func hint_at(point: Vector2, in_kitchen: bool, touch := false) -> String:
 	if tree and not in_kitchen and Session.selected_slot == Session.SCANNER_SLOT:
 		if touch:
 			return "Tap the scanner to reveal spills."
-		return "Press [Q] to scan the diner for spills."
+		return "Click the scanner to reveal spills."
 	return ""
 
 
