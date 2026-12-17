@@ -348,7 +348,7 @@ To preserve an accurate historical baseline, the following implemented states, g
 
 ## 13. AI Usage and Transparency Disclosure
 
-During the development of **Version 1.0**, Team Capsicum selectively used generative AI for certain visual sprites and an experimental editor utility solely due to strict schedule and submission time constraints for the CMSC 123 final project.
+During the development of **Version 1.0**, Team Capsicum selectively used generative AI for certain visual sprites, base room backgrounds, and UI/UX implementation assistance solely due to strict schedule and submission time constraints for the CMSC 123 final project.
 
 ### Where AI Was Used in Version 1.0
 
@@ -356,11 +356,11 @@ During the development of **Version 1.0**, Team Capsicum selectively used genera
 | --- | --- | --- |
 | **Customer & Splash Sprites** (`assets/characters/diner_cast/`, `assets/title/`) | Generative AI was used under time constraints to produce selected sprites, including the `2720×1530` customer cast sheets (`customer1.png`–`customer9.png`, `customer-10.png`–`customer-14.png`) and opening splash artwork (`restaurant.jpg`, `chef.png`, `team.png` — accounting for the `"TEAM CAPSCICUM"` raster lettering quirk noted in Section 11). | Sliced, auto-indexed (`tools/index_customers.gd` for 12/16-column row detection), and wired into runtime `SpriteFrames`, blink loops, and HUD head portraits via `game/world/customer_art.gd` and `game/ui/opening/`. |
 | **Base Room Background Plates** (`assets/sprites/ui/main_menu_diner_bg.png`, `assets/sprites/ui/kitchen_bg.png`) | Both `1376×768` base background PNGs contain embedded IPTC/XMP provenance metadata (`"Made with Google AI"`, `trainedAlgorithmicMedia`). | Paired with hand-authored collision geometry, the `booth_finish.gdshader` GLSL surface shader, and procedural GDScript pixel rendering (`dining_room_art.gd`, `world_light.gd`) for daily themes, counters, windows, weather, and animated appliances. |
-| **Experimental Editor Addon** (`addons/gd_to_cpp/`) | The optional *GDScript to C++* Godot editor plugin lists `author="Codex"` in `addons/gd_to_cpp/plugin.cfg`. | Included strictly as an editor-time C++ draft scaffolding helper; it is not executed by the runtime game. |
+| **UI / UX Implementation Assistance** (`game/ui/`) | AI assisted with building and refining UI/UX screens, layouts, and visual polish under project time constraints. | Integrated into Godot scenes (`HUD.tscn`, `Title.tscn`, `LevelSelect.tscn`, `Wardrobe.tscn`, `MysteryPot.tscn`, `PauseMenu.tscn`, `ShiftResults.tscn`) alongside `Session` state and `Audio` cues. |
 
 ### Human-Engineered & Procedural Systems
 
-All core game design, C++17 Abstract Data Types (`src/adt/`, `native/src/`), GDScript gameplay and UI systems (`game/`), procedural pixel VFX (`pixel_fx.gd`, `reward_pot.gd`), custom tabular font generation (`tools/generate_hud_font.py`), procedural WAV music and SFX synthesis (`tools/render_diner_music.py`, `tools/render_diner_effects.py`), and the automated Godot/C++ test suite (`tests/`) were engineered, integrated, and verified for the project.
+The core C++17 Abstract Data Type (ADT) implementations (`src/adt/`, `native/src/`) were written mostly by the team, alongside the core game design, world/station logic (`game/world/`, `game/stations/`), procedural pixel VFX (`pixel_fx.gd`, `reward_pot.gd`), custom tabular font generation (`tools/generate_hud_font.py`), procedural WAV music and SFX synthesis (`tools/render_diner_music.py`, `tools/render_diner_effects.py`), and the automated Godot/C++ test suite (`tests/`).
 
 ---
 

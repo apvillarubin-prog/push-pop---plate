@@ -1,6 +1,6 @@
-# Push Pop & Plate
+# Push, Pop & Plate
 
-- A single-player 2D pixel-art cooking puzzle game about a bell pepper chef running a busy diner. Axel, Zhea Kathreen, Lester Shane, and Neiljan of Team Capsicum built it for their CMSC 123 (Data Structures and Algorithms) final project in Godot 4.7 with C++17 (GDExtension).
+- **Version 1.0 (Initial Release)** — A single-player 2D pixel-art cooking puzzle game about a bell pepper chef running a busy diner, serving as the official Version 1.0 baseline for future Version 2.0 development. Axel, Zhea Kathreen, Lester Shane, and Neiljan of Team Capsicum built it for their CMSC 123 (Data Structures and Algorithms) final project in Godot 4.7 with C++17 (GDExtension).
 
 ## Description about the Game
 
@@ -18,13 +18,13 @@ The campaign spans six timed shifts, from **Cozy Diner** to **Final Shift**, wit
    ```
 
 2. Import [project.godot](project.godot) in Godot and press **F5** after the assets finish importing.
-3. At **Press Any Key**, press a key or gamepad button, click, or tap to open the main menu. The same inputs can skip the team video and title animation. Choose **Play → Day 1 · Cozy Diner** to start the tutorial.
+3. At **Press Any Key**, press a key or gamepad button, click, or tap to open the main menu. The same inputs can skip the opening title animation. Choose **Play → Day 1 · Cozy Diner** to start the tutorial.
 
 ### During a shift
 
 - **Take orders at the register.** Use the prompt for the customer at the front of the line. Up to three customers can wait in line and three accepted orders can be active.
 - **Cook the oldest unfinished ticket.** Walk through the south service door to the kitchen and use the station for the ticket marked **NEXT**. Each finished dish fills an open tray slot. Closing a station preserves puzzle progress while the shift, patience, and active cooking timers continue.
-- **Deliver ready plates in any order.** Select a plate and return to its customer. When **Tray Trail** opens, slide adjacent tiles into the empty space and line up arrows and edge markings to connect the chef to the table. Canceling keeps the plate while its ticket is active. Delivery or expiry clears that ticket's slot.
+- **Deliver ready plates in any order.** Select a plate and return to its customer. Under **Smart Tray Pacing**, **Tray Trail** opens on your first delivery, during Rush, while carrying 2 or more plates, or while diner spills are active (calm single-plate deliveries hand off directly at the table). When **Tray Trail** opens, slide adjacent tiles into the empty space and line up arrows and edge markings to connect the chef to the table. Canceling keeps the plate while its ticket is active. Delivery or expiry clears that ticket's slot.
 
 | Station | What to do |
 | --- | --- |
@@ -34,8 +34,10 @@ The campaign spans six timed shifts, from **Cozy Diner** to **Final Shift**, wit
 
 ### Scoring and progression
 
-- Fast deliveries earn tips, and consecutive successful orders build a combo. Halfway Rush doubles food and cleaning points. Serving guests and finishing early can earn a time bonus.
+- Fast deliveries earn tips, and consecutive successful orders build a combo. **Halfway Rush** (and 30-second **Rush Surges** every 90 seconds in Endless Night Shift) doubles food and cleaning points. Ringing the **Service Bell** (`+15` base points) calls the next guest early, and finishing a campaign shift early after serving guests earns a time bonus.
+- From Day 3 onward, **Customer Archetypes** join the line: **Regular** (standard patience and payouts), **Commuter (`FAST`)** (shorter patience, 2× speed tip, and extra Petot), and **Critic (`CRITIC`)** (bonus points, restores satisfaction to 100%, and grants a `+10%` boost to the next resolved dish, with a higher satisfaction penalty if expired).
 - Scan to reveal spills for three seconds. Clean the outer spills first, then work toward the source. Spills and expired tickets lower satisfaction, which affects the points you earn.
+- **Endless Night Shift** (unlocked after clearing Day 6 with at least one star) continues until 3 orders expire or abandon the line, or satisfaction reaches 0%.
 - Unlocked days, stars, Petot, Endless Night Shift records, the hidden Day 1 achievement, and preferences are saved locally.
 
 ## Controls
@@ -45,9 +47,10 @@ The campaign spans six timed shifts, from **Cozy Diner** to **Final Shift**, wit
 | Move | **WASD** or arrow keys | On-screen arrows |
 | Take orders, use stations, deliver, or clean | **E** | **USE** |
 | Call the next guest from the register | Click **Ring Bell** in the service panel | Tap **Ring Bell** in the service panel |
-| Select a plate | **2–4** or click its tray slot | Tap its tray slot |
-| Scan for spills in the diner | Select **1**, then press **Q**. You can also click slot **1** when selected or press **E** when no other interaction takes priority. | Tap slot **1** to select it, then tap it again or press **USE** when no other interaction takes priority. |
-| Use cooking controls and move puzzle pieces | Click buttons, drag burger layers, and click or drag Tray Trail tiles | Tap buttons, drag burger layers, and tap or drag Tray Trail tiles |
+| Select a plate | **2–4** (or Numpad **2–4**) or click its tray slot | Tap its tray slot |
+| Scan for spills in the diner | Select **1** (or Numpad **1**), then press **Q**. You can also click slot **1** when selected or press **E** when no other interaction takes priority. | Tap slot **1** to select it, then tap it again or press **USE** when no other interaction takes priority. |
+| Use cooking controls and move puzzle pieces | Click buttons, press **Space** to Bake Front / Lift Front, drag burger layers, and click or drag Tray Trail tiles | Tap buttons, drag burger layers, and tap or drag Tray Trail tiles |
+| Cancel burger drag / return Day 1 Banana | **Q** (or **Esc** to cancel a burger drag) | — |
 | Close a station or Tray Trail | **Esc** or the close button | Close button |
 | Pause or resume a shift | **P**, **Esc** outside a station, or the HUD pause button | HUD pause button |
 | Toggle fullscreen | **F11** or the main menu's **Settings** | — |
@@ -58,7 +61,7 @@ Open **Chef Wardrobe** from the main menu. Filter by rarity or ownership, select
 
 Classic Pepper starts equipped. Mint Pepper costs 25 banked Petot. Golden Pepper costs 100 Petot once Day 6 opens. Review the price and remaining balance before choosing **Buy**. Choose **Equip** separately to wear an owned skin. Purchases and equipment save immediately. Resetting progress clears both.
 
-The six variants tint the original chef and expressions. Select a card to clear its NEW marker. The progress bar marks each quarter of the collection. The title diner, restaurant and Tray Trail share the equipped appearance. Skins have no effect on movement, scoring or cooking.
+The collection includes **7 skins total**: Classic Pepper (equipped by default) plus 6 tinted variants (2 in the Wardrobe shop and 4 in Mystery Pot) that modulate the original chef and expressions. Select a card to clear its NEW marker. The progress bar marks each quarter of the collection. The title diner, restaurant and Tray Trail share the equipped appearance. Skins have no effect on movement, scoring or cooking.
 
 Use `Session.chef_skins` for queries and `Session.unlock_chef_skin(id)` or `Session.equip_chef_skin(id)` for saved changes. [Hash table and registry notes](docs/hash_table.md) cover the API, save format, collision handling, and operation costs.
 
@@ -126,6 +129,8 @@ Use `template_debug` for the editor and debug exports, and `template_release` fo
 With `godot` on PATH, run the test scenes from the repository root. Run each test scene with a fresh disposable Godot user-data profile so saved settings and progress do not affect later tests. `ShiftTest` writes progression and deletes `user://save_data.cfg` during cleanup.
 
 ```powershell
+g++ -std=c++17 -Isrc tests/hash_table_test.cpp -o hash_table_test.exe; .\hash_table_test.exe
+g++ -std=c++17 -Isrc -Inative/godot-cpp/include -Inative/godot-cpp/gen/include tests/tray_trail_native_test.cpp -o tray_trail_native_test.exe; .\tray_trail_native_test.exe
 godot --headless --editor --import
 godot --headless res://tests/ChefSkinsTest.tscn
 godot --headless --fixed-fps 60 res://tests/WardrobeTest.tscn
@@ -148,6 +153,9 @@ Figma holds the design system, wireframes, prototypes, and pixel-art catalog. Th
 
 [![Push, Pop & Plate project cover from Figma](docs/images/figma-preview.png)](https://www.figma.com/design/bYSLpoegT7JBVLSGWKhRxz/GAME-DESIGNS?node-id=15-2)
 
+- [Version 1.0 — Initial Release Notes (Markdown)](docs/RELEASE_NOTES_v1.0.md)
+- [Version 1.0 — Initial Release Notes (PDF)](docs/RELEASE_NOTES_v1.0.pdf)
+- [Hash table and chef skin registry notes](docs/hash_table.md)
 - [Original project plan](docs/plan.md)
 - [Historical prototype and build notes](docs/current_status.md)
 - [Character sprite reference and indexing instructions](assets/CHARACTERS.md)
@@ -156,4 +164,14 @@ Figma holds the design system, wireframes, prototypes, and pixel-art catalog. Th
 
 **Team Capsicum** — [Axel](https://github.com/apvillarubin-prog), Zhea Kathreen, Lester Shane, and [Neiljan](https://github.com/neiljan-dev).
 
-Pixel art, original diner loops, and bell by the Push, Pop & Plate team. [Hyperfun](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400038) and [Pixelland](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500076) by Kevin MacLeod, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Original diner/kitchen layouts, synthesized diner music loops, action cues, service bell, and procedural pixel VFX by the Push, Pop & Plate team (see the AI Usage Disclosure below regarding selected AI-generated sprites and base backgrounds). [Hyperfun](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1400038) and [Pixelland](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500076) by Kevin MacLeod, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Uses **Pixelify Sans** and CC0 **DinerDigits-Bold**.
+
+## AI Usage Disclosure
+
+Due to strict schedule and submission time constraints for this CMSC 123 final project, Team Capsicum selectively used generative AI for **some sprites, base room backgrounds, and UI/UX implementation assistance**:
+
+- **Selected Character & Splash Sprites (`assets/characters/diner_cast/`, `assets/title/`):** Customer cast sprite sheets (`customer1.png`–`customer9.png`, `customer-10.png`–`customer-14.png`) and opening splash artwork (`restaurant.jpg`, `chef.png`, `team.png`) were generated with AI under time constraints, then sliced, auto-indexed (`tools/index_customers.gd`), and wired into Godot `SpriteFrames`, blink loops, and HUD head portraits (`game/world/customer_art.gd`).
+- **Base Room Backgrounds (`assets/sprites/ui/main_menu_diner_bg.png`, `assets/sprites/ui/kitchen_bg.png`):** Base `1376×768` room plates carry embedded Google AI provenance metadata (`trainedAlgorithmicMedia`) and are layered in-engine with hand-authored collisions, the `game/world/booth_finish.gdshader` GLSL shader, and procedural GDScript pixel rendering (`dining_room_art.gd`, `world_light.gd`).
+- **UI/UX Implementation Assistance (`game/ui/`):** AI also assisted with building and refining the game's UI/UX screens, layouts, and visual polish under project time constraints.
+
+The core C++17 Abstract Data Type (ADT) implementations (`src/adt/`, `native/src/`) were written mostly by the team, alongside the core gameplay design, procedural pixel VFX, custom `DinerDigits-Bold` font generation, synthesized WAV music/SFX (`tools/`), and automated tests (`tests/`). **In Version 2.0, all AI-made sprites used in Version 1.0 due to time constraints will be replaced with original human-made sprites.**
