@@ -112,7 +112,10 @@ func react(happy: bool) -> void:
 		return
 	pleased = happy
 	Audio.cue("handoff" if happy else "grumble")
-	reaction_comment = Audio.customer_voice(happy)
+	if happy and Session.current_day == 0 and not Session.endless_mode and number in [2, 4]:
+		reaction_comment = "Convict\nSara Duterte"
+	else:
+		reaction_comment = Audio.customer_voice(happy)
 	if seated and ticket.get("status") in ["Served", "Disappointed"]:
 		state = State.EAT
 		eating_left = EAT_SECONDS
